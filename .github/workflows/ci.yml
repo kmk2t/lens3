@@ -20,6 +20,8 @@ concurrency:
 
 env:
   CARGO_INCREMENTAL: "0"
+  # The clang of Xcode cannot make WebAssembly, which ufbx (C) needs. This one comes with the runner too.
+  CC_wasm32_unknown_unknown: /opt/homebrew/opt/llvm@20/bin/clang
 
 jobs:
   # web and rust are the required checks, by these names. Each compiles all the crates in a way of its own, so
