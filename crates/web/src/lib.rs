@@ -384,8 +384,9 @@ impl WebViewer {
         let m = self.0.pose_now().world.get(node);
         m.map_or(vec![], |m| m.to_cols_array().to_vec())
     }
-    pub fn render(&mut self) -> Result<(), JsError> {
-        self.0.render().map_err(js)
+    /// With `only_depth`, the colors do not matter: they are thrown away.
+    pub fn render(&mut self, only_depth: bool) -> Result<(), JsError> {
+        self.0.render(only_depth).map_err(js)
     }
     #[wasm_bindgen(getter)]
     pub fn draw_calls(&self) -> usize {

@@ -186,7 +186,8 @@ impl Viewer {
             let metalness = or(metalness, k.metalness);
             if k.specular.is_none() && flags & UNLIT == 0 {
                 flags &= !METAL;
-                flags |= if metalness > 0.0 { METAL } else { 0 };
+                let mirrors = metalness > 0.0 || k.f0() > 0.04;
+                flags |= if mirrors { METAL } else { 0 };
             }
             if image == 0.0 {
                 flags &= !MAP;

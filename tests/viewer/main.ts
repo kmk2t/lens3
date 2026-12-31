@@ -33,6 +33,28 @@ function folder(name: string, hidden: string[] = []): ModelFiles {
   };
 }
 
+// biome-ignore lint/suspicious/noExplicitAny: the JSON of a file, with whatever is in it
+type Json = any;
+/** The bytes of a GLB in fixtures/, with its JSON changed */
+async function changed(
+  name: string,
+  change: (json: Json) => void,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const file = new Uint8Array(await (await fetch(name)).arrayBuffer());
+  const end = 20 + new DataView(file.buffer).getUint32(12, true);
+  const json = JSON.parse(new TextDecoder().decode(file.subarray(20, end)));
+  change(json);
+  const text = new TextEncoder().encode(JSON.stringify(json));
+  const padded = text.length + (-text.length & 3);
+  const glb = new Uint8Array(20 + padded + file.length - end).fill(32, 20, 20 + padded);
+  glb.set(file.subarray(0, 20));
+  glb.set(text, 20);
+  glb.set(file.subarray(end), 20 + padded);
+  new DataView(glb.buffer).setUint32(8, glb.length, true);
+  new DataView(glb.buffer).setUint32(12, padded, true);
+  return glb;
+}
+
 const code = (load: Promise<unknown>) =>
   load.then(
     () => "opened",
@@ -73,7 +95,10 @@ function different(a: ArrayLike<number>[], b: ArrayLike<number>[] | undefined, b
   }, 0);
 }
 
-const page = { viewer, Viewer, createViewer, startEditor, colors, folder, code, look, different };
+const page = {
+  ...{ viewer, Viewer, createViewer, startEditor },
+  ...{ colors, folder, changed, code, look, different },
+};
 declare global {
   interface Window {
     page: typeof page;

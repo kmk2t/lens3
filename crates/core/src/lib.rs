@@ -3,6 +3,7 @@
 mod around;
 mod edit;
 mod error;
+mod glass;
 pub mod gltf;
 mod json;
 pub mod meshopt;
@@ -133,6 +134,9 @@ struct Shader {
     emissive: Location,
     specular: Location,
     coat: Location,
+    f0: Location,
+    glass: Location,
+    tint: Location,
     turn: Location,
     moved: Location,
     first_joint: Location,
@@ -247,6 +251,7 @@ pub struct Viewer {
     marks: edit::Marks,
     shadow: shadow::State,
     around: around::State,
+    behind: Option<glass::Behind>,
 }
 
 impl Shader {
@@ -268,7 +273,7 @@ impl Shader {
     }
 }
 
-/// The texture unit of a map. Those of the coat come after the shadows.
+/// The texture unit of a map. Those of the coat and of glass come after the shadows.
 fn unit_of(map: usize) -> u32 {
     let map = map as u32;
     if map < 5 {
@@ -386,6 +391,7 @@ impl Viewer {
             marks: edit::Marks::default(),
             shadow: shadow::State::default(),
             around: around::State::default(),
+            behind: None,
         })
     }
 
@@ -464,6 +470,7 @@ impl Viewer {
         self.free_marks();
         self.free_shadows();
         self.free_room();
+        self.free_behind();
         self.set_grid(0.0, 0, Vec3::ZERO, 0, 0, 0.0).ok();
         self.delete_shaders();
         unsafe { self.gl.delete_program(self.floor) };
@@ -561,6 +568,7 @@ impl Viewer {
         let flat = g.normals.is_empty();
         let unlit = material.unlit || flat && g.mode != Mode::Triangles;
         let coated = material.coat[0] > 0.0 && !unlit;
+        let clear = material.glass[0] > 0.0 && !unlit;
         // What a map is before its image arrives: nothing changes, and normals point straight up.
         let (white, up) = ([255; 4], [128, 128, 255, 255]);
         for (i, (flag, srgb, blank)) in [
@@ -572,11 +580,17 @@ impl Viewer {
             (COAT_MAP, false, white),
             (COAT_ROUGH_MAP, false, white),
             (COAT_NORMAL_MAP, false, up),
+            (GLASS_MAP, false, white),
+            (THICK_MAP, false, white),
         ]
         .into_iter()
         .enumerate()
         {
-            let wanted = coated || !matches!(flag, COAT_MAP | COAT_ROUGH_MAP | COAT_NORMAL_MAP);
+            let wanted = match flag {
+                COAT_MAP | COAT_ROUGH_MAP | COAT_NORMAL_MAP => coated,
+                GLASS_MAP | THICK_MAP => clear,
+                _ => true,
+            };
             let Some(map) = material.maps[i].filter(|_| wanted) else {
                 continue;
             };
@@ -592,8 +606,9 @@ impl Viewer {
         }
         let metal = match material.specular {
             Some(s) => s.iter().any(|&s| s > 0.04),
-            None => material.metalness > 0.0,
+            None => material.metalness > 0.0 || material.f0() > 0.04,
         };
+        let refracts = material.specular.is_none() && material.f0() != 0.04;
         for (on, flag) in [
             (!g.colors.is_empty(), COLORS),
             (material.double_sided, DOUBLE_SIDED),
@@ -601,6 +616,8 @@ impl Viewer {
             (unlit, UNLIT),
             (metal && !unlit, METAL),
             (coated, COAT),
+            (clear, GLASS),
+            (refracts && !unlit, IOR),
             (material.alpha == Alpha::Mask, MASK),
             (material.alpha == Alpha::Blend, BLEND),
             (material.specular.is_some(), SPECULAR),
@@ -988,6 +1005,8 @@ impl Viewer {
                 "uCoatMap",
                 "uCoatRoughMap",
                 "uCoatNormalMap",
+                "uGlassMap",
+                "uThickMap",
             ];
             for (i, name) in maps.into_iter().enumerate() {
                 let at = gl.get_uniform_location(program, name);
@@ -997,6 +1016,7 @@ impl Viewer {
             gl.uniform_1_i32(at("uJoints").as_ref(), JOINTS_UNIT as i32);
             gl.uniform_1_i32(at("uShadowMap").as_ref(), SHADOW_UNIT as i32);
             gl.uniform_1_i32(at("uAround").as_ref(), AROUND_UNIT as i32);
+            gl.uniform_1_i32(at("uBehind").as_ref(), BEHIND_UNIT as i32);
             self.shaders.push(Shader {
                 flags,
                 program,
@@ -1007,6 +1027,9 @@ impl Viewer {
                 emissive: at("uEmissive"),
                 specular: at("uSpecular"),
                 coat: at("uCoat"),
+                f0: at("uF0"),
+                glass: at("uGlass"),
+                tint: at("uTint"),
                 turn: at("uTurn"),
                 moved: at("uMove"),
                 first_joint: at("uFirstJoint"),
@@ -1037,7 +1060,8 @@ impl Viewer {
         Ok(())
     }
 
-    pub fn render(&mut self) -> Res<()> {
+    /// With `only_depth`, the colors do not matter: they are thrown away.
+    pub fn render(&mut self, only_depth: bool) -> Res<()> {
         let (w, h) = self.size;
         let (view, proj) = self.matrices();
         if let Err(e) = self.prepare() {
@@ -1108,40 +1132,53 @@ impl Viewer {
         }
         self.told = Told::default();
         let mut blended: Vec<(f32, Instance)> = vec![];
+        let mut glass = vec![];
         for k in 0..self.instances.len() {
             let i = self.instances[k];
             if i.hidden {
                 continue;
             }
-            if self.flags(i) & BLEND != 0 {
+            let flags = self.flags(i);
+            if flags & (BLEND | GLASS) != 0 {
                 let place = view * self.place_of(i);
                 let (min, max) = self.meshes[i.mesh].extent;
                 let depth = place.transform_point3((min + max) / 2.0).z;
-                blended.push((depth, i));
+                let list = if flags & GLASS != 0 {
+                    &mut glass
+                } else {
+                    &mut blended
+                };
+                list.push((depth, i));
             } else {
                 self.draw(i, view, None);
             }
         }
         self.draw_floor(proj * view);
         self.told = Told::default();
+        self.draw_glass(glass, view, only_depth)?;
         blended.sort_by(|a, b| a.0.total_cmp(&b.0));
         unsafe {
             self.gl.enable(glow::BLEND);
             self.gl.depth_mask(false);
         }
         for (_, i) in blended {
-            if self.meshes[i.mesh].material.double_sided {
-                self.draw(i, view, Some(glow::FRONT));
-                self.draw(i, view, Some(glow::BACK));
-            } else {
-                self.draw(i, view, None);
-            }
+            self.draw_blended(i, view);
         }
         unsafe {
             self.gl.depth_mask(true);
             self.gl.bind_vertex_array(None);
         }
         self.outline(view, proj)
+    }
+
+    /// The far side first, when both are seen
+    fn draw_blended(&mut self, i: Instance, view: Mat4) {
+        if self.meshes[i.mesh].material.double_sided {
+            self.draw(i, view, Some(glow::FRONT));
+            self.draw(i, view, Some(glow::BACK));
+        } else {
+            self.draw(i, view, None);
+        }
     }
 
     /// Joints without a skin mean nothing.
@@ -1208,6 +1245,13 @@ impl Viewer {
                 if flags & COAT != 0 {
                     gl.uniform_3_f32_slice(s.coat.as_ref(), &k.coat);
                 }
+                if flags & IOR != 0 {
+                    gl.uniform_1_f32(s.f0.as_ref(), k.f0());
+                }
+                if flags & GLASS != 0 {
+                    // The power of 0 is not defined.
+                    gl.uniform_3_f32_slice(s.tint.as_ref(), &k.tint.map(|v| v.max(1e-6)));
+                }
                 if flags & PLACED != 0 {
                     s.place_maps(gl, k);
                 }
@@ -1222,6 +1266,13 @@ impl Viewer {
                 if bound {
                     gl.active_texture(glow::TEXTURE0);
                 }
+            }
+            if flags & GLASS != 0 {
+                let [through, thickness, per_way] = k.glass;
+                // It grows with the shape, so the same material can have another one elsewhere.
+                let thickness = thickness * place.determinant().abs().cbrt();
+                let all = [through, thickness, per_way, k.ior.max(1.0)];
+                gl.uniform_4_f32_slice(s.glass.as_ref(), &all);
             }
             if i.first_joint.is_some() && told.first_joint != i.first_joint {
                 let first = i.first_joint.unwrap_or_default() as i32;

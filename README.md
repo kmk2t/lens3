@@ -125,11 +125,14 @@ Inside a glTF:
 - Skins, morph targets, and animations with linear, step and cubic spline keys
 - Metallic-roughness, unlit and the older specular-glossiness materials
 - A clear coat (`KHR_materials_clearcoat`), as of car paint, with its maps and its own normal map
+- Glass (`KHR_materials_transmission`), with its thickness and tint (`KHR_materials_volume`), its index
+  of refraction (`KHR_materials_ior`) and its maps. Through glass, no other glass is seen, and no
+  see-through surfaces and Gaussian splats either.
 - Gaussian splats (`KHR_gaussian_splatting`), also together with other shapes
 
 The Mac app and the page show no shadows, and metal in them reflects only a bright sky and a darker
 ground. The viewer in a page of your own [can do both](#use-the-viewer-in-a-page): throw shadows, and
-mirror a room with glowing panels. Metal and clear coats never show a picture of a place or the shapes
+mirror a room with glowing panels. Metal, glass and clear coats never mirror a picture of a place or the shapes
 around them. A part of a file that cannot be shown is named in the panel. For files of 3ds Max, Maya,
 Cinema 4D, SketchUp and for IFC, lens3 says how to export a model that it can open.
 
@@ -383,9 +386,10 @@ The numbers are those of three.js: `sky` and `ground` are the two colors of its 
 with an intensity of its own, and a sun is a `DirectionalLight` with its `position` as `from`. There can
 be four suns, and the first one throws the shadows. They fall on the model itself, and on a floor that
 shows nothing else (`floor: false` leaves it out). `strength` is how much of the sun they take away,
-`blur` how wide their soft edge is, as a share of the size of the model. What is more than half
-see-through, points, lines and Gaussian splats throw no shadow, and none falls on splats. Shadows are
-drawn anew only when something but the camera moves.
+`blur` how wide their soft edge is, as a share of the size of the model. Points, lines, Gaussian splats
+and what is more than half see-through by its alpha throw no shadow, and none falls on splats. Glass
+(`KHR_materials_transmission`) does throw one, as dark as that of any other shape. Shadows are drawn
+anew only when something but the camera moves.
 
 Metal has little to mirror in a sky and a ground. `environment` puts a room around the model, with walls
 in one color and panels that glow. It lights the model softly from all sides and is mirrored by it, and

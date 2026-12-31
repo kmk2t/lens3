@@ -55,13 +55,28 @@ pub struct Material {
     pub double_sided: bool,
     pub unlit: bool,
     /// Color, metalness and roughness (or specular and glossiness), normal, emissive, occlusion,
-    /// then of the clear coat its strength, roughness and normal
+    /// then of the clear coat its strength, roughness and normal, and of glass how much goes through
+    /// and the thickness
     pub maps: [Option<Map>; MAPS],
     /// The strength of the clear coat, its roughness, and the strength of its normal map
     pub coat: [f32; 3],
+    pub ior: f32,
+    /// How much light goes through, the thickness, and 1 / the way after which light has the `tint`
+    pub glass: [f32; 3],
+    pub tint: [f32; 3],
 }
 
-pub const MAPS: usize = 8;
+pub const MAPS: usize = 10;
+
+impl Material {
+    /// How much a surface that is not metal mirrors from straight above
+    pub fn f0(&self) -> f32 {
+        if self.ior == 1.5 {
+            return 0.04;
+        }
+        ((self.ior - 1.0) / (self.ior + 1.0)).powi(2)
+    }
+}
 
 impl Default for Material {
     fn default() -> Self {
@@ -80,6 +95,9 @@ impl Default for Material {
             unlit: false,
             maps: [None; MAPS],
             coat: [0.0, 0.0, 1.0],
+            ior: 1.5,
+            glass: [0.0; 3],
+            tint: [1.0; 3],
         }
     }
 }
