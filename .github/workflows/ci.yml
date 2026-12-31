@@ -26,11 +26,68 @@ env:
 # about 5 GB of memory to compile, too much for the runners with a Mac: those have only what needs one.
 # A pull request starts with the caches that cache.yml saved on main. The crates of this repository are compiled
 # again each time, so they are left out of the caches.
+#
+# A pull request skips the jobs that its files have nothing to do with. scripts/changed-jobs.mjs decides:
+#
+#   changed files                                                      jobs, besides changes, quick and check
+#   -----------------------------------------------------------------  --------------------------------------
+#   *.md in the root folder, LICENSE                                   none
+#   packages/, tests/, package.json, bun.lock, bunfig.toml,            web
+#     tsconfig.json, playwright.config.ts, THIRD_PARTY_NOTICES
+#   apps/desktop/, but not its Cargo.toml                              desktop
+#   anything else: crates/, importers/, fixtures/, Cargo.lock, every   web, clippy, clippy-wasm, test, desktop
+#     Cargo.toml, mise.*, scripts/, .github/, a new folder, ...
+#   the list of the files cannot be read                               the same
+#
+# With files of several rows, the jobs of all these rows run. A run on main skips nothing by files. size and
+# browser are only in a full run, which skips nothing at all.
 jobs:
+  changes:
+    name: what to check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.jobs.outputs.skip }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Look at the changed files, with the Node.js of the runner
+        id: jobs
+        env:
+          FULL: ${{ inputs.full || false }}
+        run: node scripts/changed-jobs.mjs
+
+  quick:
+    name: licenses, lint, web tests
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    env:
+      MISE_DISABLE_TOOLS: aqua:WebAssembly/binaryen
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          # Only the sources of the crates: nothing is compiled here.
+          cargo-cache: quick
+      - run: mise exec -- node scripts/check-licenses.mjs
+      # Dependabot cannot write this file, so after an update the next pull request does: bun run notices.
+      # Until then it is old on main too, where cache.yml runs this only for the caches.
+      - if: inputs.full || (github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]')
+        run: mise exec -- node scripts/make-notices.mjs --check
+      - run: mise exec -- bunx biome check --error-on-warnings .
+      - run: mise exec -- cargo fmt --check
+      - run: mise exec -- bunx vitest run packages scripts
+
   # On Arm, since wasm-bindgen comes with glibc only there. The one for x64 has musl, whose malloc makes
   # it take several times as long.
   web:
-    name: licenses, types, web tests, build
+    name: types, build
+    needs: changes
+    if: ${{ !contains(fromJSON(needs.changes.outputs.skip), 'web') }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 12
     env:
@@ -46,14 +103,6 @@ jobs:
         uses: ./.github/actions/setup
         with:
           cargo-cache: web
-      - run: mise exec -- node scripts/check-licenses.mjs
-      # Dependabot cannot write this file, so after an update the next pull request does: bun run notices.
-      # Until then it is old on main too, where cache.yml runs this only for the caches.
-      - if: inputs.full || (github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]')
-        run: mise exec -- node scripts/make-notices.mjs --check
-      - run: mise exec -- bunx biome check --error-on-warnings .
-      - run: mise exec -- cargo fmt --check
-      - run: mise exec -- bunx vitest run packages scripts
       - run: mise exec -- bun run wasm:light
       - run: mise exec -- bun run typecheck
       - run: mise exec -- bun run build
@@ -63,6 +112,8 @@ jobs:
 
   clippy:
     name: clippy
+    needs: changes
+    if: ${{ !contains(fromJSON(needs.changes.outputs.skip), 'clippy') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -79,6 +130,8 @@ jobs:
 
   clippy-wasm:
     name: clippy for WebAssembly
+    needs: changes
+    if: ${{ !contains(fromJSON(needs.changes.outputs.skip), 'clippy-wasm') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -95,6 +148,8 @@ jobs:
 
   test:
     name: tests of the crates
+    needs: changes
+    if: ${{ !contains(fromJSON(needs.changes.outputs.skip), 'test') }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -115,6 +170,8 @@ jobs:
 
   desktop:
     name: the Mac app
+    needs: changes
+    if: ${{ !contains(fromJSON(needs.changes.outputs.skip), 'desktop') }}
     runs-on: macos-26
     timeout-minutes: 10
     steps:
@@ -132,7 +189,8 @@ jobs:
 
   size:
     name: size of what is shipped
-    if: ${{ inputs.full }}
+    needs: changes
+    if: ${{ !contains(fromJSON(needs.changes.outputs.skip), 'size') }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -151,8 +209,8 @@ jobs:
   # On a Mac, since the browsers draw with its GPU.
   browser:
     name: browser tests
-    needs: size
-    if: ${{ inputs.full }}
+    needs: [changes, size]
+    if: ${{ !contains(fromJSON(needs.changes.outputs.skip), 'browser') }}
     runs-on: macos-26
     timeout-minutes: 30
     steps:
@@ -170,7 +228,7 @@ jobs:
   # The required check of main keeps this name. It always runs: a check that is skipped counts as passed.
   check:
     name: check
-    needs: [web, clippy, clippy-wasm, test, desktop, size, browser]
+    needs: [changes, quick, web, clippy, clippy-wasm, test, desktop, size, browser]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -179,8 +237,9 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           FULL: ${{ inputs.full || false }}
+          SKIP: ${{ needs.changes.outputs.skip }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
-          jq -e --argjson full "$FULL" \
-            'to_entries | all(.value.result == "success" or ((.key == "size" or .key == "browser") and ($full | not) and .value.result == "skipped"))' \
+          jq -e --argjson full "$FULL" --argjson skip "$SKIP" \
+            'to_entries | all(.value.result == "success" or (.value.result == "skipped" and ($full | not) and (.key | IN($skip[]))))' \
             <<< "$NEEDS"
