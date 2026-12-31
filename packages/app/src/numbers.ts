@@ -152,3 +152,4 @@ export function numbers(
 }
 // Only to measure CI
 // Only to measure CI (2)
+export const broken: number = "not a number";
