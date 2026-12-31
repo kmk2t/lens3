@@ -37,7 +37,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - id: cargo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry/index
@@ -51,6 +52,9 @@ jobs:
       - run: mise exec -- bun run typecheck
       - run: mise exec -- bun run test:web
       - run: mise exec -- bun run build
+      # The crates of this repository are compiled again each time, so they only make the cache larger.
+      - if: steps.cargo.outputs.cache-hit != 'true'
+        run: mise exec -- cargo clean --workspace --target wasm32-unknown-unknown --profile light && mise exec -- cargo clean --workspace --target wasm32-unknown-unknown
 
   rust:
     name: rust
@@ -61,7 +65,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - id: cargo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry/index
@@ -71,6 +76,8 @@ jobs:
           restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-
       - run: mise exec -- bun run lint:rust
       - run: mise exec -- bun run test:rust
+      - if: steps.cargo.outputs.cache-hit != 'true'
+        run: mise exec -- cargo clean --workspace
 
   full:
     name: size and browser tests
