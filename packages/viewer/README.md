@@ -38,6 +38,53 @@ const viewer = await createViewer(canvas, { importers: [mesh, fbx] });
 **The CAD formats are not in this package**, such as STEP, IGES and the files of SolidWorks and Fusion:
 they would add about 300 MB. The [repository](https://github.com/kmk2t/lens3) has them.
 
+## Only GLB
+
+A page that shows nothing but plain GLB and glTF can take the viewer from `lens3/glb`. It is the same,
+without the decoders for Draco and KTX2 and without Gaussian splats, so that a bundler does not put
+their files (more than 700 KB) next to the page:
+
+```js
+import { createViewer } from "lens3/glb";
+```
+
+There, a model that needs one of them is a `ViewerError` with the code `part`. With `lens3`, they are
+fetched only when a model needs them.
+
+## The first view and the controls
+
+```js
+const home = { yaw: -0.5, pitch: 0.25 };
+const viewer = await createViewer(canvas, {
+  camera: home,
+  controls: {
+    yaw: [-1.2, 1.2],
+    pitch: [0, 1.35],
+    keys: {
+      ArrowLeft: (viewer) => viewer.rotate(0.1, 0), // the other way round
+      ArrowRight: (viewer) => viewer.rotate(-0.1, 0),
+      r: (viewer) => viewer.setCamera(home),
+      " ": false, // Space scrolls the page
+    },
+  },
+});
+// An exact place, for this model only
+const camera = { eye: [0, 1, 4], target: [0, 0.5, 0], fov: 24, near: 0.1, far: 80 };
+await viewer.load("model.glb", { camera });
+```
+
+`camera` is there from the first frame on, also while the images of the model are still loading. It is
+either an exact place, as in `viewer.camera`, or a side to look from with the whole model in view:
+`yaw` 0 is from +Z, the front of a glTF, and `pitch` 0 is level, both in radians. The one of
+`createViewer` is for every model that `load` gets without a `camera` of its own; with `keep: true`, the
+view stays as it is. Without any, `load`
+chooses the side and puts the whole model in view.
+
+`controls` are the mouse, touch and keys: `false` for none, or an object that changes some of it. `yaw`
+and `pitch` are how far they turn the camera, and `viewer.rotate` keeps to that too. `keys` go by the
+`key` of the event; a key with `false` is left to the page. At first, the arrows turn, Shift with the
+arrows moves, `+` and `-` zoom, `f` shows everything, and Space plays and pauses.
+
 ## Light and shadows
 
 The page decides about the light and the shadows. Without a word about them, a model has a white sky,
@@ -68,8 +115,12 @@ be four suns, and the first one throws the shadows. They fall on the model itsel
 shows nothing else (`floor: false` leaves it out). `strength` is how much of the sun they take away,
 `blur` how wide their soft edge is, as a share of the size of the model. What is more than half
 see-through, points, lines and Gaussian splats throw no shadow, and none falls on splats. Shadows are
-drawn anew only when something but the camera moves. A clear coat (`KHR_materials_clearcoat`) is
-not drawn.
+drawn anew only when something but the camera moves.
+
+## What is not drawn
+
+A clear coat (`KHR_materials_clearcoat`) is not supported: such a material is drawn without it. What a
+file has and the viewer does not show is in `info.ignored`.
 
 ## Edit a model
 
@@ -81,6 +132,31 @@ The package is made of ES modules that find their workers and `.wasm` files with
 `new URL("…", import.meta.url)`. Vite 8 needs no settings for that, neither for `vite dev` nor for
 `vite build`.
 
+## Content Security Policy and Electron
+
+A page with a Content Security Policy has to allow WebAssembly, the workers, and the requests for the
+`.wasm` files and the models:
+
+```
+script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'
+```
+
+`'wasm-unsafe-eval'` does not allow `eval` of JavaScript. Without `worker-src`, the rule for scripts
+counts. Add the servers of your models to `connect-src`, and `blob:` when you load from such a URL.
+
+An app with a protocol of its own, such as one made with Electron, also has to let `fetch` use it, and to
+send `.wasm` files as `application/wasm`:
+
+```js
+protocol.registerSchemesAsPrivileged([
+  { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } },
+]);
+```
+
+## TypeScript
+
+The types are in the package, for `moduleResolution` `bundler`, `node16`, `nodenext` and `node`.
+
 ## More
 
 The [README of the repository](https://github.com/kmk2t/lens3#use-the-viewer-in-a-page) shows how to
@@ -89,5 +165,6 @@ format is not shown.
 
 ## License
 
-[MIT](https://github.com/kmk2t/lens3/blob/main/LICENSE). The licenses of the code of others are in
-`THIRD_PARTY_NOTICES`.
+[MIT](https://github.com/kmk2t/lens3/blob/main/LICENSE). The licenses of the code of others,
+most of it inside the `.wasm` files, are in `NOTICE`. **Ship `LICENSE` and `NOTICE` with your app.** Tools that
+collect the licenses of packages find them by these names; check that yours takes `NOTICE` too.

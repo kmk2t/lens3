@@ -29,6 +29,25 @@ export async function formats(): Promise<Viewer[]> {
   ];
 }
 
+export async function view(): Promise<void> {
+  const home = { yaw: -0.5, pitch: 0.25 };
+  const viewer = await createViewer(canvas, {
+    camera: home,
+    controls: {
+      yaw: [-1.2, 1.2],
+      pitch: [0, 1.35],
+      keys: {
+        ArrowLeft: (viewer) => viewer.rotate(0.1, 0),
+        ArrowRight: (viewer) => viewer.rotate(-0.1, 0),
+        r: (viewer) => viewer.setCamera(home),
+        " ": false,
+      },
+    },
+  });
+  const camera = { eye: [0, 1, 4], target: [0, 0.5, 0], fov: 24, near: 0.1, far: 80 };
+  await viewer.load("model.glb", { camera });
+}
+
 export async function light(): Promise<void> {
   const viewer = await createViewer(canvas, {
     lights: {

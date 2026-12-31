@@ -24,10 +24,25 @@
   "type": "module",
   "files": [
     "dist",
-    "THIRD_PARTY_NOTICES"
+    "NOTICE"
   ],
+  "types": "./dist/js/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "glb": [
+        "./dist/js/glb.d.ts"
+      ],
+      "edit": [
+        "./dist/js/edit/index.d.ts"
+      ],
+      "importers/*": [
+        "./dist/js/importers/*.d.ts"
+      ]
+    }
+  },
   "exports": {
     ".": "./dist/js/index.js",
+    "./glb": "./dist/js/glb.js",
     "./edit": "./dist/js/edit/index.js",
     "./importers/*": "./dist/js/importers/*.js"
   }

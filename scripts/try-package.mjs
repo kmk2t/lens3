@@ -14,7 +14,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { build, createServer, preview } from "vite";
 import { importers } from "./importers.mjs";
 
@@ -37,11 +37,13 @@ writeFileSync(join(project, "package.json"), '{ "private": true, "type": "module
 const options = { cwd: project, stdio: "inherit" };
 execFileSync("npm", ["install", "--offline", "--no-audit", "--no-fund", tgz], options);
 
-execFileSync(join(root, "node_modules/.bin/tsc"), ["-p", project], options);
+for (const how of [[], ["--module", "node16", "--moduleResolution", "node16"]])
+  execFileSync(join(root, "node_modules/.bin/tsc"), ["-p", project, ...how], options);
 console.log("OK the types");
 
-const config = { root: project, configFile: false, logLevel: "warn" };
-await build(config);
+// Vite writes into the object that it gets, so each call has one of its own.
+const config = (more) => ({ root: project, configFile: false, logLevel: "warn", ...more });
+await build(config());
 const modules = ["lens3_web", "lens3_draco", "basis_transcoder", ...importers];
 const built = globSync("dist/assets/*.wasm", { cwd: project });
 if (built.length !== modules.length) {
@@ -50,8 +52,17 @@ if (built.length !== modules.length) {
 }
 console.log(`OK the page, with ${built.length} .wasm files`);
 
+const own = { outDir: join(project, "dist/glb"), emptyOutDir: true };
+await build(config({ root: join(project, "glb"), base: "/glb/", publicDir: false, build: own }));
+const parts = globSync("dist/glb/assets/*", { cwd: project }).map((path) => basename(path));
+if (parts.some((name) => !/^(index|lens3_web_bg|tga|image-size)-/.test(name))) {
+  console.error(`NG the page with only GLB has other files than expected:\n${parts.join("\n")}`);
+  process.exit(1);
+}
+console.log("OK the page with only GLB");
+
 if (builtPort && devPort) {
   const server = (port) => ({ port, strictPort: true });
-  await (await createServer({ ...config, server: server(devPort) })).listen();
-  await preview({ ...config, preview: server(builtPort) });
+  await (await createServer(config({ server: server(devPort) }))).listen();
+  await preview(config({ preview: server(builtPort) }));
 }

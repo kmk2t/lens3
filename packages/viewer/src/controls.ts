@@ -1,7 +1,46 @@
-import type { Viewer } from "./index.ts";
+import type { Viewer } from "./viewer.ts";
 
 const TURN = 0.008;
 const STEP = 0.12;
+
+/** How the mouse, touch and keys move the camera. What is left out is as with `controls: true`. */
+export interface Controls {
+  /**
+   * How far around the model the camera goes, from the least to the most, in radians as in
+   * `Direction`. `rotate` keeps to it too. Default: all around
+   */
+  yaw?: readonly [min: number, max: number];
+  /** The same for below and above. Default, and never more than: [-1.55, 1.55] */
+  pitch?: readonly [min: number, max: number];
+  /** Changes some of the keys. The others stay as they are. */
+  keys?: Keys;
+}
+
+/**
+ * What keys do while the canvas has the focus, by the `key` of their event, such as `ArrowLeft` or
+ * `r`. That is for `R` too. `false` leaves a key to the page.
+ */
+export type Keys = Readonly<
+  Record<string, ((viewer: Viewer, event: KeyboardEvent) => void) | false>
+>;
+
+const arrow =
+  (x: number, y: number) =>
+  (viewer: Viewer, { shiftKey }: KeyboardEvent) =>
+    shiftKey ? viewer.pan(x * 0.05, y * 0.05) : viewer.rotate(x * STEP, y * STEP);
+const closer = (viewer: Viewer) => viewer.zoom(1 / 1.15);
+const KEYS: Keys = {
+  ArrowLeft: arrow(-1, 0),
+  ArrowRight: arrow(1, 0),
+  ArrowUp: arrow(0, 1),
+  ArrowDown: arrow(0, -1),
+  "+": closer,
+  "=": closer,
+  ";": closer,
+  "-": (viewer) => viewer.zoom(1.15),
+  f: (viewer) => viewer.fit(),
+  " ": (viewer) => (viewer.playing ? viewer.pause() : viewer.play()),
+};
 
 /**
  * - one finger or the left button turns, two fingers or the right button move sideways
@@ -9,7 +48,8 @@ const STEP = 0.12;
  * - with the focus on the canvas: arrows turn, Shift + arrows move, + and - zoom, F shows
  *   everything, Space plays and pauses
  */
-export function listen(viewer: Viewer, signal: AbortSignal): void {
+export function listen(viewer: Viewer, signal: AbortSignal, changed?: Keys): void {
+  const keys = { ...KEYS, ...changed };
   const { canvas } = viewer;
   const options = { signal, passive: false };
   const points = new Map<number, { x: number; y: number }>();
@@ -52,22 +92,9 @@ export function listen(viewer: Viewer, signal: AbortSignal): void {
   };
   const key = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    const arrows: Record<string, [number, number]> = {
-      ArrowLeft: [-1, 0],
-      ArrowRight: [1, 0],
-      ArrowUp: [0, 1],
-      ArrowDown: [0, -1],
-    };
-    const arrow = arrows[e.key];
-    if (arrow && e.shiftKey) viewer.pan(arrow[0] * 0.05, arrow[1] * 0.05);
-    else if (arrow) viewer.rotate(arrow[0] * STEP, arrow[1] * STEP);
-    else if (e.key === "+" || e.key === "=" || e.key === ";") viewer.zoom(1 / 1.15);
-    else if (e.key === "-") viewer.zoom(1.15);
-    else if (e.key === "f" || e.key === "F") viewer.fit();
-    else if (e.key === " ") {
-      if (viewer.playing) viewer.pause();
-      else viewer.play();
-    } else return;
+    const work = keys[e.key] ?? keys[e.key.toLowerCase()];
+    if (!work) return;
+    work(viewer, e);
     e.preventDefault();
   };
   canvas.addEventListener("pointerdown", down, options);

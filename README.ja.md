@@ -169,6 +169,14 @@ const viewer = await createViewer(canvas, { importers: [mesh, fbx] });
 
 `lens3/importers/all` は全部の一覧です。ほかの部品は `3dm`・`3ds`・`3mf`・`abc`・`amf`・`bvh`・`catia`・`creo`・`dae`・`freecad`（FCStd・BREP）・`fusion`・`iges`・`inventor`・`mmd`（PMX・PMD）・`nx`・`off`・`points`（PCD・XYZ）・`solidedge`・`solidworks`・`splat`（SPLAT・SPZ・スプラットの PLY）・`step`・`usd`・`vox`・`x3d`（VRML・X3D）です。ほとんど glTF だけを見せるページは、一覧を最初の読み込みから外せます。`importers: () => import("lens3/importers/all").then((m) => m.default)` と書くと、変換の部品が要るモデルを初めて開くときに呼ばれます。パッケージには `3dm`・`catia`・`creo`・`freecad`・`fusion`・`iges`・`inventor`・`nx`・`solidedge`・`solidworks`・`step` が無く、`all` は残りの一覧です。
 
+ふつうの GLB と glTF だけを見せるページは、ビューアを `lens3/glb` から読み込めます。使い方は同じで、Draco と KTX2 の展開の部品と Gaussian splat だけがありません。組み立ての道具が、これらのファイル（700 KB 以上）をページと一緒に出力しなくなります。
+
+```js
+import { createViewer } from "lens3/glb";
+```
+
+これらが要るモデルを `lens3/glb` で開くと、コードが `part` の `ViewerError` になります。`lens3` では、要るモデルを開いたときにだけ読み込みます。
+
 `load` には、URL、ファイルの中身、または使う人が選んだ・落としたファイルを渡します。ファイルがいくつかあるときは、その中のモデルを開き、ほかのファイルはモデルが書いている名前で探します。
 
 ```js
@@ -210,6 +218,32 @@ try {
 
 表示できなかったときは、前のモデルがそのまま残ります。`viewer.dispose()` でメモリと GPU を返します。
 
+最初の見え方と、操作でどこまで回せるかは、ページが決められます。
+
+```js
+const home = { yaw: -0.5, pitch: 0.25 };
+const viewer = await createViewer(canvas, {
+  camera: home,
+  controls: {
+    yaw: [-1.2, 1.2],
+    pitch: [0, 1.35],
+    keys: {
+      ArrowLeft: (viewer) => viewer.rotate(0.1, 0), // 逆向きに回す
+      ArrowRight: (viewer) => viewer.rotate(-0.1, 0),
+      r: (viewer) => viewer.setCamera(home),
+      " ": false, // Space はページに任せる
+    },
+  },
+});
+// このモデルだけ、場所をそのまま指定する
+const camera = { eye: [0, 1, 4], target: [0, 0.5, 0], fov: 24, near: 0.1, far: 80 };
+await viewer.load("model.glb", { camera });
+```
+
+`camera` は最初のコマから効きます。モデルの画像を読んでいる間も同じです。渡すのは、`viewer.camera` と同じ形の場所そのものか、モデル全体が入る距離から見る向きです。`yaw` は 0 が +Z（glTF の正面）から、`pitch` は 0 が水平で、どちらもラジアンです。`createViewer` に渡したものは、`load` に `camera` を渡さなかったすべてのモデルに使います（`keep: true` なら、今の見え方のままです）。どちらにも渡さなければ、`load` が向きを選び、モデル全体が入るようにします。
+
+`controls` は、マウス・タッチ・キーの操作です。`false` で無しになり、オブジェクトで一部を変えられます。`yaw` と `pitch` はカメラを回せる範囲で、`viewer.rotate` もこれを守ります。`keys` はイベントの `key` の名前で書き、`false` にしたキーはページに任せます。最初は、矢印で回す、Shift と矢印で動かす、`+` と `-` で拡大と縮小、`f` で全体を表示、Space で再生と停止です。
+
 光と影は、ページが決めます。何も書かなければ、白い空、暖かい色の地面、太陽 1 つで、影はありません。
 
 ```js
@@ -232,6 +266,24 @@ viewer.setShadows();
 ```
 
 数値は three.js と同じです。`sky` と `ground` は `HemisphereLight` の 2 つの色で、強さは別々に書きます。太陽は `DirectionalLight` で、`position` を `from` に書きます。太陽は 4 つまでで、影を落とすのは 1 つ目です。影は、モデル自身と、影だけが見える床に落ちます（`floor: false` で床なし）。`strength` は影が太陽の光をどれだけ奪うか、`blur` はやわらかい縁の幅（モデルの大きさに対する割合）です。半分より透けた面・点・線・Gaussian splat は影を落とさず、splat の上にも影は出ません。影を描き直すのは、カメラ以外のものが動いたときだけです。細かいことは `lights` と `shadows` の型に書いてあります。
+
+Content Security Policy のあるページでは、WebAssembly、Worker、`.wasm` とモデルの読み込みを許します。
+
+```
+script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'
+```
+
+`'wasm-unsafe-eval'` は、JavaScript の `eval` を許しません。`worker-src` が無ければ、スクリプトの決まりが使われます。モデルを別のサーバーから読むならそのサーバーを、`blob:` の URL から読むなら `blob:` を、`connect-src` に足します。
+
+Electron のアプリなど、独自のプロトコルを使うときは、`fetch` で使えるようにし、`.wasm` を `application/wasm` で返します。
+
+```js
+protocol.registerSchemesAsPrivileged([
+  { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } },
+]);
+```
+
+パッケージの `NOTICE` には、ほかの人のコードのライセンスが入っています。アプリを配るときに、`LICENSE` と一緒に入れてください。
 
 `lens3/edit` は、ビューアが表示しているモデルを直します。ビューアと同じで、ボタンは付いていません。次の例では、クリックした部品が 90° 回ります。
 
