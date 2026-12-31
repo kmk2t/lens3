@@ -28,6 +28,15 @@ pub struct Room {
     pub intensity: f32,
 }
 
+/// An image of all around, as a Radiance file stores it
+pub struct Picture<'a> {
+    pub width: u32,
+    pub height: u32,
+    /// 4 bytes for every pixel, from the top: the last one is an exponent for all three
+    pub rgbe: &'a [u8],
+    pub intensity: f32,
+}
+
 #[derive(Default)]
 pub(crate) struct State {
     cube: Option<Texture>,
@@ -70,14 +79,47 @@ fn draw_sides(gl: &Gl, program: Program, to: Texture, level: i32) {
 }
 
 fn draw_room(gl: &Gl, room: &Room) -> Res<Texture> {
-    let first = compile(gl, "", ROOM_VERTEX, ROOM_FRAGMENT)?;
-    let blur = compile(gl, "", ROOM_VERTEX, ROOM_BLUR)
-        .inspect_err(|_| unsafe { gl.delete_program(first) })?;
     let mut panels = [[0f32; 4]; 2 * MAX_PANELS];
     for (i, p) in room.panels.iter().take(MAX_PANELS).enumerate() {
         panels[i] = p.color.extend(p.size[0] / 2.0).to_array();
         panels[i + MAX_PANELS] = p.at.extend(p.size[1] / 2.0).to_array();
     }
+    draw_cube(gl, ROOM_FRAGMENT, |first| unsafe {
+        let at = |name| gl.get_uniform_location(first, name);
+        gl.uniform_3_f32_slice(at("uWall").as_ref(), room.color.as_ref());
+        gl.uniform_4_f32_slice(at("uPanels").as_ref(), panels.as_flattened());
+    })
+}
+
+fn draw_picture(gl: &Gl, picture: &Picture) -> Res<Texture> {
+    let (width, height) = (picture.width as i32, picture.height as i32);
+    unsafe {
+        gl.active_texture(glow::TEXTURE0);
+        let flat = gl.create_texture()?;
+        gl.bind_texture(glow::TEXTURE_2D, Some(flat));
+        gl.tex_storage_2d(glow::TEXTURE_2D, 1, glow::RGBA8, width, height);
+        gl.tex_sub_image_2d(
+            glow::TEXTURE_2D,
+            0,
+            0,
+            0,
+            width,
+            height,
+            glow::RGBA,
+            glow::UNSIGNED_BYTE,
+            glow::PixelUnpackData::Slice(Some(picture.rgbe)),
+        );
+        let out = draw_cube(gl, PICTURE_FRAGMENT, |_| {});
+        gl.bind_texture(glow::TEXTURE_2D, None);
+        gl.delete_texture(flat);
+        out
+    }
+}
+
+fn draw_cube(gl: &Gl, seen: &str, tell: impl FnOnce(Program)) -> Res<Texture> {
+    let first = compile(gl, "", ROOM_VERTEX, &[seen, AROUND_MAIN].concat())?;
+    let blur = compile(gl, "", ROOM_VERTEX, ROOM_BLUR)
+        .inspect_err(|_| unsafe { gl.delete_program(first) })?;
     unsafe {
         gl.active_texture(glow::TEXTURE0);
         let (out, source) = (cube(gl, LEVELS)?, cube(gl, SOURCE_LEVELS)?);
@@ -88,9 +130,7 @@ fn draw_room(gl: &Gl, room: &Room) -> Res<Texture> {
         gl.disable(glow::CULL_FACE);
         gl.bind_vertex_array(None);
         gl.use_program(Some(first));
-        let at = |name| gl.get_uniform_location(first, name);
-        gl.uniform_3_f32_slice(at("uWall").as_ref(), room.color.as_ref());
-        gl.uniform_4_f32_slice(at("uPanels").as_ref(), panels.as_flattened());
+        tell(first);
         attach_side(gl, source, 0, 0);
         let status = gl.check_framebuffer_status(glow::FRAMEBUFFER);
         let works = status == glow::FRAMEBUFFER_COMPLETE;
@@ -127,6 +167,16 @@ impl Viewer {
             self.around.intensity = room.intensity;
             self.around.cube = draw_room(&self.gl, room).ok();
         }
+        self.forget_shaders(before);
+        self.has_room()
+    }
+
+    /// Puts an image of all around in the place of a room. `false` as for `set_room`.
+    pub fn set_picture(&mut self, picture: &Picture) -> bool {
+        let before = self.variant();
+        self.free_room();
+        self.around.intensity = picture.intensity;
+        self.around.cube = draw_picture(&self.gl, picture).ok();
         self.forget_shaders(before);
         self.has_room()
     }

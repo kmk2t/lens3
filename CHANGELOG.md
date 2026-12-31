@@ -23,6 +23,8 @@ The first version on npm.
 - **A room around the model.** `environment` and `setEnvironment` light the model softly from all sides
   and give metal something to mirror: a room that is built in, or one with walls and glowing panels of
   your own. Without them, there is none.
+- **An image around the model.** `environment: { image }` takes a Radiance file (`.hdr`) of the page's
+  own in the place of the room. None comes with the package.
 - **Tone mapping.** `toneMapping` and `setToneMapping` bring what is brighter than white back, with the
   neutral curve and the exposure of three.js. Without them, there is none.
 - **The first frame.** `camera` is an exact place or a side to look from, for every model or for one

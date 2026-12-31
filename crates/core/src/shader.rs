@@ -530,7 +530,6 @@ void main() {
 
 pub const ROOM_FRAGMENT: &str = "
 in vec3 vWay;
-out vec4 outColor;
 uniform vec3 uWall;
 uniform vec4 uPanels[16]; // for each its color and half of its width, then its place and half of its height
 vec3 seen(vec3 way) {
@@ -550,7 +549,21 @@ vec3 seen(vec3 way) {
     }
   }
   return color;
-}
+}";
+
+pub const PICTURE_FRAGMENT: &str = "
+in vec3 vWay;
+uniform highp sampler2D uPicture;
+vec3 seen(vec3 way) {
+  vec3 n = normalize(way);
+  ivec2 size = textureSize(uPicture, 0);
+  vec2 at = vec2(atan(n.z, n.x) / 6.283185307 + 0.5, acos(clamp(n.y, -1.0, 1.0)) / 3.141592654);
+  vec4 c = texelFetch(uPicture, min(ivec2(at * vec2(size)), size - 1), 0);
+  return c.a > 0.0 ? c.rgb * 255.0 * exp2(c.a * 255.0 - 136.0) : vec3(0.0);
+}";
+
+pub const AROUND_MAIN: &str = "
+out vec4 outColor;
 void main() {
   // 16 places in every texel, for smooth edges. More light than this does not fit.
   vec3 sum = vec3(0.0), x = dFdx(vWay) / 4.0, y = dFdy(vWay) / 4.0;

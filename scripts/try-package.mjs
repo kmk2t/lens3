@@ -55,7 +55,7 @@ console.log(`OK the page, with ${built.length} .wasm files`);
 const own = { outDir: join(project, "dist/glb"), emptyOutDir: true };
 await build(config({ root: join(project, "glb"), base: "/glb/", publicDir: false, build: own }));
 const parts = globSync("dist/glb/assets/*", { cwd: project }).map((path) => basename(path));
-if (parts.some((name) => !/^(index|lens3_web_bg|tga|image-size)-/.test(name))) {
+if (parts.some((name) => !/^(index|lens3_web_bg|tga|image-size|hdr)-/.test(name))) {
   console.error(`NG the page with only GLB has other files than expected:\n${parts.join("\n")}`);
   process.exit(1);
 }

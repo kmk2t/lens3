@@ -166,6 +166,24 @@ does not show the model itself in the metal, and its light throws no shadows. `i
 `environmentIntensity` of three.js. A GPU that cannot draw the room shows the model with the sky and the
 ground.
 
+An image of the page's own can take the place of the room: a Radiance file (`.hdr`, with or without
+compression) of all around, mapped like an equirectangular texture of three.js. lens3 comes with no
+image, and what reads them is loaded only when there is one.
+
+```js
+// A URL, a Blob or the bytes of the file
+await viewer.setEnvironment({ image: "studio.hdr", intensity: 0.8 });
+```
+
+`color` and `panels` are not used then. The image is there when the promise resolves; when
+`setEnvironment` is called again before that, the later call wins, and the earlier promise resolves
+without doing anything, unlike that of `load`, which rejects. When the image cannot be read,
+`setEnvironment` rejects with a `ViewerError` that says why, and the light before stays.
+`createViewer` fails in the same way for an image among its options, so a page that should show the
+model anyway passes it to `setEnvironment` afterwards. `new Viewer` does not wait for the image: it
+starts without one, puts it there when it is read, and sends an `error` event when it cannot be. An image can have at most 8192 × 4096 pixels, and
+must not be wider or higher than the largest texture of the GPU.
+
 What is brighter than white is cut off, and a white surface in the sun has no shades left. Tone mapping
 brings it back, as in three.js:
 

@@ -6,6 +6,7 @@ import { type Controls, listen } from "./controls.ts";
 import { convert, type Importer, type Importers } from "./convert.ts";
 import type { Decoder } from "./decoder.ts";
 import { Kept, type Source, toFiles, ViewerError } from "./files.ts";
+import type { Picture } from "./hdr.ts";
 import { HOST, type Host } from "./host.ts";
 import { imageType, pixelsOf } from "./image-type.ts";
 import { parts } from "./parts.ts";
@@ -44,7 +45,10 @@ export interface ViewerOptions {
   background?: number;
   /** What the model is lit by. See `setLights` */
   lights?: Lights;
-  /** None when left out. See `setEnvironment` */
+  /**
+   * None when left out. See `setEnvironment`. With an `image`, `createViewer` waits for it and fails
+   * when it cannot be read; `new Viewer` does not wait, and tells with an `error` event.
+   */
   environment?: Environment;
   /** None when left out. See `setShadows` */
   shadows?: Shadows;
@@ -160,8 +164,16 @@ export interface Lights {
   suns?: readonly Sun[];
 }
 
-/** A room around the model, far away. What is left out is as in the one that `{}` stands for. */
+/**
+ * What is around the model, far away: a room, or an image of a place. What is left out is as in the
+ * room that `{}` stands for.
+ */
 export interface Environment {
+  /**
+   * An image of all around instead of a room: a Radiance file (`.hdr`), as a URL, a `Blob` or its
+   * bytes, mapped like an equirectangular texture of three.js. `color` and `panels` are not used then.
+   */
+  image?: string | URL | Blob | BufferSource;
   /** Of the walls, 0xRRGGBB. Default: 0xb4b4b4 */
   color?: number;
   /** Up to 8, none with `[]`. Default: one above, and three around */
@@ -323,7 +335,14 @@ export async function createViewer(
   options: ViewerOptions = {},
 ): Promise<Viewer> {
   await loadViewer(options.wasm);
-  return new Viewer(canvas, options);
+  const { environment, ...others } = options;
+  if (environment?.image === undefined) return new Viewer(canvas, options);
+  const viewer = new Viewer(canvas, others);
+  await viewer.setEnvironment(environment).catch((e: unknown) => {
+    viewer.dispose();
+    throw e;
+  });
+  return viewer;
 }
 
 /** Only prepares the WASM. After this, `new Viewer(canvas)` works without waiting. */
@@ -356,6 +375,8 @@ export class Viewer extends EventTarget {
   #background: number | undefined;
   #lights: Lights | undefined;
   #environment: Environment | undefined;
+  #picture: (Picture & { intensity: number }) | undefined;
+  #environmentCalls = 0;
   #shadows: Shadows | undefined;
   #toneMapping: ToneMapping | undefined;
   /** From the camera to the model where the camera was put last. `zoom` is limited around it. */
@@ -397,7 +418,8 @@ export class Viewer extends EventTarget {
     this.#limits = typeof controls === "object" ? controls : {};
     this.#background = background;
     this.#lights = options.lights;
-    this.#environment = options.environment;
+    const { environment } = options;
+    this.#environment = environment?.image === undefined ? environment : undefined;
     this.#shadows = options.shadows;
     this.#toneMapping = options.toneMapping;
     let asked: Promise<readonly Importer[]> | undefined;
@@ -457,6 +479,11 @@ export class Viewer extends EventTarget {
       this.#observer.observe(canvas);
     }
     this.resize(canvas.width, canvas.height);
+    if (environment?.image !== undefined) {
+      this.setEnvironment(environment).catch((e: unknown) => {
+        this.dispatchEvent(new CustomEvent("error", { detail: e }));
+      });
+    }
   }
 
   /**
@@ -698,20 +725,57 @@ export class Viewer extends EventTarget {
     this.requestRender();
   }
   /**
-   * Puts a room around the model, which lights it and is mirrored by it, and is not seen itself.
-   * Without an argument, takes it away. With one, the sky and the ground of `lights` shine only when
-   * they are given, and not on metal; the suns and the shadows stay. A GPU that cannot draw it shows
-   * the model as without one.
+   * Puts a room or an image of a place around the model, which lights it and is mirrored by it, and
+   * is not seen itself. Without an argument, takes it away. With one, the sky and the ground of
+   * `lights` shine only when they are given, and not on metal; the suns and the shadows stay. A GPU
+   * that cannot draw it shows the model as without one.
+   *
+   * A room is there at once, though a failure comes through the promise for it too. With an `image`,
+   * it is there when the promise resolves. When the image cannot be read, this rejects with a
+   * `ViewerError` and the light before stays. When this is called again before, the later call wins,
+   * and this one resolves without doing anything, unlike `load`.
    */
-  setEnvironment(environment?: Environment): void {
+  async setEnvironment(environment?: Environment): Promise<void> {
+    const call = ++this.#environmentCalls;
+    let picture: (Picture & { intensity: number }) | undefined;
+    if (environment?.image !== undefined) {
+      const { image, intensity = 1 } = environment;
+      try {
+        picture = { ...(await this.#picturedBy(image)), intensity };
+      } catch (e) {
+        if (this.#ended) return;
+        throw e;
+      }
+      if (call !== this.#environmentCalls) return;
+    }
     this.#environment = environment;
+    this.#picture = picture;
     if (this.#lost) return;
     this.#run((core) => this.#surround(core));
     this.requestRender();
   }
+  async #picturedBy(image: NonNullable<Environment["image"]>): Promise<Picture> {
+    const { pictureOf } = await import("./hdr.ts").catch((e: unknown) => {
+      throw new ViewerError("part", String(e));
+    });
+    const picture = await pictureOf(image, this.#stop.signal).catch((e: unknown) => {
+      throw ViewerError.from(e);
+    });
+    const { width, height } = picture;
+    // Nothing is known while the context is lost.
+    const most = this.#gl.getParameter(this.#gl.MAX_TEXTURE_SIZE) ?? Number.POSITIVE_INFINITY;
+    if (width > most || height > most) {
+      const size = `${width} × ${height}`;
+      throw new ViewerError("too-large", `the .hdr file is ${size}, and the GPU takes ${most}`);
+    }
+    return picture;
+  }
   #surround(core: WebViewer): void {
-    const room = core.set_room(roomNumbers(this.#environment));
-    core.set_lights(numbersOf(this.#lights, room));
+    const picture = this.#picture;
+    const around = picture
+      ? core.set_picture(picture.width, picture.height, picture.rgbe, picture.intensity)
+      : core.set_room(roomNumbers(this.#environment));
+    core.set_lights(numbersOf(this.#lights, around));
   }
   /**
    * Shadows of the first sun, on the model itself and on a floor. Without an argument, removes them.
