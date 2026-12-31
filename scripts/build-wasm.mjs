@@ -1,13 +1,18 @@
 // Builds the WASM modules into packages/viewer/pkg:  node scripts/build-wasm.mjs
 // With --light they are ready much sooner and are larger, which is enough for the tests.
 // With --clippy it checks them instead.
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { releaseEnv } from "./release-env.mjs";
 
 const root = join(import.meta.dirname, "..");
 const run = (cmd, args, env = process.env) =>
   execFileSync(cmd, args, { cwd: root, stdio: "inherit", env });
+const start = async (cmd, args) => {
+  const { stderr } = await promisify(execFile)(cmd, args, { cwd: root });
+  process.stderr.write(stderr);
+};
 const ask = (args) => execFileSync("rustc", args, { cwd: root, encoding: "utf8" });
 const target = "wasm32-unknown-unknown";
 const cad = [
@@ -72,13 +77,13 @@ if (process.argv.includes("--clippy")) {
 const light = process.argv.includes("--light");
 const profile = light ? "light" : "release";
 run("cargo", ["build", "-q", "--locked", "--profile", profile, "--target", target, ...crates], env);
-for (const name of modules) {
+async function finish(name) {
   const file = name.replaceAll("-", "_");
-  run("wasm-bindgen", [
+  await start("wasm-bindgen", [
     ...["--target", "web", "--out-dir", out],
     `target/${target}/${profile}/${file}.wasm`,
   ]);
-  if (light) continue;
+  if (light) return;
   // Only features that every browser with WebGL2 and module workers has.
   const features = [
     "--mvp-features",
@@ -90,5 +95,15 @@ for (const name of modules) {
     "--enable-multivalue",
   ];
   const wasm = `${out}/${file}_bg.wasm`;
-  run("wasm-opt", ["-Oz", ...features, "--strip-debug", "--strip-producers", "-o", wasm, wasm]);
+  await start("wasm-opt", [
+    ...["-Oz", ...features, "--strip-debug", "--strip-producers"],
+    ...["-o", wasm, wasm],
+  ]);
 }
+// wasm-opt uses all cores by itself, and much memory.
+const atOnce = light ? 4 : 1;
+const left = modules.values();
+const work = async () => {
+  for (const name of left) await finish(name);
+};
+await Promise.all(Array.from({ length: atOnce }, work));

@@ -96,7 +96,11 @@ jobs:
         uses: ./.github/actions/setup
         with:
           cargo-cache: test
-      - run: mise exec -- cargo test -q --locked --workspace --exclude lens3-desktop --all-features
+      # The crates of this repository are optimized a little: the tests take much less time, and the
+      # dependencies in the cache stay as they are.
+      - run: >-
+          mise exec -- cargo test -q --locked --workspace --exclude lens3-desktop --all-features
+          --config 'profile.dev.opt-level=1' --config 'profile.dev.package."*".opt-level=0'
       - if: steps.setup.outputs.cargo-cache-hit != 'true'
         run: mise exec -- cargo clean --workspace
 
