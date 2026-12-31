@@ -268,9 +268,14 @@ impl Shader {
     }
 }
 
-/// The texture unit of a map. Those of the joints, the splats and the shadows are after the first five.
+/// The texture unit of a map. Those of the coat come after the shadows.
 fn unit_of(map: usize) -> u32 {
-    map as u32 + if map < 5 { 0 } else { 5 }
+    let map = map as u32;
+    if map < 5 {
+        map
+    } else {
+        SHADOW_UNIT + 1 + map - 5
+    }
 }
 
 fn gl_mode(mode: Mode) -> u32 {
@@ -571,7 +576,6 @@ impl Viewer {
         .into_iter()
         .enumerate()
         {
-            // The maps of a coat that is not there stay away.
             let wanted = coated || !matches!(flag, COAT_MAP | COAT_ROUGH_MAP | COAT_NORMAL_MAP);
             let Some(map) = material.maps[i].filter(|_| wanted) else {
                 continue;

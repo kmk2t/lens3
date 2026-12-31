@@ -1444,10 +1444,6 @@ test("keeps the sky and the ground where the GPU cannot draw a room", async ({ p
   expect(same).toEqual([true, true]);
 });
 
-/**
- * Loads coat.glb. `without` takes something out of one of its materials first: the whole clear coat,
- * or only its normal map.
- */
 const loadCoat = (page: Page, without?: { material: number; only?: "clearcoatNormalTexture" }) =>
   page.evaluate(async (without) => {
     const file = new Uint8Array(await (await fetch("coat.glb")).arrayBuffer());
@@ -1470,7 +1466,6 @@ const loadCoat = (page: Page, without?: { material: number; only?: "clearcoatNor
     return window.page.viewer.load(glb, { name: "coat.glb" });
   }, without);
 
-/** Looks at one ball of coat.glb from the front. Spots are in meters from its middle, y down. */
 const onBall = (page: Page, ball: number, spots: [number, number][]) =>
   page.evaluate(
     ([ball, spots]) => {
@@ -1487,7 +1482,6 @@ const onBall = (page: Page, ball: number, spots: [number, number][]) =>
   );
 
 const [GLOSS, SATIN, OFF, STRENGTH_MAP, ROUGHNESS_MAP, NORMAL_MAP] = [0, 1, 2, 3, 4, 5];
-// Where a ball turns the view to the red, the green and the blue panel, and then to none of them
 const MIRRORED: [number, number][] = [
   [-0.7, 0],
   [0, -0.7],
@@ -1538,8 +1532,6 @@ test("the maps of a clear coat work where they say, and its normal map only on t
   expect(sharp[1]).toBeGreaterThan((gloss[1]?.[1] ?? 255) - 20);
   expect(soft[2]).toBeLessThan((gloss[2]?.[2] ?? 0) - 40);
 
-  // The coat leans up, so the panel above is mirrored further down on it. The metal under it, which
-  // mirrors only red, stays as it is.
   const spots: [number, number][] = [
     [-0.7, 0],
     [0, -0.7],
@@ -1550,14 +1542,12 @@ test("the maps of a clear coat work where they say, and its normal map only on t
   const flat = (await onBall(page, NORMAL_MAP, spots)).colors;
   expect(Math.abs((leaning[0]?.[0] ?? 0) - (flat[0]?.[0] ?? 99))).toBeLessThan(8);
   expect(flat[1]?.[1]).toBeGreaterThan(100);
-  // The metal still mirrors a little of the green panel there, at a flat angle.
   expect(leaning[1]?.[1]).toBeLessThan((flat[1]?.[1] ?? 0) - 60);
   expect(flat[2]?.[1]).toBeLessThan(30);
   expect(leaning[2]?.[1]).toBeGreaterThan(100);
 });
 
 test("a clear coat shows the point of a sun also without a room", async ({ page }) => {
-  // Where a ball mirrors a sun that shines from [3, 5, 4]
   const spot: [number, number][] = [[0.24, -0.4]];
   const lit = async () => {
     await page.evaluate(() => {
@@ -1570,7 +1560,6 @@ test("a clear coat shows the point of a sun also without a room", async ({ page 
   await loadCoat(page, { material: SATIN });
   expect(coated).toBeGreaterThan((await lit()) + 30);
 });
-
 
 /** The colors that three.js makes of light, by its own formulas */
 function toned(light: number[], { type = "neutral", exposure = 1 }: ToneMapping): number[] {

@@ -181,7 +181,7 @@ the floor and Gaussian splats stay as they are.
 
 ## Materials
 
-A file is shown as it says, without any option: metallic-roughness, unlit and the older
+These materials are drawn as the file says, without any option: metallic-roughness, unlit and the older
 specular-glossiness materials, and a clear coat (`KHR_materials_clearcoat`), as of car paint, with its
 maps and its own normal map. A clear coat mirrors the suns, and the room or else the sky and the
 ground. What a file has and the viewer does not show is in `info.ignored`.

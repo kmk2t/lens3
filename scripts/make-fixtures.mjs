@@ -394,7 +394,6 @@ function outside() {
   save("outside/images/four colors.png", image);
 }
 
-/** A sphere with a radius of 1 m. `u` goes around from the front to the right, `v` from the top down. */
 function sphere(m) {
   const [across, down] = [48, 24];
   const [points, uvs, faces] = [[], [], []];
@@ -438,20 +437,13 @@ function balls() {
   });
 }
 
-/**
- * Balls with a clear coat, side by side. All are black and matt under it, except the last, which is
- * smooth red metal. The maps are read from one channel; the other channels say the opposite.
- */
 function coat() {
   const m = new Model();
   const ball = sphere(m);
   const attributes = { ...ball.attributes, TEXCOORD_0: ball.uvs() };
   const maps = [
-    // Strength in red: on the upper half
     png(SIZE, (_, v) => (v < 0.5 ? [1, 0, 0] : [0, 1, 1])),
-    // Roughness in green: rough on the lower half
     png(SIZE, (_, v) => (v < 0.5 ? [1, 0, 1] : [0, 1, 0])),
-    // A normal that leans up
     png(SIZE, () => [0.5, 0.75, 0.933]),
   ];
   const black = { baseColorFactor: [0, 0, 0, 1], metallicFactor: 0, roughnessFactor: 1 };

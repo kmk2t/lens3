@@ -1,4 +1,5 @@
-//! GLSL. The formulas follow MeshStandardMaterial of three.js (MIT).
+//! GLSL. The formulas follow MeshStandardMaterial of three.js (MIT), and MeshPhysicalMaterial for the
+//! clear coat.
 //! WebGL2 only (GLSL 300 es).
 
 pub const MAP: u32 = 1;
@@ -21,7 +22,6 @@ pub const PLACED: u32 = 8192;
 pub const METAL: u32 = 16384;
 /// Only a number, for what is under the pointer and for the line around a part
 pub const ID: u32 = 32768;
-/// A clear layer on top, as of car paint
 pub const COAT: u32 = 1 << 16;
 pub const COAT_MAP: u32 = 1 << 17;
 pub const COAT_ROUGH_MAP: u32 = 1 << 18;
@@ -123,7 +123,7 @@ uniform vec4 uEmissive; // rgb, strength of the normal map
 uniform vec3 uSky, uGround, uUp, uSun[SUNS], uSunDir[SUNS];
 uniform sampler2D uMap, uMrMap, uNormalMap, uEmissiveMap, uAoMap;
 #ifdef COAT
-uniform vec3 uCoat; // strength, roughness, strength of the normal map
+uniform vec3 uCoat;
 uniform sampler2D uCoatMap, uCoatRoughMap, uCoatNormalMap;
 #endif
 #ifdef AROUND
@@ -182,14 +182,13 @@ vec2 dfg(float rough, float nv) {
   float a = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
   return vec2(-1.04, 1.04) * a + r.zw;
 }
-// How sharp a sun is mirrored: the visibility and the distribution of GGX
-vec2 ggx(float nl, float nv, float nh, float rough) {
+float ggx(float nl, float nv, float nh, float rough) {
   float a2 = sq(sq(rough));
-  return vec2(0.5 / max(nl * sqrt(a2 + (1.0 - a2) * nv * nv) + nv * sqrt(a2 + (1.0 - a2) * nl * nl), 1e-6),
-    a2 / (PI * sq(nh * nh * (a2 - 1.0) + 1.0)));
+  return 0.5 / max(nl * sqrt(a2 + (1.0 - a2) * nv * nv) + nv * sqrt(a2 + (1.0 - a2) * nl * nl), 1e-6)
+    * a2 / (PI * sq(nh * nh * (a2 - 1.0) + 1.0));
 }
 #if defined(NORMAL_MAP) || defined(COAT_NORMAL_MAP)
-// The normal as a map bends it. The tangents come from screen-space derivatives (TANGENT of glTF is
+// The tangents come from screen-space derivatives (TANGENT of glTF is
 // not read).
 vec3 bent(vec3 n, sampler2D map, vec2 st, float strength) {
   vec3 q0 = dFdx(-vView), q1 = dFdy(-vView);
@@ -267,6 +266,7 @@ void main() {
 #ifdef COAT_MAP
   coat *= texture(uCoatMap, UV(5)).r;
 #endif
+  coat = sat(coat);
 #ifdef COAT_ROUGH_MAP
   coatRough *= texture(uCoatRoughMap, UV(6)).g;
 #endif
@@ -302,7 +302,7 @@ void main() {
   for (int i = 0; i < SUNS; i++) {
     vec3 l = uSunDir[i], h = normalize(l + v);
     float nl = sat(dot(n, l)), nh = sat(dot(n, h)), vh = sat(dot(v, h));
-    vec2 vd = ggx(nl, nv, nh, rough);
+    float spread = ggx(nl, nv, nh, rough);
     vec3 light = nl * uSun[i];
     float cl = 0.0;
 #ifdef COAT
@@ -316,11 +316,10 @@ void main() {
       onCoat *= sunny;
     }
 #endif
-    outLight += light * schlick(f0, vh) * vd.x * vd.y * (1.0 + f0 * (1.0 / ess - 1.0));
+    outLight += light * schlick(f0, vh) * spread * (1.0 + f0 * (1.0 / ess - 1.0));
     outLight += light * diffuse / PI * (1.0 - schlick(vec3(0.04), vh));
 #ifdef COAT
-    vec2 cvd = ggx(cl, cv, sat(dot(cn, h)), coatRough);
-    gloss += onCoat * schlick(vec3(0.04), vh) * cvd.x * cvd.y;
+    gloss += onCoat * schlick(vec3(0.04), vh) * ggx(cl, cv, sat(dot(cn, h)), coatRough);
 #endif
   }
 
@@ -360,7 +359,6 @@ void main() {
 #endif
   outLight += emissive;
 #ifdef COAT
-  // What the coat mirrors lies on top, and takes its share from what is under it.
   vec2 cab = dfg(coatRough, cv);
   vec3 way = reflect(-v, cn);
 #ifdef AROUND
@@ -368,7 +366,9 @@ void main() {
 #else
   vec3 seen = skyAndGround(way, coatRough);
 #endif
-  seen *= 0.04 * cab.x + cab.y;
+  // At a flat angle a rough coat mirrors more than `dfg` says. This brings it close to the table of
+  // three.js, so that the coat gives back about as much as it takes from what is under it.
+  seen *= 0.04 * cab.x + cab.y + 0.076 * sqrt(coatRough) * exp2(-8.25 * cv);
 #ifdef AO_MAP
   seen *= ao;
 #endif
