@@ -1,5 +1,7 @@
 // packages/viewer on a page of its own, without packages/app.
 import { expect, type Page, test } from "@playwright/test";
+import type { Lights, Shadows } from "lens3";
+import type { Editor } from "lens3/edit";
 
 const [RED, GREEN, BLUE, WHITE] = ["255,0,0", "0,255,0", "0,0,255", "255,255,255"];
 const GREY = "128,128,128";
@@ -1093,7 +1095,9 @@ test("comes back after the GPU context was lost", async ({ page }) => {
       context?.restoreContext();
       await restored;
     });
-  for (const name of [
+  // The light and the shadows come back as well.
+  await page.evaluate(() => window.page.viewer.setLights({ suns: [{ from: [1, 2, 1] }] }));
+  for (const [i, name] of [
     "ktx2.glb",
     "moves.glb",
     "bones.glb",
@@ -1103,19 +1107,237 @@ test("comes back after the GPU context was lost", async ({ page }) => {
     "tube.bvh",
     "splats.glb",
     "splats.ply",
-  ]) {
-    await page.evaluate(async (name) => {
-      const { viewer } = window.page;
-      await viewer.load(name);
-      viewer.pause();
-      viewer.seek(0.5);
-      viewer.setGrid({ size: 4, divisions: 4 });
-      viewer.rotate(0.5, 0.1);
-    }, name);
+  ].entries()) {
+    await page.evaluate(
+      async ([name, shadows]) => {
+        const { viewer } = window.page;
+        await viewer.load(name);
+        viewer.setShadows(shadows ? {} : undefined);
+        viewer.pause();
+        viewer.seek(0.5);
+        viewer.setGrid({ size: 4, divisions: 4 });
+        viewer.rotate(0.5, 0.1);
+      },
+      [name, i % 2 > 0] as const,
+    );
     const before = await shot();
     await lose();
     expect(await shot(), name).toBe(before);
   }
+});
+
+/** How bright places in the scene are, seen from above and from the front */
+const places = (page: Page, ...points: [number, number, number][]) =>
+  page.evaluate((points) => {
+    const { viewer, colors } = window.page;
+    viewer.setBackground(0xffffff);
+    viewer.setCamera({ eye: [0, 8, 8], target: [0, 0, 0], fov: 30, near: 0.1, far: 100 });
+    const spots = points.map(([x, y, z]): [number, number] => {
+      const far = (16 - y - z) * Math.SQRT1_2 * 2 * Math.tan(Math.PI / 12);
+      return [0.5 + x / far, 0.5 - ((y - z) * Math.SQRT1_2) / far];
+    });
+    return colors(spots).map((c) => c.split(",").reduce((sum, v) => sum + Number(v) / 3, 0));
+  }, points);
+const SEAT: [number, number, number] = [0.3, 0.56, 0];
+const FLOOR: [number, number, number] = [0, 0, 0.8];
+const SUNNY: [number, number, number] = [0, 0, 1.8];
+/** Low, from behind the back of the chair */
+const behind = { suns: [{ intensity: 2, from: [0, 1, -1] as const }] };
+
+test("throws shadows on the model and on the floor, only when asked", async ({ page }) => {
+  await page.evaluate(async (lights) => {
+    const { viewer } = window.page;
+    await viewer.load("chair.glb");
+    viewer.setLights(lights);
+  }, behind);
+  const [seat = 0, ...floor] = await places(page, SEAT, FLOOR, SUNNY);
+  expect(floor).toEqual([255, 255]);
+  const with_ = (shadows?: Shadows) =>
+    page.evaluate((shadows) => {
+      window.page.viewer.setShadows(shadows);
+      return window.page.viewer.castsShadows;
+    }, shadows);
+  expect(await with_({})).toBe(true);
+  const [dark = 0, below, sunny] = await places(page, SEAT, FLOOR, SUNNY);
+  expect(dark).toBeLessThan(seat - 15);
+  // A quarter of black
+  expect(below).toBeCloseTo(255 * 0.75, -0.5);
+  expect(sunny).toBe(255);
+
+  await with_({ strength: 0.5, floor: { opacity: 1, color: 0xff0000 } });
+  const [half = 0, red] = await places(page, SEAT, FLOOR);
+  expect(half).toBeGreaterThan(dark + 5);
+  expect(half).toBeLessThan(seat - 5);
+  expect(red).toBe(85);
+  await with_({ floor: false });
+  expect(await places(page, SEAT, FLOOR)).toEqual([dark, 255]);
+  // On a higher floor, the shadow is shorter.
+  await with_({ floor: { y: 0.3, opacity: 1 } });
+  expect(await places(page, FLOOR, [0, 0.3, 0.7])).toEqual([255, 0]);
+
+  expect(await with_()).toBe(false);
+  expect(await places(page, SEAT, FLOOR, SUNNY)).toEqual([seat, 255, 255]);
+});
+
+test("the edge of a shadow is as soft as asked", async ({ page }) => {
+  await page.evaluate((lights) => {
+    window.page.viewer.setLights(lights);
+    return window.page.viewer.load("chair.glb");
+  }, behind);
+  const grey = async (blur: number) => {
+    await page.evaluate(
+      (blur) => window.page.viewer.setShadows({ blur, floor: { opacity: 1 } }),
+      blur,
+    );
+    // Along the floor, over the front edge of the shadow
+    const line = Array.from({ length: 60 }, (_, i): typeof FLOOR => [0.1, 0, 0.8 + i / 100]);
+    return (await places(page, ...line)).filter((c) => c > 10 && c < 245).length;
+  };
+  const [sharp, soft, softer] = [await grey(0), await grey(0.04), await grey(0.12)];
+  expect(sharp).toBeLessThan(soft);
+  expect(soft).toBeLessThan(softer);
+});
+
+test("a shadow follows what is hidden, see-through or moves", async ({ page }) => {
+  await page.evaluate(async (lights) => {
+    const { viewer, startEditor } = window.page;
+    await viewer.load("chair.glb");
+    viewer.setLights(lights);
+    viewer.setShadows({ floor: { y: 0 } });
+    Object.assign(window, { editor: await startEditor(viewer) });
+  }, behind);
+  const paint = (opacity: number) =>
+    page.evaluate((opacity) => {
+      const { editor } = window as unknown as { editor: Editor };
+      for (const m of [0, 1, 2]) editor.paint(m, { opacity }, true);
+    }, opacity);
+  const [dark = 0] = await places(page, FLOOR);
+  expect(dark).toBeLessThan(200);
+  await paint(0.6);
+  expect((await places(page, FLOOR))[0]).toBe(dark);
+  await paint(0.4);
+  expect((await places(page, FLOOR))[0]).toBe(255);
+  await paint(1);
+  expect((await places(page, FLOOR))[0]).toBe(dark);
+  await page.evaluate(() =>
+    (window as unknown as { editor: Editor }).editor.move({ at: [0, 0, 0], by: [3, 0, 0] }),
+  );
+  expect((await places(page, FLOOR))[0]).toBe(255);
+});
+
+test("lights the model as told, and as at first without a word", async ({ page }) => {
+  const shot = (lights?: Lights) =>
+    page.evaluate((lights) => {
+      window.page.viewer.setLights(lights);
+      return window.page.viewer.toDataURL();
+    }, lights);
+  await page.evaluate(() => window.page.viewer.load("chair.glb"));
+  const first = await page.evaluate(() => window.page.viewer.toDataURL());
+  const sun = { color: 0xffffff, intensity: 0.8, from: [3, 5, 4] as const };
+  const usual = {
+    sky: { color: 0xffffff, intensity: 2.4 },
+    ground: { color: 0xd8cfc0, intensity: 2.4 },
+    suns: [sun],
+  };
+  const others: Lights[] = [
+    { sky: { color: 0xff8080 } },
+    { sky: { intensity: 1 } },
+    { ground: { color: 0x000000 } },
+    { suns: [] },
+    { suns: [{ ...sun, intensity: 2 }] },
+    { suns: [{ ...sun, color: 0xff0000 }] },
+    { suns: [{ ...sun, from: [-3, 5, 4] }] },
+    { suns: [sun, { from: [-3, 5, 4] }] },
+  ];
+  const shots = [];
+  for (const lights of others) shots.push(await shot(lights));
+  expect(new Set([first, ...shots]).size).toBe(others.length + 1);
+  for (const lights of [usual, {}, undefined]) expect((await shot(lights)) === first).toBe(true);
+
+  // Without a sun, there is nothing that throws a shadow.
+  const casts = (suns: Lights["suns"]) =>
+    page.evaluate((suns) => {
+      const { viewer } = window.page;
+      viewer.setShadows({});
+      viewer.setLights({ suns });
+      viewer.render();
+      return viewer.castsShadows;
+    }, suns);
+  expect([await casts([]), await casts([sun])]).toEqual([false, true]);
+});
+
+test("takes the light and the shadows as options too", async ({ page }) => {
+  const same = await page.evaluate(async (lights) => {
+    const { viewer, createViewer } = window.page;
+    const shadows = { floor: { opacity: 0.5 } };
+    viewer.setLights(lights);
+    viewer.setShadows(shadows);
+    const canvas = document.body.appendChild(document.createElement("canvas"));
+    const other = await createViewer(canvas, { background: 0x808080, lights, shadows });
+    const shots = [];
+    for (const v of [viewer, other]) {
+      await v.load("chair.glb");
+      shots.push(v.toDataURL({ width: 300, height: 300 }));
+    }
+    other.dispose();
+    return [shots[0] === shots[1], other.castsShadows];
+  }, behind);
+  expect(same).toEqual([true, false]);
+});
+
+for (const [what, broken] of [
+  [
+    "a map of depths",
+    () => {
+      WebGL2RenderingContext.prototype.checkFramebufferStatus = () => 0x8cdd;
+    },
+  ],
+  [
+    "the shader",
+    () => {
+      const { shaderSource } = WebGL2RenderingContext.prototype;
+      WebGL2RenderingContext.prototype.shaderSource = function (shader, source) {
+        shaderSource.call(this, shader, source.replace("#define SHADOW\n", "#define SHADOW\n?"));
+      };
+    },
+  ],
+] as const) {
+  test(`shows the model without shadows where the GPU cannot do ${what}`, async ({ page }) => {
+    await page.addInitScript(broken);
+    await page.goto("/");
+    await page.waitForFunction(() => window.page);
+    const [plain, asked, casts] = await page.evaluate(async () => {
+      const { viewer } = window.page;
+      await viewer.load("chair.glb");
+      const plain = viewer.toDataURL();
+      viewer.setShadows({});
+      return [plain, viewer.toDataURL(), viewer.castsShadows];
+    });
+    expect(casts).toBe(false);
+    expect(asked === plain).toBe(true);
+  });
+}
+
+test("keeps the shadows when something else fails", async ({ page }) => {
+  const casts = await page.evaluate(async () => {
+    const { viewer } = window.page;
+    await viewer.load("chair.glb");
+    const { shaderSource } = WebGL2RenderingContext.prototype;
+    WebGL2RenderingContext.prototype.shaderSource = function (shader, source) {
+      shaderSource.call(this, shader, `${source}?`);
+    };
+    viewer.setShadows({});
+    let failed = false;
+    try {
+      viewer.render();
+    } catch {
+      failed = true;
+    }
+    WebGL2RenderingContext.prototype.shaderSource = shaderSource;
+    viewer.render();
+    return [failed, viewer.castsShadows];
+  });
+  expect(casts).toEqual([true, true]);
 });
 
 test("the mouse and the keys move the camera", async ({ page }) => {

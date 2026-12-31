@@ -29,6 +29,23 @@ export async function formats(): Promise<Viewer[]> {
   ];
 }
 
+export async function light(): Promise<void> {
+  const viewer = await createViewer(canvas, {
+    lights: {
+      sky: { color: 0xffffff, intensity: 1 },
+      ground: { color: 0xd8cfc0, intensity: 0.5 },
+      suns: [
+        { color: 0xfff6ea, intensity: 1.7, from: [-1, 6.6, 1.7] },
+        { intensity: 0.9, from: [-2.5, 2.6, 5] },
+      ],
+    },
+    shadows: { blur: 0.02, floor: { y: 0, opacity: 0.13 } },
+  });
+  if (!viewer.castsShadows) canvas.classList.add("flat");
+  viewer.setLights({ sky: { intensity: 0.4 } });
+  viewer.setShadows();
+}
+
 export function files(viewer: Viewer): void {
   input.onchange = () => {
     if (input.files?.length) void viewer.load(input.files);

@@ -7,6 +7,7 @@ mod json;
 pub mod meshopt;
 pub mod scene;
 mod shader;
+mod shadow;
 use lens3_uri as uri;
 
 pub use error::{Error, Res};
@@ -21,6 +22,7 @@ use glow::HasContext;
 pub use lens3_splats::Splats;
 use scene::*;
 use shader::*;
+pub use shadow::{Floor, Shadows};
 use std::f32::consts::PI;
 
 /// From where a model is seen at first
@@ -52,13 +54,34 @@ pub fn hex(c: u32) -> Vec3 {
     .map(|v| to_linear(v / 255.0))
 }
 
+/// Light that comes from one direction
 #[derive(Clone, Copy)]
+pub struct Sun {
+    pub color: Vec3,
+    /// Any point in the direction of it, seen from the origin
+    pub from: Vec3,
+}
+
+/// The colors are linear, and can be brighter than 1.
+#[derive(Clone)]
 pub struct Lights {
     pub sky: Vec3,
     pub ground: Vec3,
-    pub sun: Vec3,
-    /// Direction the light comes from
-    pub sun_dir: Vec3,
+    /// Up to 4. The first one throws the shadows.
+    pub suns: Vec<Sun>,
+}
+
+impl Default for Lights {
+    fn default() -> Self {
+        Lights {
+            sky: Vec3::splat(2.4),
+            ground: hex(0xd8cfc0) * 2.4,
+            suns: vec![Sun {
+                color: Vec3::splat(0.8),
+                from: Vec3::new(3.0, 5.0, 4.0),
+            }],
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -84,6 +107,8 @@ struct Shader {
     moved: Location,
     first_joint: Location,
     lights: [Location; 5],
+    shadow: Location,
+    strength: Location,
 }
 
 const LIGHTS: [&str; 5] = ["uSky", "uGround", "uSun", "uUp", "uSunDir"];
@@ -178,7 +203,7 @@ pub struct Viewer {
     view: (Vec3, Vec3),
     orbit: (f32, f32, f32),
     pub background: Option<Vec3>,
-    pub lights: Lights,
+    lights: Lights,
     pub camera: Camera,
     /// How many points, lines and triangles there are
     pub counts: [usize; 3],
@@ -186,6 +211,7 @@ pub struct Viewer {
     pub draw_calls: usize,
     told: Told,
     marks: edit::Marks,
+    shadow: shadow::State,
 }
 
 impl Shader {
@@ -299,12 +325,7 @@ impl Viewer {
             view: (Vec3::splat(-1.0), Vec3::ONE),
             orbit: (YAW, PITCH, 5.0),
             background: None,
-            lights: Lights {
-                sky: Vec3::splat(2.4),
-                ground: hex(0xd8cfc0) * 2.4,
-                sun: Vec3::splat(0.8),
-                sun_dir: Vec3::new(3.0, 5.0, 4.0),
-            },
+            lights: Lights::default(),
             camera: Camera {
                 eye: Vec3::Z,
                 target: Vec3::ZERO,
@@ -317,6 +338,7 @@ impl Viewer {
             draw_calls: 0,
             told: Told::default(),
             marks: edit::Marks::default(),
+            shadow: shadow::State::default(),
         })
     }
 
@@ -332,7 +354,35 @@ impl Viewer {
         self.size = (width.max(1) as i32, height.max(1) as i32);
     }
 
+    /// Without suns, only the sky and the ground shine.
+    pub fn set_lights(&mut self, mut lights: Lights) {
+        let before = self.variant();
+        lights.suns.truncate(MAX_SUNS);
+        self.lights = lights;
+        self.shadow.stale = true;
+        self.forget_shaders(before);
+    }
+
+    /// What all shaders are built for: how many suns there are, and whether one throws shadows
+    fn variant(&self) -> (usize, bool) {
+        (self.lights.suns.len().max(1), self.shadows().is_some())
+    }
+
+    /// Lets go of the shaders when they are for something else than now.
+    fn forget_shaders(&mut self, before: (usize, bool)) {
+        if self.variant() != before {
+            self.delete_shaders();
+        }
+    }
+
+    fn delete_shaders(&mut self) {
+        for s in self.shaders.drain(..) {
+            unsafe { self.gl.delete_program(s.program) };
+        }
+    }
+
     fn clear(&mut self) {
+        self.shadow.stale = true;
         unsafe {
             for m in self.meshes.drain(..) {
                 self.gl.delete_vertex_array(m.vao);
@@ -354,13 +404,10 @@ impl Viewer {
     pub fn dispose(&mut self) {
         self.clear();
         self.free_marks();
+        self.free_shadows();
         self.set_grid(0.0, 0, Vec3::ZERO, 0, 0, 0.0).ok();
-        unsafe {
-            for s in self.shaders.drain(..) {
-                self.gl.delete_program(s.program);
-            }
-            self.gl.delete_program(self.floor);
-        }
+        self.delete_shaders();
+        unsafe { self.gl.delete_program(self.floor) };
     }
 
     fn texture(&mut self, t: TexRef, srgb: bool, blank: [u8; 4]) -> Res<usize> {
@@ -411,7 +458,9 @@ impl Viewer {
     }
 
     /// Sends image number `image` to the GPU; `send` makes the upload call.
-    pub fn upload_image(&self, image: usize, send: impl Fn(&Gl, i32)) {
+    pub fn upload_image(&mut self, image: usize, send: impl Fn(&Gl, i32)) {
+        // Holes in a texture are holes in the shadow.
+        self.shadow.stale = true;
         for t in self.textures.iter().filter(|t| t.image == image) {
             unsafe {
                 self.gl.bind_texture(glow::TEXTURE_2D, Some(t.texture));
@@ -431,7 +480,7 @@ impl Viewer {
     }
 
     /// The same for pixels that are already decoded, 4 bytes each.
-    pub fn upload_pixels(&self, image: usize, width: u32, height: u32, rgba: &[u8]) {
+    pub fn upload_pixels(&mut self, image: usize, width: u32, height: u32, rgba: &[u8]) {
         self.upload_image(image, |gl, format| unsafe {
             gl.tex_image_2d(
                 glow::TEXTURE_2D,
@@ -627,6 +676,7 @@ impl Viewer {
     /// Puts the model in the pose of an animation at a time in seconds, or in the pose of the file.
     pub fn animate(&mut self, animation: Option<usize>, time: f32) -> Res<()> {
         self.pose = self.scene.pose(animation.map(|a| (a, time)));
+        self.shadow.stale = true;
         let start = animation.and_then(|a| self.starts.get(a).or(self.starts.first()));
         let view = *start.unwrap_or(&self.bounds);
         if view != self.view {
@@ -840,7 +890,13 @@ impl Viewer {
         if let Some(i) = self.shaders.iter().position(|s| s.flags == flags) {
             return Ok(i);
         }
-        let mut defines = String::new();
+        let (suns, shadows) = self.variant();
+        let mut defines = String::from("#define SUNS ");
+        defines.push((b'0' + suns as u8) as char);
+        defines.push('\n');
+        if shadows {
+            defines.push_str("#define SHADOW\n");
+        }
         for (bit, name) in FLAGS {
             if flags & bit != 0 {
                 defines.push_str("#define ");
@@ -849,7 +905,7 @@ impl Viewer {
             }
         }
         let gl = &self.gl;
-        let program = compile(gl, &defines, VERTEX, FRAGMENT)?;
+        let program = compile(gl, &defines, VERTEX, &[SUNLIGHT, FRAGMENT].concat())?;
         unsafe {
             gl.use_program(Some(program));
             for (i, name) in ["uMap", "uMrMap", "uNormalMap", "uEmissiveMap", "uAoMap"]
@@ -860,6 +916,7 @@ impl Viewer {
             }
             let at = |name| gl.get_uniform_location(program, name);
             gl.uniform_1_i32(at("uJoints").as_ref(), JOINTS_UNIT as i32);
+            gl.uniform_1_i32(at("uShadowMap").as_ref(), SHADOW_UNIT as i32);
             self.shaders.push(Shader {
                 flags,
                 program,
@@ -873,18 +930,41 @@ impl Viewer {
                 moved: at("uMove"),
                 first_joint: at("uFirstJoint"),
                 lights: LIGHTS.map(at),
+                shadow: at("uShadow"),
+                strength: at("uStrength"),
             });
         }
         Ok(self.shaders.len() - 1)
     }
 
-    pub fn render(&mut self) -> Res<()> {
-        let (w, h) = self.size;
-        let (view, proj) = self.matrices();
+    /// Builds the shaders that are not there yet, and the shadows.
+    fn prepare(&mut self) -> Res<()> {
         for k in 0..self.instances.len() {
             let i = self.instances[k];
             if !i.hidden {
                 self.shader(self.flags(i))?;
+            }
+        }
+        if let Some(s) = self.shadows() {
+            self.cast_shadows(s)?;
+            self.build_shadow_floor()?;
+            self.bind_shadows();
+        }
+        Ok(())
+    }
+
+    pub fn render(&mut self) -> Res<()> {
+        let (w, h) = self.size;
+        let (view, proj) = self.matrices();
+        if let Err(e) = self.prepare() {
+            // Better without shadows than not at all
+            if !self.give_up_shadows() {
+                return Err(e);
+            }
+            if let Err(e) = self.prepare() {
+                // They were not the reason, so the next model can have them.
+                self.set_shadows(self.shadow.wanted);
+                return Err(e);
             }
         }
         self.bind_joints();
@@ -907,17 +987,29 @@ impl Viewer {
         }
         self.draw_calls = 0;
         // The lights are the same for all materials, so they are sent once per shader.
-        let l = self.lights;
         let turn = Mat3::from_mat4(view);
+        let l = &self.lights;
+        let mut suns = [[0f32; 3]; MAX_SUNS];
+        let mut sun_dirs = suns;
+        for (i, s) in l.suns.iter().enumerate() {
+            suns[i] = s.color.to_array();
+            sun_dirs[i] = (turn * s.from).normalize_or_zero().to_array();
+        }
+        let count = self.variant().0;
+        let (sky, ground) = ([l.sky.to_array()], [l.ground.to_array()]);
+        let up = [(turn * Vec3::Y).to_array()];
+        let values = [&sky, &ground, &suns[..count], &up, &sun_dirs[..count]];
+        let shadows = self.shadows();
         for s in &self.shaders {
             unsafe {
                 let gl = &self.gl;
                 gl.use_program(Some(s.program));
                 gl.uniform_matrix_4_f32_slice(s.proj.as_ref(), false, proj.as_ref());
-                let sun_dir = (turn * l.sun_dir).normalize_or_zero();
-                let values = [l.sky, l.ground, l.sun, turn * Vec3::Y, sun_dir];
                 for (at, v) in s.lights.iter().zip(values) {
-                    gl.uniform_3_f32_slice(at.as_ref(), &v.to_array());
+                    gl.uniform_3_f32_slice(at.as_ref(), v.as_flattened());
+                }
+                if let Some(shadows) = shadows {
+                    self.tell_shadows(s, shadows, view);
                 }
             }
         }
@@ -1076,10 +1168,13 @@ impl Viewer {
     }
 
     fn draw_floor(&mut self, view_proj: Mat4) {
+        unsafe {
+            self.gl.enable(glow::BLEND);
+            self.gl.disable(glow::CULL_FACE);
+        }
+        self.draw_shadow_floor(view_proj);
         let gl = &self.gl;
         unsafe {
-            gl.enable(glow::BLEND);
-            gl.disable(glow::CULL_FACE);
             gl.use_program(Some(self.floor));
             let at = |name| gl.get_uniform_location(self.floor, name);
             let put = |mvp: Mat4, color: [f32; 4]| {

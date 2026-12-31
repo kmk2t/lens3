@@ -34,6 +34,10 @@ export interface ViewerOptions {
   autoResize?: boolean;
   /** 0xRRGGBB. Transparent when left out */
   background?: number;
+  /** What the model is lit by. See `setLights` */
+  lights?: Lights;
+  /** None when left out. See `setShadows` */
+  shadows?: Shadows;
   /**
    * What reads the formats besides glTF: `[fbx, mesh]`, each the default export of
    * `lens3/importers/…`, or the default export of `lens3/importers/all`. When two read the same
@@ -80,6 +84,53 @@ export interface Grid {
   center?: number;
   line?: number;
   opacity?: number;
+}
+
+export interface Light {
+  /** 0xRRGGBB */
+  color?: number;
+  /** Counts like the intensity of a light in three.js, so its numbers fit here as they are. */
+  intensity?: number;
+}
+
+/** Light from far away, all in one direction */
+export interface Sun extends Light {
+  /** A point in the direction that it comes from, seen from [0, 0, 0]. Y is up. */
+  from: readonly [number, number, number];
+}
+
+/** What is left out is as without `setLights`. */
+export interface Lights {
+  /** Shines on what looks up. Default: 0xffffff, 2.4 */
+  sky?: Light;
+  /** Shines on what looks down. Default: 0xd8cfc0, 2.4 */
+  ground?: Light;
+  /**
+   * Up to 4, none with `[]`. The first one throws the shadows. The color and the intensity of each
+   * are 0xffffff and 0.8 when they are left out. Default: one from [3, 5, 4]
+   */
+  suns?: readonly Sun[];
+}
+
+export interface Shadows {
+  /** How much of the first sun they take away on the model, from 0 to 1. Default: 1 */
+  strength?: number;
+  /**
+   * How wide the soft edge is, as a share of the size of the model. 0 is sharp, and more than 0.1
+   * hardly changes anything. Default: 0.02
+   */
+  blur?: number;
+  /** Shows nothing but the shadow on it, and that only from above. It is there unless `false`. */
+  floor?: ShadowFloor | false;
+}
+
+export interface ShadowFloor {
+  /** The height. Default: under the model, as it is in the file */
+  y?: number;
+  /** How dark the shadow is, from 0 to 1. Default: 0.25 */
+  opacity?: number;
+  /** Of the shadow, 0xRRGGBB. Default: black */
+  color?: number;
 }
 
 export interface ImageInfo {
@@ -214,6 +265,8 @@ export class Viewer extends EventTarget {
   readonly #importers: Importers;
   #splats: SplatLayer | undefined;
   #background: number | undefined;
+  #lights: Lights | undefined;
+  #shadows: Shadows | undefined;
   #core: WebViewer;
   #frame = 0;
   #load = 0;
@@ -246,6 +299,8 @@ export class Viewer extends EventTarget {
     this.canvas = canvas;
     this.#gl = gl;
     this.#background = background;
+    this.#lights = options.lights;
+    this.#shadows = options.shadows;
     let asked: Promise<readonly Importer[]> | undefined;
     const ask = (get: () => Promise<readonly Importer[]>) =>
       new Promise<readonly Importer[]>((done) => done(get())).catch((e: unknown) => {
@@ -499,6 +554,30 @@ export class Viewer extends EventTarget {
     this.#run((core) => core.set_background(color));
     this.requestRender();
   }
+  /** Changes what the model is lit by. What is left out gets its default, not what it was before. */
+  setLights(lights?: Lights): void {
+    this.#lights = lights;
+    this.#run((core) => core.set_lights(numbersOf(lights)));
+    this.requestRender();
+  }
+  /**
+   * Shadows of the first sun, on the model itself and on a floor. Without an argument, removes them.
+   * What is more than half see-through, points, lines and splats throw none.
+   */
+  setShadows(shadows?: Shadows): void {
+    this.#shadows = shadows;
+    if (this.#lost) return;
+    this.#run((core) => core.set_shadows(shadowNumbers(shadows)));
+    this.requestRender();
+  }
+  /**
+   * Whether there are shadows: not before they were asked for, not without a sun, and not on a GPU
+   * that cannot draw them. There, the model is shown without. Some GPUs fail only at the first frame
+   * of a model, so this is certain after `render`.
+   */
+  get castsShadows(): boolean {
+    return !this.#ended && !this.#lost && this.#call((core) => core.has_shadows());
+  }
   /** Lines on the floor. Without an argument, removes them. */
   setGrid(grid?: Grid): void {
     this.#grid = grid;
@@ -603,6 +682,8 @@ export class Viewer extends EventTarget {
     try {
       const core = new WebViewer(this.#gl);
       core.set_background(this.#background);
+      if (this.#lights) core.set_lights(numbersOf(this.#lights));
+      if (this.#shadows) core.set_shadows(shadowNumbers(this.#shadows));
       return core;
     } catch (e) {
       throw this.#failed(e);
@@ -895,6 +976,25 @@ export class Viewer extends EventTarget {
     this.requestRender();
     this.dispatchEvent(new Event("restored"));
   }
+}
+
+function numbersOf({ sky, ground, suns = [{ from: [3, 5, 4] }] }: Lights = {}): Float32Array {
+  const light = ({ color, intensity }: Light = {}, white = 0xffffff, usual = 0.8) =>
+    [16, 8, 0].map((bit) => {
+      const c = (((color ?? white) >> bit) & 255) / 255;
+      return (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4) * (intensity ?? usual);
+    });
+  return new Float32Array([
+    ...light(sky, 0xffffff, 2.4),
+    ...light(ground, 0xd8cfc0, 2.4),
+    ...suns.flatMap((sun) => [...light(sun), ...sun.from]),
+  ]);
+}
+function shadowNumbers(shadows?: Shadows): Float32Array {
+  if (!shadows) return new Float32Array();
+  const { strength = 1, blur = 0.02, floor = {} } = shadows;
+  const { y = Number.NaN, opacity = 0.25, color = 0 } = floor || {};
+  return new Float32Array([strength, blur, ...(floor ? [y, opacity, color] : [])]);
 }
 
 /** Gives a decoder to `work`, and closes it afterwards or when the signal says so. */

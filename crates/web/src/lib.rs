@@ -181,7 +181,7 @@ impl WebViewer {
         self.0.animate(animation, time).map_err(js)
     }
 
-    pub fn upload_bitmap(&self, i: usize, bitmap: &ImageBitmap) {
+    pub fn upload_bitmap(&mut self, i: usize, bitmap: &ImageBitmap) {
         self.0.upload_image(i, |gl, format| unsafe {
             gl.tex_image_2d_with_image_bitmap(
                 glow::TEXTURE_2D,
@@ -194,7 +194,7 @@ impl WebViewer {
         });
     }
     /// For images that the browser cannot decode
-    pub fn upload_pixels(&self, i: usize, width: u32, height: u32, rgba: &[u8]) {
+    pub fn upload_pixels(&mut self, i: usize, width: u32, height: u32, rgba: &[u8]) {
         let pixels = (width as usize).checked_mul(height as usize);
         if pixels.and_then(|n| n.checked_mul(4)) == Some(rgba.len()) {
             self.0.upload_pixels(i, width, height, rgba);
@@ -253,6 +253,41 @@ impl WebViewer {
     }
     pub fn set_background(&mut self, color: Option<u32>) {
         self.0.background = color.map(rgb);
+    }
+    /// Threes: the colors of the sky and of the ground, then for every sun its color and the
+    /// direction that it comes from. The colors are linear.
+    pub fn set_lights(&mut self, values: &[f32]) {
+        let mut all = values.as_chunks::<3>().0.iter().map(|v| Vec3::from(*v));
+        let mut next = || all.next();
+        if let (Some(sky), Some(ground)) = (next(), next()) {
+            let mut suns = vec![];
+            while let (Some(color), Some(from)) = (next(), next()) {
+                suns.push(lens3_core::Sun { color, from });
+            }
+            self.0.set_lights(lens3_core::Lights { sky, ground, suns });
+        }
+    }
+    /// [strength, blur], and for a floor also [its height or NaN, opacity, 0xRRGGBB]. An empty array
+    /// takes the shadows away.
+    pub fn set_shadows(&mut self, values: &[f32]) {
+        self.0.set_shadows(match *values {
+            [strength, blur, ref floor @ ..] => Some(lens3_core::Shadows {
+                strength,
+                blur,
+                floor: match *floor {
+                    [y, opacity, color] => Some(lens3_core::Floor {
+                        y: Some(y).filter(|y| !y.is_nan()),
+                        opacity,
+                        color: rgb(color as u32),
+                    }),
+                    _ => None,
+                },
+            }),
+            _ => None,
+        });
+    }
+    pub fn has_shadows(&self) -> bool {
+        self.0.has_shadows()
     }
     pub fn set_grid(
         &mut self,
