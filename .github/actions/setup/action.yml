@@ -1,6 +1,16 @@
 name: setup
 description: Install the tools of mise.toml, as mise.lock has them, and the npm packages
 
+inputs:
+  cargo-cache:
+    description: The name of the cache for the crates that are compiled. Without it there is none.
+    default: ""
+
+outputs:
+  cargo-cache-hit:
+    description: Whether the cache for the crates is as this run would save it
+    value: ${{ steps.cargo.outputs.cache-hit }}
+
 runs:
   using: composite
   steps:
@@ -39,3 +49,14 @@ runs:
     - name: Install the npm packages
       shell: bash
       run: mise exec -- bun install --frozen-lockfile
+    # When the dependencies differ from those in the cache, cargo compiles only what is new.
+    - id: cargo
+      if: inputs.cargo-cache != ''
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          target
+        key: ${{ inputs.cargo-cache }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml', 'Cargo.lock', '**/Cargo.toml', 'scripts/build-wasm.mjs', '.github/workflows/ci.yml') }}
+        restore-keys: ${{ inputs.cargo-cache }}-${{ runner.os }}-${{ runner.arch }}-
