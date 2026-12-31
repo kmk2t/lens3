@@ -1334,8 +1334,8 @@ test("makes the colors of three.js out of the light, only when asked", async ({ 
   ] as const) {
     await set(tone);
     const colors = (await quarters(page)).map((c) => c.split(",").map(Number));
-    // The background is a color already.
-    expect(colors.pop()?.join()).toBe(GREY);
+    const background = colors.pop();
+    expect(background?.join()).toBe(GREY);
     for (const [i, light] of lights.entries()) {
       const what = `${JSON.stringify(tone)} ${light}`;
       const most = Math.max(
@@ -1800,7 +1800,7 @@ const controlled = (page: Page, controls: Controls) =>
     await viewer.load("quad.glb");
     return viewer;
   }, controls);
-/** Moves two fingers from one pair of places to another. */
+/** Moves as many fingers as there are places. */
 const fingers = (page: Page, from: [number, number][], to: [number, number][]) =>
   page.evaluate(
     ([from, to]) => {
@@ -1866,7 +1866,6 @@ test("the mouse, touch, keys and methods keep to the limits of the zoom", async 
     await further();
     await expect.poll(far, `${what}, further`).toBeCloseTo(8);
   }
-  // Between the limits, it is as without them.
   await home();
   await viewer.evaluate((v) => v.zoom(1.5));
   expect(await far()).toBeCloseTo(6);
@@ -1925,7 +1924,6 @@ test("nothing moves the camera sideways when the controls say no", async ({ page
       else
         for (const [i, v] of after.target.entries())
           expect(v, what).toBeCloseTo(before.target[i] ?? 9);
-      // It does not turn instead.
       expect(side(after).yaw, what).toBeCloseTo(0);
       expect(side(after).pitch, what).toBeCloseTo(0);
     }

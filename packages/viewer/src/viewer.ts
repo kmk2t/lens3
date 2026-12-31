@@ -940,7 +940,7 @@ export class Viewer extends EventTarget {
     }
   }
 
-  /** Shows the images one after the other, each as soon as it is decoded. */
+  /** Shows each image as soon as it is decoded. */
   #showImages(
     images: readonly Stored[],
     files: Kept,
@@ -964,7 +964,6 @@ export class Viewer extends EventTarget {
     });
   }
 
-  /** Decodes the images for as long as they are wanted. */
   async #decode(
     images: readonly Stored[],
     files: Kept,
@@ -978,7 +977,7 @@ export class Viewer extends EventTarget {
     let large = Promise.resolve();
     const one = async (i: number, stored: Stored): Promise<ImageInfo> => {
       const { name, file, mime, bytes: own } = stored;
-      // Nobody needs them once they are decoded.
+      // So that the file can go as soon as its image is decoded.
       stored.bytes = undefined;
       const info = { name, type: "", width: 0, height: 0 };
       const turn = Promise.withResolvers<void>();

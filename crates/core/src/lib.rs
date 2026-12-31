@@ -97,7 +97,6 @@ pub enum Curve {
 #[derive(Clone, Copy)]
 pub struct ToneMapping {
     pub curve: Curve,
-    /// Multiplies the light before the curve
     pub exposure: f32,
 }
 

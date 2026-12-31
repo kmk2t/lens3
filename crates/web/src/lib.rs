@@ -72,7 +72,6 @@ impl Loader {
     ) -> Result<(), JsError> {
         (self.0.provide_draco(job, indices, points, values)).map_err(js)
     }
-    /// The model, when everything that it needs is there
     pub fn finish(self) -> Result<Model, JsError> {
         self.0.finish().map(Model).map_err(js)
     }

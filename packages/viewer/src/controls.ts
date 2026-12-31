@@ -19,8 +19,8 @@ export interface Controls {
    */
   zoom?: readonly [min: number, max: number];
   /**
-   * `false`: nothing moves the camera sideways, also not `pan`, and the right button is left to the
-   * page. Default: true
+   * `false`: neither the user nor `pan` moves the camera sideways, and the right button is left to
+   * the page. Default: true
    */
   pan?: boolean;
   /**

@@ -65,7 +65,9 @@ for (const path of ["/", "/glb/"]) {
       viewer.setToneMapping({ type: "linear", exposure: 0.5 });
       const camera = { eye: [0, 0, 4], target: [0, 0, 0], fov: 45, near: 0.1, far: 100 };
       const seen = new Set<string>();
-      const { width, height } = viewer.canvas;
+      // Its size on the page, which it would only have a little later on its own.
+      const [width, height] = [200, 200];
+      viewer.resize(width, height);
       const context = new OffscreenCanvas(width, height).getContext("2d");
       viewer.addEventListener("render", () => {
         if (viewer.info === before) return;
