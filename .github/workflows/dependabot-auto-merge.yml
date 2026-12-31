@@ -2,7 +2,10 @@ name: Dependabot auto-merge
 
 # Turns on auto-merge for every pull request of Dependabot, major updates too. GitHub merges once the required
 # check passes (check in ci.yml). An update that fails it stays open until it is fixed.
-on: pull_request
+# To hold an update, make it a draft: that turns auto-merge off, and it is on again once it is ready.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: write
@@ -11,7 +14,7 @@ permissions:
 jobs:
   auto-merge:
     name: auto-merge a Dependabot update
-    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
