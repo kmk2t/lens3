@@ -306,6 +306,28 @@ impl WebViewer {
             _ => None,
         });
     }
+    /// [intensity, the color of the walls], then for every panel its color, its middle, its width and
+    /// its height. The colors are linear. An empty array takes the room away. Tells whether there is
+    /// one now.
+    pub fn set_room(&mut self, values: &[f32]) -> bool {
+        let [intensity, r, g, b, ref panels @ ..] = *values else {
+            return self.0.set_room(None);
+        };
+        let panels = panels.as_chunks::<8>().0.iter();
+        let panels = panels.map(|&[r, g, b, x, y, z, width, height]| lens3_core::Panel {
+            color: Vec3::new(r, g, b),
+            at: Vec3::new(x, y, z),
+            size: [width, height],
+        });
+        self.0.set_room(Some(&lens3_core::Room {
+            color: Vec3::new(r, g, b),
+            panels: panels.collect(),
+            intensity,
+        }))
+    }
+    pub fn has_room(&self) -> bool {
+        self.0.has_room()
+    }
     pub fn has_shadows(&self) -> bool {
         self.0.has_shadows()
     }

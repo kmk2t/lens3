@@ -83,6 +83,22 @@ for (const path of ["/", "/glb/"]) {
     });
     expect(colors).toEqual(["188,0,0"]);
   });
+
+  test(`puts a room around the model at ${path}`, async ({ page }) => {
+    await page.goto(path);
+    await page.waitForFunction(() => window.viewer);
+    const same = await page.evaluate(async () => {
+      const viewer = window.viewer;
+      if (!viewer) throw new Error("no viewer");
+      await viewer.load("/balls.glb");
+      const shots = [undefined, {}, undefined].map((environment) => {
+        viewer.setEnvironment(environment);
+        return viewer.toDataURL({ width: 200, height: 200 });
+      });
+      return [shots[1] === shots[0], shots[2] === shots[0]];
+    });
+    expect(same).toEqual([false, true]);
+  });
 }
 
 test("opens a file with every importer that the package has, and no CAD", async ({ page }) => {

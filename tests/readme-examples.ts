@@ -78,6 +78,19 @@ export async function light(): Promise<void> {
   viewer.setShadows();
 }
 
+export async function room(): Promise<void> {
+  const viewer = await createViewer(canvas, { environment: {} });
+  viewer.setEnvironment({
+    color: 0x9a9a98,
+    panels: [
+      { at: [0, 6, 0], size: [6, 6], intensity: 3 },
+      { at: [-6, 2, 3], size: [2, 5], color: 0xffe2c0, intensity: 2 },
+    ],
+    intensity: 0.9,
+  });
+  viewer.setEnvironment();
+}
+
 export function files(viewer: Viewer): void {
   input.onchange = () => {
     if (input.files?.length) void viewer.load(input.files);

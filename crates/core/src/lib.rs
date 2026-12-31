@@ -1,5 +1,6 @@
 //! The core of the viewer: reads glTF and draws it with WebGL2.
 
+mod around;
 mod edit;
 mod error;
 pub mod gltf;
@@ -10,6 +11,7 @@ mod shader;
 mod shadow;
 use lens3_uri as uri;
 
+pub use around::{Panel, Room};
 pub use error::{Error, Res};
 /// What `Error::code` can be
 pub mod codes {
@@ -106,6 +108,7 @@ struct Variant {
     /// At least one
     suns: usize,
     shadows: bool,
+    room: bool,
     /// `TONE` in the shader
     tone: u8,
 }
@@ -136,6 +139,8 @@ struct Shader {
     shadow: Location,
     strength: Location,
     exposure: Location,
+    to_scene: Location,
+    around_light: Location,
 }
 
 const LIGHTS: [&str; 5] = ["uSky", "uGround", "uSun", "uUp", "uSunDir"];
@@ -240,6 +245,7 @@ pub struct Viewer {
     told: Told,
     marks: edit::Marks,
     shadow: shadow::State,
+    around: around::State,
 }
 
 impl Shader {
@@ -368,6 +374,7 @@ impl Viewer {
             told: Told::default(),
             marks: edit::Marks::default(),
             shadow: shadow::State::default(),
+            around: around::State::default(),
         })
     }
 
@@ -403,6 +410,7 @@ impl Viewer {
         Variant {
             suns: self.lights.suns.len().max(1),
             shadows: self.shadows().is_some(),
+            room: self.has_room(),
             tone: self.tone_mapping.map_or(0, |t| t.curve as u8),
         }
     }
@@ -444,6 +452,7 @@ impl Viewer {
         self.clear();
         self.free_marks();
         self.free_shadows();
+        self.free_room();
         self.set_grid(0.0, 0, Vec3::ZERO, 0, 0, 0.0).ok();
         self.delete_shaders();
         unsafe { self.gl.delete_program(self.floor) };
@@ -926,6 +935,7 @@ impl Viewer {
         let Variant {
             suns,
             shadows,
+            room,
             tone,
         } = self.variant();
         let mut defines = String::new();
@@ -937,6 +947,9 @@ impl Viewer {
         }
         if shadows {
             defines.push_str("#define SHADOW\n");
+        }
+        if room {
+            defines.push_str("#define AROUND\n");
         }
         for (bit, name) in FLAGS {
             if flags & bit != 0 {
@@ -958,6 +971,7 @@ impl Viewer {
             let at = |name| gl.get_uniform_location(program, name);
             gl.uniform_1_i32(at("uJoints").as_ref(), JOINTS_UNIT as i32);
             gl.uniform_1_i32(at("uShadowMap").as_ref(), SHADOW_UNIT as i32);
+            gl.uniform_1_i32(at("uAround").as_ref(), AROUND_UNIT as i32);
             self.shaders.push(Shader {
                 flags,
                 program,
@@ -974,6 +988,8 @@ impl Viewer {
                 shadow: at("uShadow"),
                 strength: at("uStrength"),
                 exposure: at("uExposure"),
+                to_scene: at("uToScene"),
+                around_light: at("uAroundLight"),
             });
         }
         Ok(self.shaders.len() - 1)
@@ -1010,6 +1026,7 @@ impl Viewer {
             }
         }
         self.bind_joints();
+        self.bind_room();
         unsafe {
             let gl = &self.gl;
             gl.viewport(0, 0, w, h);
@@ -1055,6 +1072,11 @@ impl Viewer {
                 }
                 if let Some(t) = self.tone_mapping {
                     gl.uniform_1_f32(s.exposure.as_ref(), t.exposure);
+                }
+                if self.has_room() {
+                    // Turned the other way round
+                    gl.uniform_matrix_3_f32_slice(s.to_scene.as_ref(), true, turn.as_ref());
+                    gl.uniform_1_f32(s.around_light.as_ref(), self.around.intensity);
                 }
             }
         }
