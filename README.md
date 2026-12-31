@@ -208,9 +208,14 @@ What a save keeps:
 
 ## Use the viewer in a page
 
-`packages/viewer` works without the app. It is not on npm yet, but `mise exec -- bun run package` makes
-the package, a `.tgz` in `.artifacts` that `npm install <file>` adds to a project. It has everything
-except the CAD formats, which would make it about 50 times as large.
+The viewer works without the app, as the package [`lens3`](https://www.npmjs.com/package/lens3) on npm:
+
+```sh
+npm install lens3
+```
+
+It has everything except the CAD formats, which would make it about 50 times as large.
+[CHANGELOG.md](CHANGELOG.md) has what changed in each version.
 
 ```js
 import { createViewer } from "lens3";
@@ -511,9 +516,16 @@ and WebKit. For those, run `mise exec -- bunx playwright install chromium webkit
 the WASM with few optimizations, since the CAD formats take long. `mise exec -- bun run check:size`
 builds it as it is shipped, and checks how much a visitor loads.
 
-`mise exec -- bun run package` makes the package for npm in `.artifacts`, and tries it in an empty
-project outside of this folder: the types, and a page that Vite builds. `package:light` does it with
-the WASM that is there already, for the tests only.
+`mise exec -- bun run package` makes the package for npm, a `.tgz` in `.artifacts`, and tries it in an
+empty project outside of this folder: the types, and a page that Vite builds. `npm install <file>` adds
+it to a project of yours. `package:light` does it with the WASM that is there already, for the tests
+only.
+
+The version in `packages/viewer/package.json` stays 0.0.0: that of a release is its tag. The workflow
+`release.yml` runs all the tests, makes the next tag, and starts `publish.yml`, which puts the package on
+npm and makes the GitHub Release. A change that users notice gets a line under `## Unreleased` in
+`CHANGELOG.md`. The Release shows what is there, so after it, change that heading to the version, such as
+`## [0.0.1]`, and put a new `## Unreleased` above it.
 
 To add a format, make a crate in `importers` with two functions, and export them with `importer!`:
 `deps` names the other files that a file needs, and `convert` turns them into a GLB. Then name it in

@@ -148,7 +148,13 @@ open -a "$PWD/target/lens3.app" .artifacts/models/crate/crate.obj
 
 ## ページにビューアを入れる
 
-`packages/viewer` は、アプリなしで使えます。npm にはまだありませんが、`mise exec -- bun run package` でパッケージ（`.artifacts` の中の `.tgz`）を作れます。`npm install <ファイル>` でプロジェクトに入ります。CAD 以外の全部が入っています。CAD を入れると約 50 倍の大きさになるためです。
+ビューアは、npm のパッケージ [`lens3`](https://www.npmjs.com/package/lens3) として、アプリなしで使えます。
+
+```sh
+npm install lens3
+```
+
+CAD 以外の全部が入っています。CAD を入れると約 50 倍の大きさになるためです。バージョンごとの変更は [CHANGELOG.md](CHANGELOG.md)（英語）にあります。
 
 ```js
 import { createViewer } from "lens3";
@@ -382,7 +388,9 @@ Mac アプリは、専用の URL でページにファイルを渡します。�
 
 `mise exec -- bun run check` で、lint・型・テスト・ライセンス・ビルド・Chromium と WebKit でのテストを実行します。ブラウザは、先に 1 回 `mise exec -- bunx playwright install chromium webkit` で入れます。CAD の形式はビルドに時間がかかるので、WASM は軽い最適化で作ります。`mise exec -- bun run check:size` は、配るときと同じ設定で作り、読み込む大きさを確かめます。
 
-`mise exec -- bun run package` は、npm 用のパッケージを `.artifacts` に作り、このフォルダの外の空のプロジェクトに入れて、型と Vite での組み立てを確かめます。`package:light` は、もうある WASM で同じことをします（テスト専用）。
+`mise exec -- bun run package` は、npm 用のパッケージ（`.tgz`）を `.artifacts` に作り、このフォルダの外の空のプロジェクトに入れて、型と Vite での組み立てを確かめます。自分のプロジェクトには `npm install <ファイル>` で入ります。`package:light` は、もうある WASM で同じことをします（テスト専用）。
+
+`packages/viewer/package.json` のバージョンは 0.0.0 のままにします。リリースのバージョンはタグで決まります。`release.yml` の workflow が全部のテストを回し、次のタグを作り、`publish.yml` を起動します。`publish.yml` が npm に出し、GitHub Release を作ります。使う人に関わる変更は、`CHANGELOG.md` の `## Unreleased` に書きます。その中身が Release に出るので、リリースのあとに見出しを `## [0.0.1]` のようなバージョンに変え、上に新しい `## Unreleased` を足します。
 
 形式を足すときは、`importers` にクレートを作り、2 つの関数を `importer!` で公開します。`deps` は変換に要るほかのファイルの名前を返し、`convert` は GLB に変えます。そのあと `scripts/importers.mjs`・`packages/viewer/src/importers`（`all.ts` にも。CAD は `../cad.ts`）・`packages/viewer/src/format.ts` に名前を足します。ファイルの名前は、`packages/app/src/text.ts` の `FORMATS`・`apps/desktop/src/server.rs` の `is_model`・`apps/desktop/Info.plist` にもあります。
 

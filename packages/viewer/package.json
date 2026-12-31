@@ -1,6 +1,6 @@
 {
   "name": "lens3",
-  "version": "0.0.1",
+  "version": "0.0.0",
   "description": "A small 3D model viewer for a canvas: GLB, glTF, VRM, FBX, USD, OBJ, STL, PLY, Gaussian splats and more.",
   "keywords": [
     "3d",
@@ -21,6 +21,11 @@
     "directory": "packages/viewer"
   },
   "license": "MIT",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public",
+    "provenance": true
+  },
   "type": "module",
   "files": [
     "dist",
