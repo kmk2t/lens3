@@ -55,6 +55,34 @@ test("lens3/glb shows a GLB, and says which part it does not have", async ({ pag
   ]);
 });
 
+for (const path of ["/", "/glb/"]) {
+  test(`has the same options at ${path}`, async ({ page }) => {
+    await page.goto(path);
+    await page.waitForFunction(() => window.viewer);
+    const colors = await page.evaluate(async () => {
+      const viewer = window.viewer;
+      if (!viewer) throw new Error("no viewer");
+      viewer.setToneMapping({ type: "linear", exposure: 0.5 });
+      const camera = { eye: [0, 0, 4], target: [0, 0, 0], fov: 45, near: 0.1, far: 100 };
+      const seen = new Set<string>();
+      const { width, height } = viewer.canvas;
+      const context = new OffscreenCanvas(width, height).getContext("2d");
+      viewer.addEventListener("render", () => {
+        if (viewer.info === before) return;
+        context?.clearRect(0, 0, width, height);
+        context?.drawImage(viewer.canvas, 0, 0);
+        const at = context?.getImageData(0.35 * width, 0.35 * height, 1, 1).data ?? [];
+        seen.add([...at].slice(0, 3).join());
+      });
+      const before = viewer.info;
+      await viewer.load("/model.glb", { camera, waitForImages: true, time: 0 });
+      viewer.render();
+      return [...seen];
+    });
+    expect(colors).toEqual(["188,0,0"]);
+  });
+}
+
 test("opens a file with every importer that the package has, and no CAD", async ({ page }) => {
   const names = [
     ...[

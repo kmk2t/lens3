@@ -208,14 +208,10 @@ What a save keeps:
 
 ## Use the viewer in a page
 
-The viewer works without the app, as the package [`lens3`](https://www.npmjs.com/package/lens3) on npm:
-
-```sh
-npm install lens3
-```
-
-It has everything except the CAD formats, which would make it about 50 times as large.
-[CHANGELOG.md](CHANGELOG.md) has what changed in each version.
+The viewer works without the app, as the package `lens3`. It is not on npm yet: the first version is
+being prepared. Until then, `mise exec -- bun run package` makes the package, a `.tgz` in `.artifacts`
+that `npm install <file>` adds to a project. It has everything except the CAD formats, which would make
+it about 50 times as large. [CHANGELOG.md](CHANGELOG.md) has what changed in each version.
 
 ```js
 import { createViewer } from "lens3";
@@ -338,6 +334,28 @@ and `pitch` are how far they turn the camera, and `viewer.rotate` keeps to that 
 `key` of the event; a key with `false` is left to the page. At first, the arrows turn, Shift with the
 arrows moves, `+` and `-` zoom, `f` shows everything, and Space plays and pauses.
 
+An app that has a view of its own around the model can set the rest of it:
+
+```js
+const viewer = await createViewer(canvas, {
+  controls: {
+    zoom: [0.5, 2], // from half the distance to twice as far
+    pan: false, // the model stays in the middle
+    drag: [0.009, 0.007], // radians for each pixel, sideways and up
+  },
+});
+// The first frame has all the images, and the animation where it ends
+await viewer.load("model.glb", { waitForImages: true, autoplay: false, time: 0.9 });
+```
+
+`zoom` counts from where `load`, `setCamera` or `fit` put the camera last. The mouse, touch, the keys and
+`viewer.zoom` keep to it, and with `pan: false` none of them and not `viewer.pan` move the camera
+sideways. `drag` is for the mouse and one finger, and 0.008 without a word.
+
+Without `waitForImages`, the shape is there first, and each image as soon as it is decoded. With it, the
+model before stays until everything is there. That takes more memory for a moment: all the decoded
+images at the same time.
+
 The page decides about the light and the shadows. Without a word about them, a model has a white sky,
 a warm ground, one sun, and no shadows:
 
@@ -366,8 +384,23 @@ be four suns, and the first one throws the shadows. They fall on the model itsel
 shows nothing else (`floor: false` leaves it out). `strength` is how much of the sun they take away,
 `blur` how wide their soft edge is, as a share of the size of the model. What is more than half
 see-through, points, lines and Gaussian splats throw no shadow, and none falls on splats. Shadows are
-drawn anew only when something but the camera moves. `lights` and `shadows` have types with all the
-details.
+drawn anew only when something but the camera moves.
+
+What is brighter than white is cut off, and a white surface in the sun has no shades left. Tone mapping
+brings it back, as in three.js:
+
+```js
+const viewer = await createViewer(canvas, { toneMapping: { type: "neutral", exposure: 1.08 } });
+// Later as well. Without an argument, there is none, as at first.
+viewer.setToneMapping({ type: "linear", exposure: 1.5 });
+```
+
+`neutral` is its `NeutralToneMapping`, which leaves most colors as they are, and `linear` its
+`LinearToneMapping`, only the exposure. `exposure` is its `toneMappingExposure`, 1 without a word. It is
+for everything with a material, also when that takes no light. The background, the grid, the shadow on
+the floor and Gaussian splats stay as they are.
+
+All of these options have types with the details.
 
 A page with a Content Security Policy has to allow WebAssembly, the workers, and the requests for the
 `.wasm` files and the models:

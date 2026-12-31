@@ -3,6 +3,7 @@
 #![cfg(target_arch = "wasm32")]
 
 use glam::{Mat4, Vec3};
+use lens3_core::scene::Scene;
 use lens3_core::{Error, Splats, Viewer, gltf};
 use wasm_bindgen::prelude::*;
 use web_sys::{ImageBitmap, WebGl2RenderingContext};
@@ -71,6 +72,33 @@ impl Loader {
     ) -> Result<(), JsError> {
         (self.0.provide_draco(job, indices, points, values)).map_err(js)
     }
+    /// The model, when everything that it needs is there
+    pub fn finish(self) -> Result<Model, JsError> {
+        self.0.finish().map(Model).map_err(js)
+    }
+}
+
+/// A model that can be shown. Its images are decoded by the browser, before or after that.
+#[wasm_bindgen]
+pub struct Model(Scene);
+
+#[wasm_bindgen]
+impl Model {
+    pub fn images(&self) -> Vec<String> {
+        let all = self.0.images.iter();
+        all.map(|i| i.name.clone()).collect()
+    }
+    pub fn image_mime(&self, i: usize) -> String {
+        self.0.images[i].mime.clone()
+    }
+    /// The path of the file with the image. Empty when it is in the model.
+    pub fn image_file(&self, i: usize) -> String {
+        self.0.images[i].file.clone()
+    }
+    /// Only once: the bytes leave the memory of the WASM.
+    pub fn take_image(&mut self, i: usize) -> Vec<u8> {
+        std::mem::take(&mut self.0.images[i].bytes)
+    }
 }
 
 /// The splats of a model. See crates/splats
@@ -107,10 +135,8 @@ impl WebViewer {
             .map_err(js)
     }
 
-    /// Shows the model. When it cannot be shown, the one before stays.
-    pub fn show(&mut self, loader: Loader) -> Result<(), JsError> {
-        let scene = loader.0.finish().map_err(js)?;
-        self.0.show(scene).map_err(js)
+    pub fn show(&mut self, model: Model) -> Result<(), JsError> {
+        self.0.show(model.0).map_err(js)
     }
 
     pub fn format(&self) -> String {
@@ -135,22 +161,7 @@ impl WebViewer {
     pub fn material_textured(&self, i: usize) -> bool {
         self.0.scene().materials[i].maps.iter().any(Option::is_some)
     }
-    pub fn images(&self) -> Vec<String> {
-        let all = self.0.scene().images.iter();
-        all.map(|i| i.name.clone()).collect()
-    }
-    pub fn image_mime(&self, i: usize) -> String {
-        self.0.scene().images[i].mime.clone()
-    }
-    /// The path of the file with the image. Empty when it is in the model.
-    pub fn image_file(&self, i: usize) -> String {
-        self.0.scene().images[i].file.clone()
-    }
-    /// Only once: the bytes leave the memory of the WASM.
-    pub fn take_image(&mut self, i: usize) -> Vec<u8> {
-        self.0.take_image(i)
-    }
-    /// Only once, like the images
+    /// Only once, like the images of `Model`
     pub fn take_splats(&mut self) -> SplatData {
         SplatData(self.0.take_splats())
     }
@@ -266,6 +277,16 @@ impl WebViewer {
             }
             self.0.set_lights(lens3_core::Lights { sky, ground, suns });
         }
+    }
+    /// `curve` is 1 for only the exposure, and 2 for the neutral one. Anything else is for none.
+    pub fn set_tone_mapping(&mut self, curve: u32, exposure: f32) {
+        let curve = match curve {
+            1 => Some(lens3_core::Curve::Linear),
+            2 => Some(lens3_core::Curve::Neutral),
+            _ => None,
+        };
+        let all = curve.map(|curve| lens3_core::ToneMapping { curve, exposure });
+        self.0.set_tone_mapping(all);
     }
     /// [strength, blur], and for a floor also [its height or NaN, opacity, 0xRRGGBB]. An empty array
     /// takes the shadows away.

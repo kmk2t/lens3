@@ -128,6 +128,26 @@ float sat(float x) { return clamp(x, 0.0, 1.0); }
 vec3 srgb(vec3 c) {
   return mix(pow(c, vec3(0.41666)) * 1.055 - 0.055, c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308))));
 }
+#if TONE > 0
+uniform float uExposure;
+#endif
+// From light to what the canvas shows. All that shines and is reflected is added up before this.
+vec3 shown(vec3 c) {
+#if TONE > 0
+  c *= uExposure;
+#endif
+#if TONE == 2
+  // The neutral tone mapping of Khronos, with the numbers of three.js
+  float low = min(c.r, min(c.g, c.b));
+  c -= low < 0.08 ? low - 6.25 * low * low : 0.04;
+  float peak = max(c.r, max(c.g, c.b));
+  if (peak >= 0.76) {
+    float most = 1.0 - 0.0576 / (peak - 0.52);
+    c = mix(c * most / peak, vec3(most), 1.0 - 1.0 / (0.15 * (peak - most) + 1.0));
+  }
+#endif
+  return srgb(c);
+}
 vec3 schlick(vec3 f0, float d) {
   float f = exp2((-5.55473 * d - 6.98316) * d);
   return f0 * (1.0 - f) + f;
@@ -155,7 +175,7 @@ void main() {
 #ifdef ID
   outColor = vec4(uSpecular, 1.0);
 #elif defined(UNLIT)
-  outColor = vec4(srgb(max(color.rgb, 0.0)), color.a);
+  outColor = vec4(shown(max(color.rgb, 0.0)), color.a);
 #else
   float metal = uParams.x, rough = uParams.y;
 #ifdef SPECULAR
@@ -260,7 +280,7 @@ void main() {
 #ifdef EMISSIVE_MAP
   emissive *= texture(uEmissiveMap, UV(3)).rgb;
 #endif
-  outColor = vec4(srgb(outLight + emissive), color.a);
+  outColor = vec4(shown(outLight + emissive), color.a);
 #endif
 }";
 

@@ -84,6 +84,33 @@ impl Default for Lights {
     }
 }
 
+/// How light becomes the colors of the canvas. The numbers are `TONE` in the shader.
+#[derive(Clone, Copy)]
+pub enum Curve {
+    /// Only the exposure: what is brighter than white is cut off.
+    Linear = 1,
+    /// What is bright gets closer to white the brighter it is.
+    Neutral = 2,
+}
+
+/// For everything with a material. The background, the grid and the splats are colors already.
+#[derive(Clone, Copy)]
+pub struct ToneMapping {
+    pub curve: Curve,
+    /// Multiplies the light before the curve
+    pub exposure: f32,
+}
+
+/// What all shaders are built for
+#[derive(PartialEq)]
+struct Variant {
+    /// At least one
+    suns: usize,
+    shadows: bool,
+    /// `TONE` in the shader
+    tone: u8,
+}
+
 #[derive(Clone, Copy)]
 pub struct Camera {
     pub eye: Vec3,
@@ -109,6 +136,7 @@ struct Shader {
     lights: [Location; 5],
     shadow: Location,
     strength: Location,
+    exposure: Location,
 }
 
 const LIGHTS: [&str; 5] = ["uSky", "uGround", "uSun", "uUp", "uSunDir"];
@@ -204,6 +232,7 @@ pub struct Viewer {
     orbit: (f32, f32, f32),
     pub background: Option<Vec3>,
     lights: Lights,
+    tone_mapping: Option<ToneMapping>,
     pub camera: Camera,
     /// How many points, lines and triangles there are
     pub counts: [usize; 3],
@@ -326,6 +355,7 @@ impl Viewer {
             orbit: (YAW, PITCH, 5.0),
             background: None,
             lights: Lights::default(),
+            tone_mapping: None,
             camera: Camera {
                 eye: Vec3::Z,
                 target: Vec3::ZERO,
@@ -363,13 +393,23 @@ impl Viewer {
         self.forget_shaders(before);
     }
 
-    /// What all shaders are built for: how many suns there are, and whether one throws shadows
-    fn variant(&self) -> (usize, bool) {
-        (self.lights.suns.len().max(1), self.shadows().is_some())
+    /// Without one, what is brighter than white is cut off.
+    pub fn set_tone_mapping(&mut self, tone_mapping: Option<ToneMapping>) {
+        let before = self.variant();
+        self.tone_mapping = tone_mapping;
+        self.forget_shaders(before);
+    }
+
+    fn variant(&self) -> Variant {
+        Variant {
+            suns: self.lights.suns.len().max(1),
+            shadows: self.shadows().is_some(),
+            tone: self.tone_mapping.map_or(0, |t| t.curve as u8),
+        }
     }
 
     /// Lets go of the shaders when they are for something else than now.
-    fn forget_shaders(&mut self, before: (usize, bool)) {
+    fn forget_shaders(&mut self, before: Variant) {
         if self.variant() != before {
             self.delete_shaders();
         }
@@ -646,12 +686,6 @@ impl Viewer {
         &self.scene
     }
 
-    /// Takes the bytes of an image out of the memory of the model.
-    pub fn take_image(&mut self, i: usize) -> Vec<u8> {
-        let image = self.scene.images.get_mut(i);
-        image.map_or(vec![], |i| std::mem::take(&mut i.bytes))
-    }
-
     /// Takes the splats out of the memory of the model. Another part draws them.
     pub fn take_splats(&mut self) -> Splats {
         std::mem::take(&mut self.scene.splats)
@@ -890,10 +924,18 @@ impl Viewer {
         if let Some(i) = self.shaders.iter().position(|s| s.flags == flags) {
             return Ok(i);
         }
-        let (suns, shadows) = self.variant();
-        let mut defines = String::from("#define SUNS ");
-        defines.push((b'0' + suns as u8) as char);
-        defines.push('\n');
+        let Variant {
+            suns,
+            shadows,
+            tone,
+        } = self.variant();
+        let mut defines = String::new();
+        for (name, n) in [("SUNS ", suns as u8), ("TONE ", tone)] {
+            defines.push_str("#define ");
+            defines.push_str(name);
+            defines.push((b'0' + n) as char);
+            defines.push('\n');
+        }
         if shadows {
             defines.push_str("#define SHADOW\n");
         }
@@ -932,6 +974,7 @@ impl Viewer {
                 lights: LIGHTS.map(at),
                 shadow: at("uShadow"),
                 strength: at("uStrength"),
+                exposure: at("uExposure"),
             });
         }
         Ok(self.shaders.len() - 1)
@@ -995,7 +1038,7 @@ impl Viewer {
             suns[i] = s.color.to_array();
             sun_dirs[i] = (turn * s.from).normalize_or_zero().to_array();
         }
-        let count = self.variant().0;
+        let count = self.variant().suns;
         let (sky, ground) = ([l.sky.to_array()], [l.ground.to_array()]);
         let up = [(turn * Vec3::Y).to_array()];
         let values = [&sky, &ground, &suns[..count], &up, &sun_dirs[..count]];
@@ -1010,6 +1053,9 @@ impl Viewer {
                 }
                 if let Some(shadows) = shadows {
                     self.tell_shadows(s, shadows, view);
+                }
+                if let Some(t) = self.tone_mapping {
+                    gl.uniform_1_f32(s.exposure.as_ref(), t.exposure);
                 }
             }
         }
