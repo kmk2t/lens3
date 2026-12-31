@@ -86,9 +86,10 @@ glTF の中身:
 - PNG・JPEG・WebP・KTX2 のテクスチャ、Draco と Meshopt の圧縮、量子化と sparse のデータ
 - 骨、モーフ、動き（LINEAR・STEP・CUBICSPLINE）
 - metallic-roughness・unlit・古い specular-glossiness の材質
+- 車の塗装のようなクリアコート（`KHR_materials_clearcoat`）と、その絵と専用の法線の絵
 - Gaussian splat（`KHR_gaussian_splatting`）。ほかの形と一緒でも表示します
 
-Mac アプリとブラウザの画面では、影は出ません。自分のページに入れたビューアでは[出せます](#ページにビューアを入れる)。金属に映るのも、明るい空と暗い地面だけです。自分のページでは、光るパネルの部屋を映せます。どちらも、景色の画像やまわりの形は映りません。クリアコート（`KHR_materials_clearcoat`）は描きません。ファイルの中に表示できないものがあるときは、情報の欄に名前を出します。3ds Max・Maya・Cinema 4D・SketchUp・IFC のファイルを開くと、lens3 で開ける形式への書き出し方を案内します。
+Mac アプリとブラウザの画面では、影は出ません。自分のページに入れたビューアでは[出せます](#ページにビューアを入れる)。金属に映るのも、明るい空と暗い地面だけです。自分のページでは、光るパネルの部屋を映せます。どちらも、金属やクリアコートに景色の画像やまわりの形は映りません。ファイルの中に表示できないものがあるときは、情報の欄に名前を出します。3ds Max・Maya・Cinema 4D・SketchUp・IFC のファイルを開くと、lens3 で開ける形式への書き出し方を案内します。
 
 ## 使う
 

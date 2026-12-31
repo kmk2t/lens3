@@ -17,7 +17,8 @@ const MAX_BYTES: usize = 1 << 30;
 const MAX_READ: u64 = MAX_BYTES as u64 * 8;
 
 /// Extensions that are shown as they are meant to be, or have nothing to show.
-const KNOWN: [&str; 15] = [
+const KNOWN: [&str; 16] = [
+    "KHR_materials_clearcoat",
     "KHR_materials_unlit",
     "KHR_materials_emissive_strength",
     "KHR_materials_pbrSpecularGlossiness",
@@ -1252,7 +1253,16 @@ fn material(root: &Json, m: &Json, images: usize) -> Material {
         .get("emissiveStrength")
         .num()
         .unwrap_or(1.0);
+    let coat = ext.get("KHR_materials_clearcoat");
     let mut out = Material {
+        coat: [
+            coat.get("clearcoatFactor").num().unwrap_or(0.0),
+            coat.get("clearcoatRoughnessFactor").num().unwrap_or(0.0),
+            coat.get("clearcoatNormalTexture")
+                .get("scale")
+                .num()
+                .unwrap_or(1.0),
+        ],
         name: m.get("name").str().into(),
         color: pbr.get("baseColorFactor").floats(d.color),
         metalness: pbr.get("metallicFactor").num().unwrap_or(1.0),
@@ -1282,6 +1292,9 @@ fn material(root: &Json, m: &Json, images: usize) -> Material {
             tex(m.get("normalTexture")),
             tex(m.get("emissiveTexture")),
             tex(m.get("occlusionTexture")),
+            tex(coat.get("clearcoatTexture")),
+            tex(coat.get("clearcoatRoughnessTexture")),
+            tex(coat.get("clearcoatNormalTexture")),
         ],
     };
     let old = ext.get("KHR_materials_pbrSpecularGlossiness");
