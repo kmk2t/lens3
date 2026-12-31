@@ -321,7 +321,7 @@ test("saves what is on the canvas as a PNG", async ({ page }) => {
   expect(bytes.readUInt32BE(16)).toBe(width);
 });
 
-test("metal mirrors the lamps of a room", async ({ page }) => {
+test("metal mirrors the glowing panels of a room", async ({ page }) => {
   await choose(page, "#files", "balls.glb");
   await expect(page).toHaveTitle("balls.glb – lens3");
   await press(page, "Grid");
@@ -358,9 +358,12 @@ test("metal mirrors the lamps of a room", async ({ page }) => {
     for (let u = 0.35; u <= 0.65; u += 0.02) {
       for (let v = 0.08; v <= 0.25; v += 0.02) above.push(at(u, v));
     }
-    return { lamp: Math.max(...above), lowerWall: at(0.5, 0.8) };
+    const round = (right - left) / (bottom - top);
+    return { round, panel: Math.max(...above), lowerWall: at(0.5, 0.8) };
   }, image);
-  expect(ball.lamp).toBeGreaterThan(240);
+  // The box is around one ball, not two that touch.
+  expect(ball.round).toBeCloseTo(1, 1);
+  expect(ball.panel).toBeGreaterThan(240);
   expect(ball.lowerWall).toBeGreaterThan(90);
 });
 

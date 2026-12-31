@@ -130,8 +130,8 @@ Inside a glTF:
   splats are not seen through it.
 - Gaussian splats (`KHR_gaussian_splatting`), also together with other shapes
 
-The Mac app and the page light every model with the [built-in room](#use-the-viewer-in-a-page) of the
-viewer, so metal mirrors its walls and its lamps. They show no shadows. The viewer in a page of your own
+The Mac app and the page light models with the [built-in room](#use-the-viewer-in-a-page) of the
+viewer, so metal mirrors its walls and its glowing panels. They show no shadows. The viewer in a page of your own
 can throw them, and can mirror a room of your own or an image of a place. Metal, glass and clear coats
 never mirror the shapes around them. A part of a file that cannot be shown is named in the panel. For
 files of 3ds Max, Maya, Cinema 4D, SketchUp and for IFC, lens3 says how to export a model that it can
