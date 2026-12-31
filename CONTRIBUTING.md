@@ -10,3 +10,4 @@ a model only if you are allowed to share it. Everyone can read an issue and its 
 
 For a weakness in security, do not open an issue. See [SECURITY.md](SECURITY.md).
 
+Only to measure CI (2).
