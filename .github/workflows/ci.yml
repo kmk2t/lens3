@@ -27,10 +27,59 @@ env:
 # A pull request starts with the caches that cache.yml saved on main. The crates of this repository are compiled
 # again each time, so they are left out of the caches.
 jobs:
+  # An update of Dependabot that changes only the dependencies runs just the check of the licenses.
+  changes:
+    name: what the pull request changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      code: ${{ steps.files.outputs.code }}
+    steps:
+      # The files come from the API, not from the code of the pull request. If it fails, the job fails.
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          DEPS: '^(bun\.lock|(packages/[^/]+/)?package\.json|Cargo\.lock|((crates|importers|apps)/[^/]+/)?Cargo\.toml)$'
+        run: |
+          if [ -z "$NUMBER" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(gh api --paginate "repos/$REPO/pulls/$NUMBER/files" --jq '.[] | .filename, (.previous_filename // empty)')
+          if [ "$AUTHOR" = "dependabot[bot]" ] && [ -n "$files" ] && ! grep -v -E "$DEPS" <<< "$files" > /dev/null; then
+            echo "Only dependencies, by Dependabot: just the licenses are checked"
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  licenses:
+    name: licenses
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: mise exec -- node scripts/check-licenses.mjs
+      # Dependabot cannot write THIRD_PARTY_NOTICES. The next change does, and a release checks it too.
+      - if: needs.changes.outputs.code == 'true'
+        run: mise exec -- node scripts/make-notices.mjs --check
+
   # On Arm, since wasm-bindgen comes with glibc only there. The one for x64 has musl, whose malloc makes
   # it take several times as long.
   web:
-    name: licenses, types, web tests, build
+    name: types, web tests, build
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 12
     env:
@@ -46,7 +95,6 @@ jobs:
         uses: ./.github/actions/setup
         with:
           cargo-cache: web
-      - run: mise exec -- bun run licenses
       - run: mise exec -- bunx biome check --error-on-warnings .
       - run: mise exec -- cargo fmt --check
       - run: mise exec -- bunx vitest run packages scripts
@@ -58,6 +106,8 @@ jobs:
 
   clippy:
     name: clippy
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -74,6 +124,8 @@ jobs:
 
   clippy-wasm:
     name: clippy for WebAssembly
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -90,6 +142,8 @@ jobs:
 
   test:
     name: tests of the crates
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -110,6 +164,8 @@ jobs:
 
   desktop:
     name: the Mac app
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: macos-26
     timeout-minutes: 10
     steps:
@@ -165,7 +221,7 @@ jobs:
   # The required check of main keeps this name. It always runs: a check that is skipped counts as passed.
   check:
     name: check
-    needs: [web, clippy, clippy-wasm, test, desktop, size, browser]
+    needs: [changes, licenses, web, clippy, clippy-wasm, test, desktop, size, browser]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -174,8 +230,12 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           FULL: ${{ inputs.full || false }}
+          CODE: ${{ needs.changes.outputs.code != 'false' }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
-          jq -e --argjson full "$FULL" \
-            'to_entries | all(.value.result == "success" or ((.key == "size" or .key == "browser") and ($full | not) and .value.result == "skipped"))' \
-            <<< "$NEEDS"
+          jq -e --argjson full "$FULL" --argjson code "$CODE" '
+            def may_skip: if IN("size", "browser") then $full | not
+              elif IN("changes", "licenses") then false
+              else $code | not end;
+            to_entries | all(.value.result == "success" or (.value.result == "skipped" and (.key | may_skip)))
+          ' <<< "$NEEDS"
