@@ -2,6 +2,7 @@
 // With --light they are ready much sooner and are larger, which is enough for the tests.
 // With --clippy it checks them instead.
 import { execFile, execFileSync } from "node:child_process";
+import { statSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { releaseEnv } from "./release-env.mjs";
@@ -77,12 +78,9 @@ if (process.argv.includes("--clippy")) {
 const light = process.argv.includes("--light");
 const profile = light ? "light" : "release";
 run("cargo", ["build", "-q", "--locked", "--profile", profile, "--target", target, ...crates], env);
-async function finish(name) {
-  const file = name.replaceAll("-", "_");
-  await start("wasm-bindgen", [
-    ...["--target", "web", "--out-dir", out],
-    `target/${target}/${profile}/${file}.wasm`,
-  ]);
+const built = (file) => `target/${target}/${profile}/${file}.wasm`;
+async function finish(file) {
+  await start("wasm-bindgen", ["--target", "web", "--out-dir", out, built(file)]);
   if (light) return;
   // Only features that every browser with WebGL2 and module workers has.
   const features = [
@@ -100,10 +98,20 @@ async function finish(name) {
     ...["-o", wasm, wasm],
   ]);
 }
-// wasm-opt uses all cores by itself, and much memory.
-const atOnce = light ? 4 : 1;
-const left = modules.values();
-const work = async () => {
-  for (const name of left) await finish(name);
-};
-await Promise.all(Array.from({ length: atOnce }, work));
+// wasm-bindgen takes about 70 times the size of a module in memory, 9 GB for the largest light one. So
+// many go at once as fit in 12 GB. wasm-opt uses all cores by itself, so those go one by one.
+const room = light ? 165 * 2 ** 20 : 0;
+const busy = new Set();
+let used = 0;
+for (const name of modules) {
+  const file = name.replaceAll("-", "_");
+  const { size } = statSync(join(root, built(file)));
+  while (busy.size > 0 && used + size > room) await Promise.race(busy);
+  used += size;
+  const job = finish(file).finally(() => {
+    used -= size;
+    busy.delete(job);
+  });
+  busy.add(job);
+}
+await Promise.all(busy);
