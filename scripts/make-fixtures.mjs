@@ -480,6 +480,58 @@ function coat() {
 }
 
 /**
+ * Panes of glass, 4 m apart. Behind each of them, 0.25 m away, are 8 stripes from left to right:
+ * red, green, blue, white, and the same again.
+ */
+function glass() {
+  const m = new Model();
+  const pane = shape(m);
+  const maps = [
+    png(SIZE, (u) => COLORS[Math.floor(u * 8) % 4]),
+    png(SIZE, (_, v) => (v < 0.5 ? [1, 0, 0] : [0, 1, 1])),
+    png(SIZE, (_, v) => (v < 0.5 ? [1, 0.25, 1] : [0, 1, 0])),
+  ];
+  const clear = (name, roughnessFactor, { transmission, volume, ior } = {}) => ({
+    name,
+    pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor },
+    extensions: {
+      KHR_materials_transmission: { transmissionFactor: 1, ...transmission },
+      KHR_materials_volume: volume,
+      KHR_materials_ior: ior && { ior },
+    },
+  });
+  const volume = { thicknessFactor: 0.5 };
+  const red = { attenuationDistance: 0.5, attenuationColor: [0.9, 0.2, 0.2] };
+  const materials = [
+    clear("thin", 0),
+    clear("thick", 0, { volume }),
+    clear("rough", 0.5),
+    clear("tinted", 0, { volume: { ...volume, ...red, thicknessTexture: { index: 2 } } }),
+    clear("transmission map", 0, { transmission: { transmissionTexture: { index: 1 } } }),
+    clear("not bending", 0.5, { volume, ior: 1 }),
+  ];
+  const stripes = textured({ name: "stripes" });
+  const nodes = materials.flatMap(({ name }, i) => [
+    { name, mesh: i, translation: [4 * i, 0, 0] },
+    { name: "stripes", mesh: materials.length, translation: [4 * i, 0, -0.25] },
+  ]);
+  return m.glb({
+    extensionsUsed: [
+      "KHR_materials_unlit",
+      "KHR_materials_transmission",
+      "KHR_materials_volume",
+      "KHR_materials_ior",
+    ],
+    scenes: [{ nodes: nodes.map((_, i) => i) }],
+    nodes,
+    meshes: [...materials, stripes].map((_, material) => ({ primitives: [{ ...pane, material }] })),
+    materials: [...materials, stripes],
+    textures: maps.map((_, source) => ({ source })),
+    images: maps.map((map, i) => embed(m, map, "image/png", `glass ${i}`)),
+  });
+}
+
+/**
  * A box of 1 x 2 x 0.5 m on two bones, under an armature that is scaled by 100. The upper bone
  * stands 0.5 m higher than where the box was bound to it, so the box is 2.5 m high.
  */
@@ -744,6 +796,7 @@ save("data.gltf", dataUris());
 outside();
 save("balls.glb", balls());
 save("coat.glb", coat());
+save("glass.glb", glass());
 save("bones.glb", bones());
 save("moves.glb", moves());
 save("chair.glb", chair());

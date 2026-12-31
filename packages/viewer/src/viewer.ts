@@ -715,7 +715,7 @@ export class Viewer extends EventTarget {
   }
   /**
    * Shadows of the first sun, on the model itself and on a floor. Without an argument, removes them.
-   * What is more than half see-through, points, lines and splats throw none.
+   * Points, lines, splats and what is more than half see-through by its alpha throw none. Glass does.
    */
   setShadows(shadows?: Shadows): void {
     this.#shadows = shadows;
@@ -765,7 +765,7 @@ export class Viewer extends EventTarget {
       return;
     }
     this.#run((core) => {
-      core.render();
+      core.render(false);
       if (this.#splats) {
         const matrices = core.matrices();
         const at = {
@@ -774,7 +774,7 @@ export class Viewer extends EventTarget {
           places: core.splat_places(),
           eye: this.camera.eye,
         };
-        this.#splats.draw(at, exact, () => core.render());
+        this.#splats.draw(at, exact, () => core.render(true));
       }
       this.dispatchEvent(new Event("render"));
     });

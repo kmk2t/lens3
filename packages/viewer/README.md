@@ -134,9 +134,10 @@ The numbers are those of three.js: `sky` and `ground` are the two colors of its 
 with an intensity of its own, and a sun is a `DirectionalLight` with its `position` as `from`. There can
 be four suns, and the first one throws the shadows. They fall on the model itself, and on a floor that
 shows nothing else (`floor: false` leaves it out). `strength` is how much of the sun they take away,
-`blur` how wide their soft edge is, as a share of the size of the model. What is more than half
-see-through, points, lines and Gaussian splats throw no shadow, and none falls on splats. Shadows are
-drawn anew only when something but the camera moves.
+`blur` how wide their soft edge is, as a share of the size of the model. Points, lines, Gaussian splats
+and what is more than half see-through by its alpha throw no shadow, and none falls on splats. Glass
+(`KHR_materials_transmission`) does throw one, as dark as that of any other shape. Shadows are drawn
+anew only when something but the camera moves.
 
 Metal has little to mirror in a sky and a ground. `environment` puts a room around the model, with walls
 in one color and panels that glow. It lights the model softly from all sides and is mirrored by it, and
@@ -182,9 +183,19 @@ the floor and Gaussian splats stay as they are.
 ## Materials
 
 These materials are drawn as the file says, without any option: metallic-roughness, unlit and the older
-specular-glossiness materials, and a clear coat (`KHR_materials_clearcoat`), as of car paint, with its
-maps and its own normal map. A clear coat mirrors the suns, and the room or else the sky and the
-ground. What a file has and the viewer does not show is in `info.ignored`.
+specular-glossiness materials, a clear coat (`KHR_materials_clearcoat`), as of car paint, with its
+maps and its own normal map, and glass. A clear coat mirrors the suns, and the room or else the sky and
+the ground. What a file has and the viewer does not show is in `info.ignored`.
+
+Glass is `KHR_materials_transmission`, with the thickness and the tint of `KHR_materials_volume`, the
+index of refraction of `KHR_materials_ior`, and their maps. What is behind it is bent, softer the
+rougher the glass is, and tinted. It is what the canvas shows there:
+
+- Other glass, see-through surfaces and Gaussian splats are not seen through it, and neither is the far
+  side of the same glass.
+- What is outside of the canvas cannot be seen through the glass at its edge.
+- On a canvas without a `background`, the page is seen through the glass, neither bent nor soft, and
+  tinted as on a white page.
 
 ## Edit a model
 

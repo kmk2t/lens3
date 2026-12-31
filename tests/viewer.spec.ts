@@ -1446,23 +1446,12 @@ test("keeps the sky and the ground where the GPU cannot draw a room", async ({ p
 
 const loadCoat = (page: Page, without?: { material: number; only?: "clearcoatNormalTexture" }) =>
   page.evaluate(async (without) => {
-    const file = new Uint8Array(await (await fetch("coat.glb")).arrayBuffer());
-    const jsonLength = new DataView(file.buffer).getUint32(12, true);
-    const json = JSON.parse(new TextDecoder().decode(file.subarray(20, 20 + jsonLength)));
-    if (without) {
+    const glb = await window.page.changed("coat.glb", (json) => {
+      if (!without) return;
       const material = json.materials[without.material];
       if (without.only) delete material.extensions.KHR_materials_clearcoat[without.only];
       else delete material.extensions;
-    }
-    const text = new TextEncoder().encode(JSON.stringify(json));
-    const padded = text.length + (-text.length & 3);
-    const rest = file.subarray(20 + jsonLength);
-    const glb = new Uint8Array(20 + padded + rest.length).fill(32, 20, 20 + padded);
-    glb.set(file.subarray(0, 20));
-    glb.set(text, 20);
-    glb.set(rest, 20 + padded);
-    new DataView(glb.buffer).setUint32(8, glb.length, true);
-    new DataView(glb.buffer).setUint32(12, padded, true);
+    });
     return window.page.viewer.load(glb, { name: "coat.glb" });
   }, without);
 
@@ -1559,6 +1548,274 @@ test("a clear coat shows the point of a sun also without a room", async ({ page 
   const coated = await lit();
   await loadCoat(page, { material: SATIN });
   expect(coated).toBeGreaterThan((await lit()) + 30);
+});
+
+const PANES = ["thin", "thick", "rough", "tinted", "transmission map", "not bending"] as const;
+type Pane = (typeof PANES)[number];
+type Spot = [number, number];
+/** The middle of the first seven stripes behind each pane, in meters from the middle of the pane */
+const STRIPES = [-0.875, -0.625, -0.375, -0.125, 0.125, 0.375, 0.625];
+const ORDER = [RED, GREEN, BLUE, WHITE];
+
+/**
+ * The colors at points of the stripes behind a pane, or rather where these points would be without
+ * the pane. Seen from the front, or from 45 degrees at the right.
+ */
+const through = (page: Page, pane: Pane, spots: Spot[], side = false) =>
+  page.evaluate(
+    ([pane, spots, side]) => {
+      const { viewer, colors } = window.page;
+      const [x, away] = [pane * 4, 30];
+      const eye = [side ? x + away : x, 0, away - 0.25] as const;
+      viewer.setCamera({ eye, target: [x, 0, -0.25], fov: 6, near: 1, far: 100 });
+      const { width, height } = viewer.canvas;
+      const points = spots.map(([px, py]): Spot => {
+        const across = side ? px * Math.SQRT1_2 : px;
+        const depth = side ? away * Math.SQRT2 - across : away;
+        const scale = 0.5 / (depth * Math.tan(Math.PI / 60));
+        return [0.5 + (across * scale * height) / width, 0.5 - py * scale];
+      });
+      return colors(points).map((c) => c.split(",").map(Number));
+    },
+    [PANES.indexOf(pane), spots, side] as const,
+  );
+
+/** Glass mirrors light as well. Without any light, only what goes through is left. */
+const loadGlass = (page: Page) =>
+  page.evaluate(() => {
+    const { viewer } = window.page;
+    viewer.setLights({ sky: { intensity: 0 }, ground: { intensity: 0 }, suns: [] });
+    return viewer.load("glass.glb", { waitForImages: true });
+  });
+const isLike = (color: number[] | undefined, other: string | undefined, by: number) =>
+  Math.max(...(other ?? "").split(",").map((v, i) => Math.abs(+v - (color?.[i] ?? 999)))) <= by;
+
+test("shows through glass what is behind it, and moved when the glass is thick", async ({
+  page,
+}) => {
+  expect((await loadGlass(page)).ignored).toEqual([]);
+  const seen = async (pane: Pane, side: boolean, by: number) => {
+    const spots = STRIPES.slice(1, 6).map((x): Spot => [x, 0.5]);
+    const found = await through(page, pane, spots, side);
+    return found.map((c) => ORDER.findIndex((stripe) => isLike(c, stripe, by)));
+  };
+  // Glass mirrors 4 %, and a little more from the side.
+  expect(await seen("thin", false, 10)).toEqual([1, 2, 3, 0, 1]);
+  expect(await seen("thin", true, 20)).toEqual([1, 2, 3, 0, 1]);
+  expect(await seen("thick", true, 20)).toEqual([2, 3, 0, 1, 2]);
+  // With an index of refraction of 1, light goes straight on, and is not scattered by rough glass.
+  expect(await seen("not bending", true, 20)).toEqual([1, 2, 3, 0, 1]);
+});
+
+test("rough glass blurs what is behind it", async ({ page }) => {
+  await loadGlass(page);
+  /** How much more green there is on the white stripe than on the blue one beside it */
+  const apart = async (pane: Pane) => {
+    const [blue, white] = await through(page, pane, [
+      [-0.375, 0.5],
+      [-0.125, 0.5],
+    ]);
+    return (white?.[1] ?? 0) - (blue?.[1] ?? 0);
+  };
+  expect(await apart("thin")).toBeGreaterThan(230);
+  expect(await apart("rough")).toBeLessThan(120);
+});
+
+test("tinted glass is darker where it is thicker, and light goes through only where the map says", async ({
+  page,
+}) => {
+  await loadGlass(page);
+  const WHITE_STRIPE: Spot[] = [
+    [-0.125, 0.5],
+    [-0.125, -0.5],
+  ];
+  // Its map makes it a quarter as thick above.
+  const [thin = [], thick = []] = await through(page, "tinted", WHITE_STRIPE);
+  const [above, below] = await through(page, "transmission map", WHITE_STRIPE);
+  expect(thick[1]).toBeGreaterThan(90);
+  expect(thin[1]).toBeGreaterThan((thick[1] ?? 0) + 40);
+  for (const [r = 0, g = 0] of [thick, thin]) expect(r).toBeGreaterThan(g + 30);
+  expect(isLike(above, WHITE, 10), `${above}`).toBe(true);
+  expect(isLike(below, "0,0,0", 2), `${below}`).toBe(true);
+});
+
+test("tone mapping counts once for what is seen through glass", async ({ page }) => {
+  await loadGlass(page);
+  await page.evaluate(() => window.page.viewer.setToneMapping({ type: "linear", exposure: 0.5 }));
+  const [white] = await through(page, "thin", [[-0.125, 0.5]]);
+  // 96 % of half of the light
+  const once = 255 * (1.055 * 0.48 ** (1 / 2.4) - 0.055);
+  expect(isLike(white, [once, once, once].join(), 3), `${white}, not ${once}`).toBe(true);
+});
+
+test("glass works on a canvas without a background", async ({ page }) => {
+  const found = await page.evaluate(async () => {
+    const { createViewer, changed } = window.page;
+    const canvas = document.body.appendChild(document.createElement("canvas"));
+    canvas.style.cssText = "width: 300px; height: 300px";
+    const viewer = await createViewer(canvas, {
+      lights: { sky: { intensity: 0 }, ground: { intensity: 0 }, suns: [] },
+    });
+    viewer.resize(300, 300);
+    const without = await changed("glass.glb", (json) => {
+      json.scenes[0].nodes = json.scenes[0].nodes.filter((_: number, i: number) => i % 2 === 0);
+    });
+    const half = await changed("glass.glb", (json) => {
+      json.scenes[0].nodes = [6];
+      json.materials[3].alphaMode = "BLEND";
+      json.materials[3].pbrMetallicRoughness.baseColorFactor = [1, 1, 1, 0.5];
+    });
+    /** The middle of the white stripe, or of where it would be: on a white and on a dark page */
+    const at = (pane: number) => {
+      const x = pane * 4 - 0.125;
+      viewer.setCamera({ eye: [x, 0.5, 30], target: [x, 0.5, 0], fov: 6, near: 1, far: 100 });
+      return ["#ffffff", "#404040"].map((color) => {
+        const copy = Object.assign(document.createElement("canvas"), { width: 300, height: 300 });
+        const context = copy.getContext("2d") as CanvasRenderingContext2D;
+        context.fillStyle = color;
+        context.fillRect(0, 0, 300, 300);
+        viewer.render();
+        context.drawImage(canvas, 0, 0);
+        return [...context.getImageData(150, 150, 1, 1).data.slice(0, 3)];
+      });
+    };
+    const all = [];
+    for (const model of ["glass.glb", without, half]) {
+      await viewer.load(model, { name: "glass.glb", waitForImages: true });
+      all.push({ thin: at(0), tinted: at(3) });
+    }
+    viewer.dispose();
+    canvas.remove();
+    return all;
+  });
+  const [stripes, empty, half] = found;
+  // In front of something, the page does not count.
+  expect(stripes?.thin[0]).toEqual(stripes?.thin[1]);
+  expect(isLike(stripes?.thin[0], WHITE, 10)).toBe(true);
+  expect(stripes?.tinted[0]).toEqual(stripes?.tinted[1]);
+  // In front of nothing, the page is seen, and the tint is as in front of white.
+  expect(isLike(empty?.thin[0], WHITE, 10), `${empty?.thin[0]}`).toBe(true);
+  expect(isLike(empty?.thin[1], "64,64,64", 10), `${empty?.thin[1]}`).toBe(true);
+  expect(isLike(empty?.tinted[0], stripes?.tinted[0]?.join(), 3), `${empty?.tinted[0]}`).toBe(true);
+  const [r = 0, g = 0] = empty?.tinted[1] ?? [];
+  expect(r).toBeGreaterThan(g + 30);
+  // Glass that is half there is halfway between the page and the glass.
+  for (const [i, page] of [255, 64].entries()) {
+    const middle = empty?.tinted[i]?.map((v) => (v + page) / 2).join();
+    expect(isLike(half?.tinted[i], middle, 3), `${half?.tinted[i]}, not ${middle}`).toBe(true);
+  }
+});
+
+test("glass is there after another size and after the GPU context was lost", async ({ page }) => {
+  const same = await page.evaluate(async () => {
+    const { viewer, createViewer } = window.page;
+    const small = { width: 320, height: 200 };
+    await viewer.load("glass.glb", { waitForImages: true });
+    const before = viewer.toDataURL();
+    const canvas = document.body.appendChild(document.createElement("canvas"));
+    const other = await createViewer(canvas, { background: 0x808080 });
+    await other.load("glass.glb", { waitForImages: true });
+    const resized = other.toDataURL(small) === viewer.toDataURL(small);
+    other.dispose();
+    const back = viewer.toDataURL() === before;
+    const context = viewer.canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context");
+    const event = (name: "lost" | "restored") =>
+      new Promise<void>((resolve) => {
+        viewer.addEventListener(name, () => resolve(), { once: true });
+      });
+    const [lost, restored] = [event("lost"), event("restored")];
+    context?.loseContext();
+    await lost;
+    await new Promise((done) => setTimeout(done, 50));
+    context?.restoreContext();
+    await restored;
+    return [resized, back, viewer.toDataURL() === before];
+  });
+  expect(same).toEqual([true, true, true]);
+});
+
+test("names the materials that it does not draw, and none of glass", async ({ page }) => {
+  const others = ["dispersion", "diffuse_transmission", "iridescence", "sheen", "anisotropy"]
+    .concat("specular")
+    .map((name) => `KHR_materials_${name}`);
+  const ignored = await page.evaluate(async (others) => {
+    const { viewer, changed } = window.page;
+    const glb = await changed("glass.glb", (json) => json.extensionsUsed.push(...others));
+    return (await viewer.load(glb, { name: "glass.glb" })).ignored;
+  }, others);
+  for (const name of others) expect(ignored.join()).toContain(name);
+  expect(ignored).toHaveLength(others.length);
+});
+
+test("glass throws the same shadow as any other shape", async ({ page }) => {
+  const dark = [];
+  for (const glass of [false, true]) {
+    await page.evaluate(
+      async ([glass, lights]) => {
+        const { viewer, changed } = window.page;
+        const glb = await changed("chair.glb", (json) => {
+          for (const m of glass ? json.materials : [])
+            m.extensions = { KHR_materials_transmission: { transmissionFactor: 1 } };
+        });
+        await viewer.load(glb, { name: "chair.glb" });
+        viewer.setLights(lights);
+        viewer.setShadows({ floor: { y: 0 } });
+      },
+      [glass, behind] as const,
+    );
+    dark.push(...(await places(page, FLOOR)));
+  }
+  expect(dark[0]).toBeLessThan(200);
+  expect(dark[1]).toBe(dark[0]);
+});
+
+test("a splat in front of glass is seen, and one behind it is not", async ({ page }) => {
+  const found = await page.evaluate(async () => {
+    const { viewer, changed, colors } = window.page;
+    viewer.setLights({ sky: { intensity: 0 }, ground: { intensity: 0 }, suns: [] });
+    const at = [];
+    for (const z of [0.1, -0.1]) {
+      const glb = await changed("glass.glb", (json) => {
+        // Place, turn, size, opacity and color of one red splat
+        const color = [1, 0, 0].map((v) => (v - 0.5) / 0.28209479177387814);
+        const numbers = [-0.125, 0.5, z, 0, 0, 0, 1, 0.05, 0.05, 0.01, 1, ...color];
+        const bytes = new Uint8Array(new Float32Array(numbers).buffer);
+        const uri = `data:application/octet-stream;base64,${btoa(String.fromCharCode(...bytes))}`;
+        const buffer = json.buffers.push({ byteLength: bytes.length, uri }) - 1;
+        const attributes: Record<string, number> = {};
+        let byteOffset = 0;
+        for (const [name, type, count] of [
+          ["POSITION", "VEC3", 3],
+          ["KHR_gaussian_splatting:ROTATION", "VEC4", 4],
+          ["KHR_gaussian_splatting:SCALE", "VEC3", 3],
+          ["KHR_gaussian_splatting:OPACITY", "SCALAR", 1],
+          ["KHR_gaussian_splatting:SH_DEGREE_0_COEF_0", "VEC3", 3],
+        ] as const) {
+          const view = { buffer, byteOffset, byteLength: 4 * count };
+          const bufferView = json.bufferViews.push(view) - 1;
+          const place = numbers.slice(0, 3);
+          const ends = name === "POSITION" ? { min: place, max: place } : {};
+          const accessor = { bufferView, componentType: 5126, count: 1, type, ...ends };
+          attributes[name] = json.accessors.push(accessor) - 1;
+          byteOffset += 4 * count;
+        }
+        const kind = { kernel: "ellipse", colorSpace: "srgb_rec709_display" };
+        const extensions = { KHR_gaussian_splatting: kind };
+        json.extensionsUsed.push("KHR_gaussian_splatting");
+        const mesh = json.meshes.push({ primitives: [{ mode: 0, attributes, extensions }] }) - 1;
+        json.scenes[0].nodes.push(json.nodes.push({ mesh }) - 1);
+      });
+      await viewer.load(glb, { name: "glass.glb", waitForImages: true });
+      const eye = [-0.125, 0.5, 30] as const;
+      viewer.setCamera({ eye, target: [-0.125, 0.5, 0], fov: 6, near: 1, far: 100 });
+      at.push(...colors([[0.5, 0.5]]));
+    }
+    return { at, error: viewer.canvas.getContext("webgl2")?.getError() };
+  });
+  const [before, behind] = found.at.map((c) => c.split(",").map(Number));
+  expect(isLike(before, RED, 12), `${before}`).toBe(true);
+  expect(isLike(behind, WHITE, 12), `${behind}`).toBe(true);
+  expect(found.error).toBe(0);
 });
 
 /** The colors that three.js makes of light, by its own formulas */

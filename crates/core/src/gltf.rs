@@ -17,8 +17,11 @@ const MAX_BYTES: usize = 1 << 30;
 const MAX_READ: u64 = MAX_BYTES as u64 * 8;
 
 /// Extensions that are shown as they are meant to be, or have nothing to show.
-const KNOWN: [&str; 16] = [
+const KNOWN: [&str; 19] = [
     "KHR_materials_clearcoat",
+    "KHR_materials_transmission",
+    "KHR_materials_volume",
+    "KHR_materials_ior",
     "KHR_materials_unlit",
     "KHR_materials_emissive_strength",
     "KHR_materials_pbrSpecularGlossiness",
@@ -1254,7 +1257,22 @@ fn material(root: &Json, m: &Json, images: usize) -> Material {
         .num()
         .unwrap_or(1.0);
     let coat = ext.get("KHR_materials_clearcoat");
+    let glass = ext.get("KHR_materials_transmission");
+    let volume = ext.get("KHR_materials_volume");
+    let distance = volume.get("attenuationDistance").num();
     let mut out = Material {
+        ior: ext
+            .get("KHR_materials_ior")
+            .get("ior")
+            .num()
+            .filter(|v| (0.0..1e6).contains(v))
+            .unwrap_or(d.ior),
+        glass: [
+            glass.get("transmissionFactor").num().unwrap_or(0.0),
+            volume.get("thicknessFactor").num().unwrap_or(0.0),
+            distance.filter(|v| *v > 1e-30).map_or(0.0, f32::recip),
+        ],
+        tint: volume.get("attenuationColor").floats(d.tint),
         coat: [
             coat.get("clearcoatFactor").num().unwrap_or(0.0),
             coat.get("clearcoatRoughnessFactor").num().unwrap_or(0.0),
@@ -1295,6 +1313,8 @@ fn material(root: &Json, m: &Json, images: usize) -> Material {
             tex(coat.get("clearcoatTexture")),
             tex(coat.get("clearcoatRoughnessTexture")),
             tex(coat.get("clearcoatNormalTexture")),
+            tex(glass.get("transmissionTexture")),
+            tex(volume.get("thicknessTexture")),
         ],
     };
     let old = ext.get("KHR_materials_pbrSpecularGlossiness");

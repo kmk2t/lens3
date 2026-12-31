@@ -87,9 +87,10 @@ glTF の中身:
 - 骨、モーフ、動き（LINEAR・STEP・CUBICSPLINE）
 - metallic-roughness・unlit・古い specular-glossiness の材質
 - 車の塗装のようなクリアコート（`KHR_materials_clearcoat`）と、その絵と専用の法線の絵
+- ガラス（`KHR_materials_transmission`）と、その厚みと色（`KHR_materials_volume`）、屈折率（`KHR_materials_ior`）、強さと厚みの絵。ガラス越しに、別のガラス・半透明の面・Gaussian splat は見えません
 - Gaussian splat（`KHR_gaussian_splatting`）。ほかの形と一緒でも表示します
 
-Mac アプリとブラウザの画面では、影は出ません。自分のページに入れたビューアでは[出せます](#ページにビューアを入れる)。金属に映るのも、明るい空と暗い地面だけです。自分のページでは、光るパネルの部屋を映せます。どちらも、金属やクリアコートに景色の画像やまわりの形は映りません。ファイルの中に表示できないものがあるときは、情報の欄に名前を出します。3ds Max・Maya・Cinema 4D・SketchUp・IFC のファイルを開くと、lens3 で開ける形式への書き出し方を案内します。
+Mac アプリとブラウザの画面では、影は出ません。自分のページに入れたビューアでは[出せます](#ページにビューアを入れる)。金属に映るのも、明るい空と暗い地面だけです。自分のページでは、光るパネルの部屋を映せます。どちらも、金属・ガラス・クリアコートに景色の画像やまわりの形は映りません。ファイルの中に表示できないものがあるときは、情報の欄に名前を出します。3ds Max・Maya・Cinema 4D・SketchUp・IFC のファイルを開くと、lens3 で開ける形式への書き出し方を案内します。
 
 ## 使う
 
@@ -284,7 +285,7 @@ viewer.setLights({ sky: { intensity: 0.4 } });
 viewer.setShadows();
 ```
 
-数値は three.js と同じです。`sky` と `ground` は `HemisphereLight` の 2 つの色で、強さは別々に書きます。太陽は `DirectionalLight` で、`position` を `from` に書きます。太陽は 4 つまでで、影を落とすのは 1 つ目です。影は、モデル自身と、影だけが見える床に落ちます（`floor: false` で床なし）。`strength` は影が太陽の光をどれだけ奪うか、`blur` はやわらかい縁の幅（モデルの大きさに対する割合）です。半分より透けた面・点・線・Gaussian splat は影を落とさず、splat の上にも影は出ません。影を描き直すのは、カメラ以外のものが動いたときだけです。
+数値は three.js と同じです。`sky` と `ground` は `HemisphereLight` の 2 つの色で、強さは別々に書きます。太陽は `DirectionalLight` で、`position` を `from` に書きます。太陽は 4 つまでで、影を落とすのは 1 つ目です。影は、モデル自身と、影だけが見える床に落ちます（`floor: false` で床なし）。`strength` は影が太陽の光をどれだけ奪うか、`blur` はやわらかい縁の幅（モデルの大きさに対する割合）です。点・線・Gaussian splat と、alpha で半分より透けた面は影を落とさず、splat の上にも影は出ません。ガラス（`KHR_materials_transmission`）は、ほかの形と同じ濃さの影を落とします。影を描き直すのは、カメラ以外のものが動いたときだけです。
 
 空と地面だけでは、金属に映るものがほとんどありません。`environment` を書くと、モデルのまわりに、1 色の壁と光るパネルの部屋を置きます。部屋はモデルを全部の向きからやわらかく照らし、モデルに映り込みます。部屋そのものは見えません。
 

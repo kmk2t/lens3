@@ -2,7 +2,7 @@
 
 use glam::{Mat4, Vec3};
 use lens3_core::gltf::Loader;
-use lens3_core::scene::{Animation, Mode, Scene};
+use lens3_core::scene::{Animation, Material, Mode, Scene};
 use lens3_core::{Error, scene::Pose};
 use std::path::PathBuf;
 
@@ -92,6 +92,27 @@ fn every_way_to_store_the_quad_gives_the_same_shape() {
 fn the_old_material_keeps_its_own_values() {
     let s = open(read("old-material.glb")).unwrap();
     assert_eq!(s.materials[0].specular, Some([0.0; 3]));
+}
+
+#[test]
+fn glass_has_the_values_of_the_file_or_those_of_the_format() {
+    let s = open(read("glass.glb")).unwrap();
+    let [thin, thick, _, tinted, mapped, straight, stripes] = &s.materials[..] else {
+        panic!("{} materials", s.materials.len());
+    };
+    assert_eq!((thin.glass, thin.ior), ([1.0, 0.0, 0.0], 1.5));
+    assert_eq!((thick.glass, thick.tint), ([1.0, 0.5, 0.0], [1.0; 3]));
+    assert_eq!(
+        (tinted.glass, tinted.tint),
+        ([1.0, 0.5, 2.0], [0.9, 0.2, 0.2])
+    );
+    let maps = |m: &Material| [8, 9].map(|i| m.maps[i].is_some());
+    assert_eq!(
+        [thick, mapped, tinted].map(maps),
+        [[false; 2], [true, false], [false, true]]
+    );
+    assert_eq!((straight.ior, straight.f0(), thin.f0()), (1.0, 0.0, 0.04));
+    assert_eq!(stripes.glass[0], 0.0);
 }
 
 #[test]

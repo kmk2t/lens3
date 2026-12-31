@@ -1,5 +1,5 @@
 //! GLSL. The formulas follow MeshStandardMaterial of three.js (MIT), and MeshPhysicalMaterial for the
-//! clear coat.
+//! clear coat and for glass.
 //! WebGL2 only (GLSL 300 es).
 
 pub const MAP: u32 = 1;
@@ -18,7 +18,7 @@ pub const SPECULAR: u32 = 2048;
 pub const SKIN: u32 = 4096;
 /// Some map is moved, scaled or turned, or uses the second set of coordinates.
 pub const PLACED: u32 = 8192;
-/// It reflects more than the 0.04 that every surface does.
+/// It reflects more than the 0.04 of most surfaces: metal, and what has a high index of refraction.
 pub const METAL: u32 = 16384;
 /// Only a number, for what is under the pointer and for the line around a part
 pub const ID: u32 = 32768;
@@ -26,6 +26,11 @@ pub const COAT: u32 = 1 << 16;
 pub const COAT_MAP: u32 = 1 << 17;
 pub const COAT_ROUGH_MAP: u32 = 1 << 18;
 pub const COAT_NORMAL_MAP: u32 = 1 << 19;
+pub const GLASS: u32 = 1 << 20;
+pub const GLASS_MAP: u32 = 1 << 21;
+pub const THICK_MAP: u32 = 1 << 22;
+/// Another index of refraction than 1.5
+pub const IOR: u32 = 1 << 23;
 
 /// The joint matrices are in a texture of this width, 4 texels each.
 pub const JOINTS_WIDTH: usize = 1024;
@@ -33,12 +38,14 @@ pub const JOINTS_WIDTH: usize = 1024;
 pub const JOINTS_UNIT: u32 = 5;
 /// The one of the shadows. packages/viewer/src/splats.ts has those in between.
 pub const SHADOW_UNIT: u32 = 9;
-/// The one of the light from around: the last that a fragment shader can use on every GPU
+/// The one of the light from around. Those of the coat and of glass come before it.
 pub const AROUND_UNIT: u32 = 15;
+/// The one of what is behind glass. Every GPU has 32, and lets a fragment shader use any 16 of them.
+pub const BEHIND_UNIT: u32 = 16;
 /// So many suns can shine at once.
 pub const MAX_SUNS: usize = 4;
 
-pub const FLAGS: [(u32, &str); 20] = [
+pub const FLAGS: [(u32, &str); 24] = [
     (MAP, "MAP"),
     (MR_MAP, "MR_MAP"),
     (NORMAL_MAP, "NORMAL_MAP"),
@@ -59,6 +66,10 @@ pub const FLAGS: [(u32, &str); 20] = [
     (COAT_MAP, "COAT_MAP"),
     (COAT_ROUGH_MAP, "COAT_ROUGH_MAP"),
     (COAT_NORMAL_MAP, "COAT_NORMAL_MAP"),
+    (GLASS, "GLASS"),
+    (GLASS_MAP, "GLASS_MAP"),
+    (THICK_MAP, "THICK_MAP"),
+    (IOR, "IOR"),
 ];
 
 pub const HEADER: &str = "#version 300 es\nprecision highp float;\n";
@@ -126,6 +137,12 @@ uniform sampler2D uMap, uMrMap, uNormalMap, uEmissiveMap, uAoMap;
 uniform vec3 uCoat;
 uniform sampler2D uCoatMap, uCoatRoughMap, uCoatNormalMap;
 #endif
+#ifdef IOR
+uniform float uF0;
+#define F0 uF0
+#else
+#define F0 0.04
+#endif
 #ifdef AROUND
 uniform highp samplerCube uAround;
 uniform mat3 uToScene;
@@ -137,7 +154,7 @@ vec3 lightFrom(vec3 way, float rough) {
 #endif
 #ifdef PLACED
 // For every map: two columns of a matrix, then the offset and which coordinates it uses.
-uniform vec4 uTurn[8], uMove[8];
+uniform vec4 uTurn[10], uMove[10];
 vec2 place(int i) {
   vec4 t = uTurn[i], m = uMove[i];
   return mat2(t.xy, t.zw) * (m.z > 0.5 ? vUv1 : vUv) + m.xy;
@@ -155,8 +172,7 @@ vec3 srgb(vec3 c) {
 #if TONE > 0
 uniform float uExposure;
 #endif
-// From light to what the canvas shows. All that shines and is reflected is added up before this.
-vec3 shown(vec3 c) {
+vec3 toned(vec3 c) {
 #if TONE > 0
   c *= uExposure;
 #endif
@@ -170,8 +186,33 @@ vec3 shown(vec3 c) {
     c = mix(c * most / peak, vec3(most), 1.0 - 1.0 / (0.15 * (peak - most) + 1.0));
   }
 #endif
-  return srgb(c);
+  return c;
 }
+// From light to what the canvas shows. All that shines and is reflected is added up before this.
+vec3 shown(vec3 c) { return srgb(toned(c)); }
+#ifdef GLASS
+uniform mat4 uProj;
+uniform sampler2D uBehind, uGlassMap, uThickMap;
+uniform vec4 uGlass; // how much goes through, thickness, 1 / the way until uTint, index of refraction
+uniform vec3 uTint;
+// One size of the copy, with a cubic B-spline between its texels
+vec4 copied(vec2 at, float level) {
+  vec2 size = vec2(textureSize(uBehind, int(level)));
+  vec2 p = at * size - 0.5, f = fract(p), g = 1.0 - f;
+  vec2 first = g * g * g / 6.0, last = f * f * f / 6.0;
+  vec2 low = first + (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0;
+  vec2 a = (floor(p) + 0.5 - first / low) / size, b = (floor(p) + 1.5 + last / (1.0 - low)) / size;
+  return mix(
+    mix(textureLod(uBehind, b, level), textureLod(uBehind, vec2(a.x, b.y), level), low.x),
+    mix(textureLod(uBehind, vec2(b.x, a.y), level), textureLod(uBehind, a, level), low.x), low.y);
+}
+// The light from behind, and how much of the canvas is covered there
+vec4 behind(vec2 at, float blur) {
+  vec2 size = vec2(textureSize(uBehind, 0));
+  float level = min(log2(size.x) * blur, floor(log2(max(size.x, size.y))));
+  return mix(copied(at, floor(level)), copied(at, ceil(level)), fract(level));
+}
+#endif
 vec3 schlick(vec3 f0, float d) {
   float f = exp2((-5.55473 * d - 6.98316) * d);
   return f0 * (1.0 - f) + f;
@@ -287,7 +328,7 @@ void main() {
   vec3 diffuse = base * (1.0 - max(max(f0.r, f0.g), f0.b));
 #else
   vec3 diffuse = base * (1.0 - metal);
-  vec3 f0 = mix(vec3(0.04), base, metal);
+  vec3 f0 = mix(vec3(F0), base, metal);
 #endif
   float nv = sat(dot(n, v));
   vec2 fab = dfg(rough, nv);
@@ -295,6 +336,13 @@ void main() {
 
   // The suns (directional lights)
   vec3 outLight = vec3(0.0);
+#ifdef GLASS
+  // What comes back from the inside. The more light goes through, the less of it there is.
+  vec3 inside = vec3(0.0);
+#define INSIDE inside
+#else
+#define INSIDE outLight
+#endif
 #ifdef COAT
   float cv = sat(dot(cn, v));
   vec3 gloss = vec3(0.0);
@@ -317,7 +365,7 @@ void main() {
     }
 #endif
     outLight += light * schlick(f0, vh) * spread * (1.0 + f0 * (1.0 / ess - 1.0));
-    outLight += light * diffuse / PI * (1.0 - schlick(vec3(0.04), vh));
+    INSIDE += light * diffuse / PI * (1.0 - schlick(vec3(F0), vh));
 #ifdef COAT
     gloss += onCoat * schlick(vec3(0.04), vh) * ggx(cl, cv, sat(dot(cn, h)), coatRough);
 #endif
@@ -329,15 +377,15 @@ void main() {
   irradiance += lightFrom(n, 1.0);
 #endif
   float ems = 1.0 - ess;
-  float singleD = 0.04 * fab.x + fab.y;
-  float avgD = 0.04 + 0.96 * 0.047619;
+  float singleD = F0 * fab.x + fab.y;
+  float avgD = F0 + (1.0 - F0) * 0.047619;
   float multiD = singleD * avgD / (1.0 - ems * avgD) * ems;
   vec3 indirect = irradiance * diffuse * (1.0 - singleD - multiD);
 #ifdef AO_MAP
   float ao = (texture(uAoMap, UV(4)).r - 1.0) * uParams.w + 1.0;
   indirect *= ao;
 #endif
-  outLight += indirect;
+  INSIDE += indirect;
 #ifdef AROUND
   vec3 once = f0 * fab.x + fab.y, avg = f0 + (1.0 - f0) * 0.047619;
   vec3 mirrored = lightFrom(mix(reflect(-v, n), n, sq(sq(rough))), rough) * once / (1.0 - ems * avg);
@@ -358,6 +406,20 @@ void main() {
   emissive *= texture(uEmissiveMap, UV(3)).rgb;
 #endif
   outLight += emissive;
+#ifdef GLASS
+  float glass = uGlass.x, thick = uGlass.y;
+#ifdef GLASS_MAP
+  glass *= texture(uGlassMap, UV(8)).r;
+#endif
+#ifdef THICK_MAP
+  thick *= texture(uThickMap, UV(9)).g;
+#endif
+  glass = sat(glass);
+  outLight += inside * (1.0 - glass);
+  vec4 leaves = uProj * vec4(refract(-v, n, 1.0 / uGlass.w) * thick - vView, 1.0);
+  vec4 back = behind(leaves.xy / leaves.w * 0.5 + 0.5, rough * sat(uGlass.w * 2.0 - 2.0));
+  vec3 through = glass * diffuse * pow(uTint, vec3(thick * uGlass.z)) * (1.0 - f0 * fab.x - fab.y);
+#endif
 #ifdef COAT
   vec2 cab = dfg(coatRough, cv);
   vec3 way = reflect(-v, cn);
@@ -372,9 +434,27 @@ void main() {
 #ifdef AO_MAP
   seen *= ao;
 #endif
-  outLight = outLight * (1.0 - coat * schlick(vec3(0.04), cv)) + coat * (gloss + seen);
+  vec3 under = 1.0 - coat * schlick(vec3(0.04), cv);
+  outLight = outLight * under + coat * (gloss + seen);
+#ifdef GLASS
+  through *= under;
 #endif
+#endif
+#ifdef GLASS
+  // What is behind comes from the canvas, so it went through `toned` already.
+  outLight = toned(outLight) + through * back.rgb;
+  // Where the canvas is empty, the page is seen. It can be made darker, but not be tinted, so the
+  // tint is added as it looks on a white page.
+  vec3 onBlack = min(srgb(outLight), 1.0);
+  vec3 onWhite = min(srgb(outLight + through * (1.0 - back.a)), 1.0), page = onWhite - onBlack;
+  float open = min(page.r, min(page.g, page.b));
+  outColor = vec4(onWhite - open, 1.0 - open);
+#ifdef BLEND
+  outColor = vec4(outColor.rgb / max(outColor.a, 0.002), outColor.a * color.a);
+#endif
+#else
   outColor = vec4(shown(outLight), color.a);
+#endif
 #endif
 }";
 
@@ -425,6 +505,17 @@ flat in vec2 vSlope;
 out vec4 outColor;
 uniform vec4 uColor;
 void main() { outColor = vec4(uColor.rgb, uColor.a * (1.0 - sunlight(vAt, vSlope))); }";
+
+/// From what the canvas shows back to light. The texture that it goes to turns light into sRGB.
+pub const BEHIND_FRAGMENT: &str = "
+uniform sampler2D uCopy;
+out vec4 outColor;
+void main() {
+  vec4 c = texelFetch(uCopy, ivec2(gl_FragCoord.xy), 0);
+  vec3 s = c.rgb / max(c.a, 0.002);
+  s = mix(pow((s + 0.055) / 1.055, vec3(2.4)), s / 12.92, vec3(lessThanEqual(s, vec3(0.04045))));
+  outColor = vec4(s * c.a, c.a);
+}";
 
 /// One triangle over a side of the cube. The sides are as GL has them, seen from the middle.
 pub const ROOM_VERTEX: &str = "
@@ -499,7 +590,7 @@ void main() {
 }";
 
 /// One triangle over the whole canvas
-pub const OUTLINE_VERTEX: &str = "
+pub const CANVAS_VERTEX: &str = "
 void main() {
   gl_Position = vec4(vec2(gl_VertexID % 2, gl_VertexID / 2) * 4.0 - 1.0, 0.0, 1.0);
 }";
