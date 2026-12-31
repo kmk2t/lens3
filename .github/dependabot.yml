@@ -1,0 +1,64 @@
+# Dependency updates, once a week. dependabot-auto-merge.yml merges all of them, major too, once the required
+# check passes. An update that changes only the dependencies runs just the check of the licenses there. The day
+# after, cache.yml runs all of CI on main. What breaks is fixed with the next change, or before a release.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Tokyo
+    # Wait 7 days after a version is published (security updates do not wait).
+    cooldown:
+      default-days: 7
+    # The crate and the program in mise.toml must have the same version, and Dependabot changes only the crate.
+    # web-sys needs one exact version of it.
+    ignore:
+      - dependency-name: wasm-bindgen
+      - dependency-name: web-sys
+    groups:
+      cargo-minor-patch:
+        update-types: [minor, patch]
+      cargo-major:
+        update-types: [major]
+    commit-message:
+      prefix: "deps"
+
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+    groups:
+      bun-minor-patch:
+        update-types: [minor, patch]
+      bun-major:
+        update-types: [major]
+    commit-message:
+      prefix: "deps"
+
+  - package-ecosystem: github-actions
+    # Also the actions that .github/actions/setup uses
+    directories:
+      - "/"
+      - "/.github/actions/*"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]
+      actions-major:
+        update-types: [major]
+    commit-message:
+      prefix: "ci"
