@@ -148,13 +148,7 @@ open -a "$PWD/target/lens3.app" .artifacts/models/crate/crate.obj
 
 ## ページにビューアを入れる
 
-ビューアは、npm のパッケージ [`lens3`](https://www.npmjs.com/package/lens3) として、アプリなしで使えます。
-
-```sh
-npm install lens3
-```
-
-CAD 以外の全部が入っています。CAD を入れると約 50 倍の大きさになるためです。バージョンごとの変更は [CHANGELOG.md](CHANGELOG.md)（英語）にあります。
+ビューアは、パッケージ `lens3` として、アプリなしで使えます。npm にはまだありません（最初の版の準備中です）。それまでは、`mise exec -- bun run package` でパッケージ（`.artifacts` の中の `.tgz`）を作れます。`npm install <ファイル>` でプロジェクトに入ります。CAD 以外の全部が入っています。CAD を入れると約 50 倍の大きさになるためです。バージョンごとの変更は [CHANGELOG.md](CHANGELOG.md)（英語）にあります。
 
 ```js
 import { createViewer } from "lens3";
@@ -250,6 +244,24 @@ await viewer.load("model.glb", { camera });
 
 `controls` は、マウス・タッチ・キーの操作です。`false` で無しになり、オブジェクトで一部を変えられます。`yaw` と `pitch` はカメラを回せる範囲で、`viewer.rotate` もこれを守ります。`keys` はイベントの `key` の名前で書き、`false` にしたキーはページに任せます。最初は、矢印で回す、Shift と矢印で動かす、`+` と `-` で拡大と縮小、`f` で全体を表示、Space で再生と停止です。
 
+モデルの見せ方を自分で決めているアプリは、残りも指定できます。
+
+```js
+const viewer = await createViewer(canvas, {
+  controls: {
+    zoom: [0.5, 2], // 半分の距離から 2 倍の距離まで
+    pan: false, // モデルはいつも真ん中
+    drag: [0.009, 0.007], // 1 ピクセルで回すラジアン。横と縦
+  },
+});
+// 最初のコマから、画像が全部あり、動きは終わりの形
+await viewer.load("model.glb", { waitForImages: true, autoplay: false, time: 0.9 });
+```
+
+`zoom` は、`load`・`setCamera`・`fit` が最後にカメラを置いた距離から数えます。マウス・タッチ・キーと `viewer.zoom` の全部が守ります。`pan: false` にすると、そのどれでも、`viewer.pan` でも、カメラは横に動きません。`drag` はマウスと 1 本指の速さで、書かなければ 0.008 です。
+
+`waitForImages` が無ければ、先に形が出て、画像は展開できたものから出ます。付けると、全部そろうまで前のモデルが残ります。その間は、展開した画像を全部同時に持つので、メモリを多く使います。
+
 光と影は、ページが決めます。何も書かなければ、白い空、暖かい色の地面、太陽 1 つで、影はありません。
 
 ```js
@@ -271,7 +283,19 @@ viewer.setLights({ sky: { intensity: 0.4 } });
 viewer.setShadows();
 ```
 
-数値は three.js と同じです。`sky` と `ground` は `HemisphereLight` の 2 つの色で、強さは別々に書きます。太陽は `DirectionalLight` で、`position` を `from` に書きます。太陽は 4 つまでで、影を落とすのは 1 つ目です。影は、モデル自身と、影だけが見える床に落ちます（`floor: false` で床なし）。`strength` は影が太陽の光をどれだけ奪うか、`blur` はやわらかい縁の幅（モデルの大きさに対する割合）です。半分より透けた面・点・線・Gaussian splat は影を落とさず、splat の上にも影は出ません。影を描き直すのは、カメラ以外のものが動いたときだけです。細かいことは `lights` と `shadows` の型に書いてあります。
+数値は three.js と同じです。`sky` と `ground` は `HemisphereLight` の 2 つの色で、強さは別々に書きます。太陽は `DirectionalLight` で、`position` を `from` に書きます。太陽は 4 つまでで、影を落とすのは 1 つ目です。影は、モデル自身と、影だけが見える床に落ちます（`floor: false` で床なし）。`strength` は影が太陽の光をどれだけ奪うか、`blur` はやわらかい縁の幅（モデルの大きさに対する割合）です。半分より透けた面・点・線・Gaussian splat は影を落とさず、splat の上にも影は出ません。影を描き直すのは、カメラ以外のものが動いたときだけです。
+
+白より明るいところは切り捨てるので、日なたの白い面は濃淡が消えます。three.js と同じ明るさの圧縮（tone mapping）で、濃淡を戻せます。
+
+```js
+const viewer = await createViewer(canvas, { toneMapping: { type: "neutral", exposure: 1.08 } });
+// あとからも変えられる。引数なしなら、最初と同じで圧縮なし
+viewer.setToneMapping({ type: "linear", exposure: 1.5 });
+```
+
+`neutral` は three.js の `NeutralToneMapping` で、ほとんどの色をそのまま残します。`linear` は `LinearToneMapping` で、露出だけを掛けます。`exposure` は `toneMappingExposure` で、書かなければ 1 です。光を受けない材質も含めて、材質のあるもの全部に掛かります。背景・格子・床の影・Gaussian splat は変わりません。
+
+どのオプションも、細かいことは型に書いてあります。
 
 Content Security Policy のあるページでは、WebAssembly、Worker、`.wasm` とモデルの読み込みを許します。
 

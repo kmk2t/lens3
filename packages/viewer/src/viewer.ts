@@ -1,7 +1,7 @@
 // A 3D viewer for a canvas. The work is done in Rust (crates/core); this file reads the files,
 // decodes the images, keeps the time of the animation, and rebuilds everything after the GPU
 // context was lost. It has no buttons and no sentences: those are up to the page.
-import init, { Loader, WebViewer } from "../pkg/lens3_web.js";
+import init, { Loader, type Model, WebViewer } from "../pkg/lens3_web.js";
 import { type Controls, listen } from "./controls.ts";
 import { convert, type Importer, type Importers } from "./convert.ts";
 import type { Decoder } from "./decoder.ts";
@@ -46,6 +46,8 @@ export interface ViewerOptions {
   lights?: Lights;
   /** None when left out. See `setShadows` */
   shadows?: Shadows;
+  /** None when left out. See `setToneMapping` */
+  toneMapping?: ToneMapping;
   /**
    * What reads the formats besides glTF: `[fbx, mesh]`, each the default export of
    * `lens3/importers/…`, or the default export of `lens3/importers/all`. When two read the same
@@ -63,6 +65,17 @@ export interface LoadOptions {
   keep?: boolean;
   /** Play the first animation. Default: true */
   autoplay?: boolean;
+  /**
+   * Where the animation is in the first frame, in seconds, playing or not. Default: 0, and with
+   * `keep` the time before
+   */
+  time?: number;
+  /**
+   * Show the model only when all of its images are decoded, so that no frame has a surface without
+   * its image. Until then, the model before stays, and all the decoded images are in memory at the
+   * same time. Images that are missing or broken do not count. Default: false
+   */
+  waitForImages?: boolean;
   /**
    * Where the model is seen from in its first frame. Default: the view before with `keep`, and
    * otherwise the `camera` of `createViewer`
@@ -112,6 +125,18 @@ export interface Light {
   color?: number;
   /** Counts like the intensity of a light in three.js, so its numbers fit here as they are. */
   intensity?: number;
+}
+
+/** How light becomes the colors on the screen */
+export interface ToneMapping {
+  /**
+   * `neutral` brings what is brighter than white back below it, and leaves most other colors as they
+   * are: `NeutralToneMapping` of three.js. `linear` has only the exposure, and cuts off what is
+   * brighter than white: `LinearToneMapping`. Default: neutral
+   */
+  type?: "neutral" | "linear";
+  /** Multiplies the light before that, like `toneMappingExposure` of three.js. Default: 1 */
+  exposure?: number;
 }
 
 /** Light from far away, all in one direction */
@@ -241,6 +266,24 @@ let loaded = false;
 let broken: ViewerError | undefined;
 const crashes = new EventTarget();
 
+/** An image as it is in the file, in `bytes` or in another file */
+interface Stored {
+  name: string;
+  mime: string;
+  file: string;
+  bytes?: Uint8Array<ArrayBuffer> | undefined;
+}
+/** Gives a decoded image to the GPU, or without a core only lets go of it. For one call */
+type Put = (core?: WebViewer) => void;
+interface Decoding {
+  /** Stops the wait for files */
+  quit: AbortSignal;
+  wanted: () => boolean;
+  /** Whether it makes sense to decode now. Default: `wanted` */
+  usable?: () => boolean;
+  take: (put: Put) => void;
+}
+
 const until = <T>(signal: AbortSignal, work: Promise<T>) =>
   new Promise<T>((done, fail) => {
     // Not the reason of the signal: a page can give one that looks like a crash of the WASM.
@@ -290,6 +333,9 @@ export class Viewer extends EventTarget {
   #background: number | undefined;
   #lights: Lights | undefined;
   #shadows: Shadows | undefined;
+  #toneMapping: ToneMapping | undefined;
+  /** From the camera to the model where the camera was put last. `zoom` is limited around it. */
+  #distance: number;
   #core: WebViewer;
   #frame = 0;
   #load = 0;
@@ -297,6 +343,8 @@ export class Viewer extends EventTarget {
   #importing: AbortController | undefined;
   // Kept to build the scene again after the GPU context was lost.
   #shown: Kept | undefined;
+  /** It is only shown together with its images. */
+  #whole = false;
   /** For an editor of the model that is shown */
   #host: Host | undefined;
   #grid: Grid | undefined;
@@ -326,6 +374,7 @@ export class Viewer extends EventTarget {
     this.#background = background;
     this.#lights = options.lights;
     this.#shadows = options.shadows;
+    this.#toneMapping = options.toneMapping;
     let asked: Promise<readonly Importer[]> | undefined;
     const ask = (get: () => Promise<readonly Importer[]>) =>
       new Promise<readonly Importer[]>((done) => done(get())).catch((e: unknown) => {
@@ -341,6 +390,7 @@ export class Viewer extends EventTarget {
         : [...importers];
     this.#core = this.#create();
     if (options.camera) look(this.#core, options.camera);
+    this.#distance = distanceOf(this.#core);
     const { signal } = this.#stop;
     // All of them end before the first one hears of it: its listeners may call the others.
     let told = false;
@@ -360,7 +410,7 @@ export class Viewer extends EventTarget {
       crashes.removeEventListener("told", tell);
     };
     signal.addEventListener("abort", () => queueMicrotask(forget));
-    if (controls) listen(this, signal, this.#limits.keys);
+    if (controls) listen(this, signal, this.#limits);
     const lost = (e: Event) => {
       // Without this, the browser never gives the context back.
       e.preventDefault();
@@ -417,23 +467,36 @@ export class Viewer extends EventTarget {
     }
     if (!current()) throw overtaken();
     return decoding(async (decoder) => {
-      const loader = await this.#prepare(files, decoder, stop).catch((e: unknown) => {
+      const late = (e: unknown) => {
         if (!current()) throw overtaken();
         throw e;
-      });
+      };
+      const model = await this.#prepare(files, decoder, stop).catch(late);
+      const stored = this.#call(() => imagesOf(model));
+      const puts: Put[] = [];
+      const whole =
+        options.waitForImages &&
+        (await this.#decode(stored, files, decoder, {
+          quit: stop,
+          wanted: () => !stop.aborted,
+          take: (put) => puts.push(put),
+        }).catch(late));
       // The context may never come back, so this does not wait for it alone.
       await until(stop, Promise.resolve(this.#lost?.promise)).catch(() => {});
       if (this.#ended || signal?.aborted || turn !== this.#load) {
-        if (!broken) loader.free();
+        for (const put of puts) put();
+        if (!broken) model.free();
         current();
         throw overtaken();
       }
-      const info = this.#shows(loader, files, options);
+      const info = this.#shows(model, files, options, puts);
       if (this.#importing === importing) this.#importing = undefined;
-      const images = await this.#showImages(files, decoder, signal).catch((e: unknown) => {
-        if (e instanceof DOMException) return [];
-        throw this.#failed(e);
-      });
+      const images =
+        whole ||
+        (await this.#showImages(stored, files, decoder, signal).catch((e: unknown) => {
+          if (e instanceof DOMException) return [];
+          throw this.#failed(e);
+        }));
       this.#alive();
       if (turn !== this.#load && files !== this.#shown) throw overtaken();
       this.#info = { ...info, images, ...this.#read(files) };
@@ -441,19 +504,20 @@ export class Viewer extends EventTarget {
     }, stop);
   }
 
-  #shows(loader: Loader, files: Kept, options: LoadOptions): Info {
+  #shows(model: Model, files: Kept, options: LoadOptions, puts: readonly Put[]): Info {
     const { keep = false, autoplay = true } = options;
     try {
       const before = keep && this.#info ? this.#core.view() : undefined;
       const name = this.#animations[this.#animation]?.name;
-      this.#show(loader, files);
+      this.#show(model, puts, files);
+      this.#whole = options.waitForImages ?? false;
       if (before) this.#core.set_view(before);
 
       const core = this.#core;
       this.#animations = core.animations().map((name, i) => ({ name, duration: core.duration(i) }));
       const same = before ? this.#animations.findIndex((a) => a.name === name) : -1;
       this.#animation = Math.max(0, same);
-      if (same < 0) this.#time = 0;
+      this.#time = this.#within(options.time ?? (same < 0 ? 0 : this.#time));
       if (!before) this.#playing = autoplay;
       this.#playing &&= this.#animations.length > 0;
       const info = this.#describe(files);
@@ -461,8 +525,7 @@ export class Viewer extends EventTarget {
       this.#pose();
       this.#alive();
       const camera = options.camera ?? (before ? undefined : this.#camera);
-      if (camera) look(core, camera);
-      else if (!before) core.fit();
+      if (camera || !before) this.#aim(core, camera);
       this.dispatchEvent(new Event("play"));
       this.#alive();
       return info;
@@ -530,10 +593,14 @@ export class Viewer extends EventTarget {
   /** Goes to a time in seconds, playing or not. */
   seek(time: number): void {
     if (this.#ended) return;
-    const { duration = 0 } = this.#animations[this.#animation] ?? {};
-    this.#time = Math.min(duration, Math.max(0, time));
+    this.#time = this.#within(time);
     this.#pose();
     this.dispatchEvent(new Event("time"));
+  }
+  /** The moment of the chosen animation that is closest to a time */
+  #within(time: number): number {
+    const { duration = 0 } = this.#animations[this.#animation] ?? {};
+    return Math.min(duration, Math.max(0, time));
   }
 
   resize(width: number, height: number): void {
@@ -550,7 +617,7 @@ export class Viewer extends EventTarget {
   }
 
   fit(): void {
-    this.#run((core) => core.fit());
+    this.#run((core) => this.#aim(core));
     this.requestRender();
   }
   /** Turns the camera around the model, in radians, as far as the `controls` allow. */
@@ -562,20 +629,31 @@ export class Viewer extends EventTarget {
     });
     this.requestRender();
   }
-  /** Moves the camera sideways. 1 is the height of the view. */
+  /** Moves the camera sideways, unless the `controls` say no. 1 is the height of the view. */
   pan(right: number, up: number): void {
+    if (this.#limits.pan === false) return;
     this.#run((core) => core.pan(right, up));
     this.requestRender();
   }
-  /** Multiplies the distance to the model. */
+  /** Multiplies the distance to the model, as far as the `controls` allow. */
   zoom(factor: number): void {
-    this.#run((core) => core.zoom(factor));
+    this.#run((core) => {
+      const now = distanceOf(core) / this.#distance;
+      const { zoom } = this.#limits;
+      core.zoom(zoom ? between(zoom, now, now * factor) / now : factor);
+    });
     this.requestRender();
   }
   /** Puts the camera at a place, or to a side of the model from where all of it is in view. */
   setCamera(camera: CameraState | Direction): void {
-    this.#run((core) => look(core, camera));
+    this.#run((core) => this.#aim(core, camera));
     this.requestRender();
+  }
+  /** Without a camera, the whole model is in view, from the same side as before. */
+  #aim(core: WebViewer, camera?: CameraState | Direction): void {
+    if (camera) look(core, camera);
+    else core.fit();
+    this.#distance = distanceOf(core);
   }
   get camera(): CameraState {
     const c = this.#ended ? [] : this.#call((core) => [...core.camera()]);
@@ -611,6 +689,16 @@ export class Viewer extends EventTarget {
    */
   get castsShadows(): boolean {
     return !this.#ended && !this.#lost && this.#call((core) => core.has_shadows());
+  }
+  /**
+   * How the light on the model becomes colors, with the numbers of three.js. Without an argument, what
+   * is brighter than white is cut off. It is for everything with a material, also when that takes no
+   * light. The background, the grid, the shadow on the floor and splats stay as they are.
+   */
+  setToneMapping(toneMapping?: ToneMapping): void {
+    this.#toneMapping = toneMapping;
+    this.#run((core) => core.set_tone_mapping(...toneNumbers(toneMapping)));
+    this.requestRender();
   }
   /** Lines on the floor. Without an argument, removes them. */
   setGrid(grid?: Grid): void {
@@ -718,6 +806,7 @@ export class Viewer extends EventTarget {
       core.set_background(this.#background);
       if (this.#lights) core.set_lights(numbersOf(this.#lights));
       if (this.#shadows) core.set_shadows(shadowNumbers(this.#shadows));
+      core.set_tone_mapping(...toneNumbers(this.#toneMapping));
       return core;
     } catch (e) {
       throw this.#failed(e);
@@ -737,7 +826,7 @@ export class Viewer extends EventTarget {
   }
 
   /** Reads everything that has to be there before the shape can be shown. */
-  async #prepare(files: Kept, decoder: Decoder | undefined, stop: AbortSignal): Promise<Loader> {
+  async #prepare(files: Kept, decoder: Decoder | undefined, stop: AbortSignal): Promise<Model> {
     // A file that never comes must not keep the load from ending.
     const main = await until(stop, files.read());
     this.#alive();
@@ -775,7 +864,10 @@ export class Viewer extends EventTarget {
         ).SplatLayer;
         this.#alive();
       }
-      return loader;
+      // This takes the loader, also when it fails.
+      const done = loader;
+      loader = undefined;
+      return done.finish();
     } catch (e) {
       try {
         throw e instanceof DOMException ? e : this.#failed(e);
@@ -816,10 +908,14 @@ export class Viewer extends EventTarget {
     }
   }
 
-  #show(loader: Loader, files?: Kept): void {
+  /** `puts` are the images that are there already. */
+  #show(model: Model, puts: readonly Put[], files?: Kept): void {
     const core = this.#core;
+    let left = puts;
     try {
-      core.show(loader);
+      core.show(model);
+      left = [];
+      for (const put of puts) put(core);
       this.#built = true;
       if (files) {
         this.#imageWait.abort();
@@ -839,38 +935,54 @@ export class Viewer extends EventTarget {
       const parts = core.splat_places().length / 16;
       this.#splats = new Layer(this.#gl, splats, parts, () => this.requestRender());
     } catch (e) {
+      for (const put of left) put();
       throw this.#failed(e);
     }
   }
 
-  async #showImages(
+  /** Shows each image as soon as it is decoded. */
+  #showImages(
+    images: readonly Stored[],
     files: Kept,
     decoder: Decoder | undefined,
     signal?: AbortSignal,
   ): Promise<ImageInfo[]> {
     const core = this.#core;
     this.requestRender();
-    const names = core.images();
-    const out: ImageInfo[] = [];
     // While the context is lost, or after it came back, this core has nothing to draw into.
     const wanted = () =>
       files === this.#shown && core === this.#core && !this.#ended && !signal?.aborted;
-    const usable = () => wanted() && !this.#lost;
     const shown = [this.#stop.signal, this.#imageWait.signal];
-    const quit = AbortSignal.any([...shown, ...(signal ? [signal] : [])]);
+    return this.#decode(images, files, decoder, {
+      quit: AbortSignal.any([...shown, ...(signal ? [signal] : [])]),
+      wanted,
+      usable: () => wanted() && !this.#lost,
+      take: (put) => {
+        put(this.#lost ? undefined : core);
+        this.requestRender();
+      },
+    });
+  }
+
+  async #decode(
+    images: readonly Stored[],
+    files: Kept,
+    decoder: Decoder | undefined,
+    { quit, wanted, usable = wanted, take }: Decoding,
+  ): Promise<ImageInfo[]> {
+    const out: ImageInfo[] = [];
     const max = this.#gl.getParameter(this.#gl.MAX_TEXTURE_SIZE) ?? 4096;
 
     // Four images of the largest size at once would be 8 GB of pixels.
     let large = Promise.resolve();
-    const one = async (i: number): Promise<ImageInfo> => {
-      // Asked before the wait: after it, the core may hold another model with fewer images.
-      const [file, mime] = this.#call(() => [core.image_file(i), core.image_mime(i)]);
-      const info = { name: names[i] || file || `#${i + 1}`, type: "", width: 0, height: 0 };
+    const one = async (i: number, stored: Stored): Promise<ImageInfo> => {
+      const { name, file, mime, bytes: own } = stored;
+      // So that the file can go as soon as its image is decoded.
+      stored.bytes = undefined;
+      const info = { name, type: "", width: 0, height: 0 };
       const turn = Promise.withResolvers<void>();
       try {
-        const bytes = file
-          ? await until(quit, files.read(file))
-          : (core.take_image(i) as Uint8Array<ArrayBuffer>);
+        const bytes = own ?? (await until(quit, files.read(file)));
         if (!bytes) return { ...info, state: "missing" };
         // A TGA says nothing at its start.
         const tga = /\.tga$/i.test(file) || mime === "image/x-tga";
@@ -884,24 +996,30 @@ export class Viewer extends EventTarget {
         if (pixels > MAX_PIXELS / 8) large = turn.promise;
         if (pixels > MAX_PIXELS / 8) await before;
         if (!usable()) return { ...info, state: "missing" };
+        let put: Put;
         if (info.type === "ktx2") {
           const image = await (decoder ?? lacks("KTX2")).ktx2(bytes, max);
           [info.width, info.height] = [image.width, image.height];
-          if (!wanted()) return { ...info, state: "missing" };
-          if (usable()) core.upload_pixels(i, ...image.at, image.pixels);
+          put = (core) => core?.upload_pixels(i, ...image.at, image.pixels);
         } else {
           const tga = info.type === "tga" ? await import("./tga.ts") : undefined;
           if (!usable()) return { ...info, state: "missing" };
           const data = tga ? tga.readTga(bytes) : new Blob([bytes]);
           const image = await decodeImage(data, max);
           [info.width, info.height] = [image.width, image.height];
-          try {
-            if (!wanted()) return { ...info, state: "missing" };
-            if (usable()) core.upload_bitmap(i, image.bitmap);
-          } finally {
-            image.bitmap.close();
-          }
+          put = (core) => {
+            try {
+              core?.upload_bitmap(i, image.bitmap);
+            } finally {
+              image.bitmap.close();
+            }
+          };
         }
+        if (!wanted()) {
+          put();
+          return { ...info, state: "missing" };
+        }
+        take(put);
         return { ...info, state: "shown" };
       } catch (e) {
         if (e instanceof WebAssembly.RuntimeError) throw this.#failed(e);
@@ -910,18 +1028,17 @@ export class Viewer extends EventTarget {
         turn.resolve();
       }
     };
-    let next = 0;
+    const left = images.entries();
     const work = async () => {
-      while (next < names.length && wanted()) {
-        const i = next;
-        next += 1;
-        out[i] = await one(i);
-        this.requestRender();
+      while (wanted()) {
+        const { value } = left.next();
+        if (!value) return;
+        out[value[0]] = await one(...value);
       }
     };
     await Promise.all(Array.from({ length: AT_ONCE }, work));
-    const left = (i: number) => ({ name: names[i] || `#${i + 1}`, type: "", width: 0, height: 0 });
-    return names.map((_, i) => out[i] ?? { ...left(i), state: "missing" });
+    const none = { type: "", width: 0, height: 0, state: "missing" } as const;
+    return images.map(({ name }, i) => out[i] ?? { name, ...none });
   }
 
   /** What there is to say about the files. The images can still change it. */
@@ -995,19 +1112,30 @@ export class Viewer extends EventTarget {
     if (files) {
       const core = this.#core;
       const done = await decoding(async (decoder) => {
-        const loader = await this.#prepare(files, decoder, this.#stop.signal);
-        // Another model was shown, or the context was lost again.
-        if (this.#ended || files !== this.#shown || core !== this.#core || this.#lost) {
-          if (!broken) loader.free();
+        const model = await this.#prepare(files, decoder, this.#stop.signal);
+        const stored = this.#call(() => imagesOf(model));
+        const puts: Put[] = [];
+        // Not when another model was shown, or the context was lost again.
+        const wanted = () =>
+          !this.#ended && files === this.#shown && core === this.#core && !this.#lost;
+        const whole = this.#whole && wanted();
+        if (whole) {
+          const quit = AbortSignal.any([this.#stop.signal, this.#imageWait.signal]);
+          const take = (put: Put) => puts.push(put);
+          await this.#decode(stored, files, decoder, { quit, wanted, take });
+        }
+        if (!wanted()) {
+          for (const put of puts) put();
+          if (!broken) model.free();
           return false;
         }
-        this.#show(loader);
+        this.#show(model, puts);
         core.set_view(view);
         core.set_camera(camera);
         this.#host?.onRebuilt?.();
         this.#pose();
         if (this.#ended) return false;
-        await this.#showImages(files, decoder);
+        if (!whole) await this.#showImages(stored, files, decoder);
         return true;
       });
       if (!done || this.#ended) return;
@@ -1041,7 +1169,24 @@ function allowedTurn(
   if (!limits) return by;
   const [min, max] = limits;
   const at = sameSideNear((min + max) / 2, now);
-  return Math.min(Math.max(max, at), Math.max(Math.min(min, at), at + by)) - at;
+  return between(limits, at, at + by) - at;
+}
+
+/** `next`, as far as the limits allow. Out of them already, it can only come back. */
+function between([min, max]: readonly [number, number], now: number, next: number): number {
+  return Math.min(Math.max(max, now), Math.max(Math.min(min, now), next));
+}
+
+/** From the camera to what it turns around */
+const distanceOf = (core: WebViewer) => core.view()[2] || 1;
+
+/** Takes the bytes of the images out of the model. */
+function imagesOf(model: Model): Stored[] {
+  return model.images().map((name, i) => {
+    const file = model.image_file(i);
+    const image = { name: name || file || `#${i + 1}`, mime: model.image_mime(i), file };
+    return file ? image : { ...image, bytes: model.take_image(i) as Uint8Array<ArrayBuffer> };
+  });
 }
 
 /** The angle `now`, whole turns away, so that it is the closest to `middle` */
@@ -1067,6 +1212,10 @@ function shadowNumbers(shadows?: Shadows): Float32Array {
   const { strength = 1, blur = 0.02, floor = {} } = shadows;
   const { y = Number.NaN, opacity = 0.25, color = 0 } = floor || {};
   return new Float32Array([strength, blur, ...(floor ? [y, opacity, color] : [])]);
+}
+
+function toneNumbers(tone?: ToneMapping): [curve: number, exposure: number] {
+  return [tone ? (tone.type === "linear" ? 1 : 2) : 0, tone?.exposure ?? 1];
 }
 
 function lacks(what: string): never {

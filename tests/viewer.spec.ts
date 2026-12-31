@@ -1,6 +1,6 @@
 // packages/viewer on a page of its own, without packages/app.
 import { expect, type Page, test } from "@playwright/test";
-import type { CameraState, Lights, Shadows, Viewer } from "lens3";
+import type { CameraState, Controls, Lights, Shadows, ToneMapping, Viewer } from "lens3";
 import type { Editor } from "lens3/edit";
 
 const [RED, GREEN, BLUE, WHITE] = ["255,0,0", "0,255,0", "0,0,255", "255,255,255"];
@@ -1095,8 +1095,11 @@ test("comes back after the GPU context was lost", async ({ page }) => {
       context?.restoreContext();
       await restored;
     });
-  // The light and the shadows come back as well.
-  await page.evaluate(() => window.page.viewer.setLights({ suns: [{ from: [1, 2, 1] }] }));
+  // The light, the tone mapping and the shadows come back as well.
+  await page.evaluate(() => {
+    window.page.viewer.setLights({ suns: [{ from: [1, 2, 1] }] });
+    window.page.viewer.setToneMapping({ exposure: 1.3 });
+  });
   for (const [i, name] of [
     "ktx2.glb",
     "moves.glb",
@@ -1287,6 +1290,104 @@ test("takes the light and the shadows as options too", async ({ page }) => {
   expect(same).toEqual([true, false]);
 });
 
+/** The colors that three.js makes of light, by its own formulas */
+function toned(light: number[], { type = "neutral", exposure = 1 }: ToneMapping): number[] {
+  let c = light.map((v) => v * exposure);
+  if (type === "neutral") {
+    const x = Math.min(...c);
+    const offset = x < 0.08 ? x - 6.25 * x * x : 0.04;
+    c = c.map((v) => v - offset);
+    const start = 0.8 - 0.04;
+    const peak = Math.max(...c);
+    if (peak >= start) {
+      const d = 1 - start;
+      const newPeak = 1 - (d * d) / (peak + d - start);
+      const g = 1 - 1 / (0.15 * (peak - newPeak) + 1);
+      c = c.map((v) => ((v * newPeak) / peak) * (1 - g) + newPeak * g);
+    }
+  }
+  return c.map((v) => {
+    const s = v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055;
+    return 255 * Math.min(1, Math.max(0, s));
+  });
+}
+
+test("makes the colors of three.js out of the light, only when asked", async ({ page }) => {
+  await page.evaluate(() => window.page.viewer.load("quad.glb"));
+  const set = (tone?: ToneMapping) =>
+    page.evaluate((tone) => window.page.viewer.setToneMapping(tone), tone);
+  const lights = [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+    [1, 1, 1],
+  ];
+  for (const tone of [
+    {},
+    { exposure: 0.05 },
+    { exposure: 0.5 },
+    { type: "neutral", exposure: 1.08 },
+    { exposure: 6 },
+    { type: "linear" },
+    { type: "linear", exposure: 0.4 },
+    { type: "linear", exposure: 3 },
+  ] as const) {
+    await set(tone);
+    const colors = (await quarters(page)).map((c) => c.split(",").map(Number));
+    const background = colors.pop();
+    expect(background?.join()).toBe(GREY);
+    for (const [i, light] of lights.entries()) {
+      const what = `${JSON.stringify(tone)} ${light}`;
+      const most = Math.max(
+        ...toned(light, tone).map((v, k) => Math.abs(v - (colors[i]?.[k] ?? 0))),
+      );
+      expect(most, what).toBeLessThan(1.5);
+    }
+  }
+  await set();
+  expect(await quarters(page)).toEqual([RED, GREEN, BLUE, WHITE, GREY]);
+});
+
+test("with the neutral tone mapping, a bright surface keeps its shades", async ({ page }) => {
+  const found = await page.evaluate(async () => {
+    const { viewer, createViewer } = window.page;
+    const lights = { sky: { intensity: 4 }, suns: [{ intensity: 3, from: [0, 1, 0] as const }] };
+    const toneMapping = { type: "neutral", exposure: 1.08 } as const;
+    await viewer.load("chair.glb");
+    const size = { width: 300, height: 300 };
+    const plain = viewer.toDataURL(size);
+    viewer.setLights(lights);
+    const cut = viewer.toDataURL(size);
+    viewer.setToneMapping(toneMapping);
+    const whole = viewer.toDataURL(size);
+    const canvas = document.body.appendChild(document.createElement("canvas"));
+    const other = await createViewer(canvas, { background: 0x808080, lights, toneMapping });
+    await other.load("chair.glb");
+    const option = other.toDataURL(size);
+    other.dispose();
+    viewer.setToneMapping();
+    const without = viewer.toDataURL(size);
+    viewer.setLights();
+    const clipped = async (url: string) => {
+      const image = await createImageBitmap(await (await fetch(url)).blob());
+      const context = new OffscreenCanvas(300, 300).getContext("2d");
+      context?.drawImage(image, 0, 0);
+      const data = context?.getImageData(0, 0, 300, 300).data ?? [];
+      let count = 0;
+      for (let k = 0; k < data.length; k += 4)
+        if (Math.max(data[k] ?? 0, data[k + 1] ?? 0, data[k + 2] ?? 0) === 255) count++;
+      return count;
+    };
+    return {
+      clipped: [await clipped(cut), await clipped(whole)],
+      same: [option === whole, without === cut, viewer.toDataURL(size) === plain],
+    };
+  });
+  expect(found.clipped[0]).toBeGreaterThan(100);
+  expect(found.clipped[1]).toBe(0);
+  expect(found.same).toEqual([true, true, true]);
+});
+
 for (const [what, broken] of [
   [
     "a map of depths",
@@ -1426,6 +1527,147 @@ test("draws every frame with the camera that it was given, also before the image
   for (const f of frames.own.slice(change)) expect(f.camera).toEqual(other);
 });
 
+for (const waitForImages of [false, true]) {
+  const what = waitForImages ? "never shows a surface without its image" : "shows the shape first";
+  test(`${what}, ${waitForImages ? "when" : "unless"} it is told to wait`, async ({ page }) => {
+    const seen = await page.evaluate(async (waitForImages) => {
+      const { createViewer, folder } = window.page;
+      const canvas = document.body.appendChild(document.createElement("canvas"));
+      canvas.style.cssText = "position: fixed; inset: 0; width: 100px; height: 100px";
+      const camera = { eye: [0, 0, 4], target: [0, 0, 0], fov: 45, near: 0.1, far: 100 };
+      const viewer = await createViewer(canvas, { background: 0x808080, camera });
+      const copy = new OffscreenCanvas(100, 100).getContext("2d", { willReadFrequently: true });
+      // The red quarter of the image, in every frame
+      const frames: string[] = [];
+      viewer.addEventListener("render", () => {
+        copy?.drawImage(canvas, 0, 0, 100, 100);
+        frames.push([...(copy?.getImageData(35, 35, 1, 1).data ?? [])].slice(0, 3).join());
+      });
+      viewer.addEventListener("play", () => viewer.render());
+      const wait = async (frames: number) => {
+        for (let i = 0; i < frames; i++) await new Promise(requestAnimationFrame);
+      };
+      const load = async (name: string, end: string) => {
+        const from = folder(name);
+        const image = Promise.withResolvers<void>();
+        const asked = Promise.withResolvers<void>();
+        const read = async (file?: string) => {
+          if (file?.endsWith(end)) {
+            asked.resolve();
+            await image.promise;
+          }
+          return from.read(file);
+        };
+        const file = name.split("/").at(-1) ?? "";
+        const loading = viewer.load({ name: file, read }, { waitForImages });
+        await asked.promise;
+        await wait(3);
+        viewer.toDataURL();
+        await viewer.toBlob();
+        image.resolve();
+        const info = await loading;
+        await wait(2);
+        return info.images.map((i) => i.state);
+      };
+      const states = await load("outside/outside.gltf", ".png");
+      const first = frames.splice(0);
+
+      const context = canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context");
+      const event = (name: "lost" | "restored") =>
+        new Promise((done) => viewer.addEventListener(name, done, { once: true }));
+      const [lost, restored] = [event("lost"), event("restored")];
+      context?.loseContext();
+      await lost;
+      await new Promise((done) => setTimeout(done, 50));
+      context?.restoreContext();
+      await restored;
+      await wait(2);
+      const again = frames.splice(0);
+      viewer.dispose();
+      return { states, first, again };
+    }, waitForImages);
+    expect(seen.states).toEqual(["shown"]);
+    for (const frames of [seen.first, seen.again]) {
+      expect(frames.at(-1)).toBe(RED);
+      if (waitForImages) expect(new Set([GREY, RED, ...frames]).size, `${frames}`).toBe(2);
+    }
+    if (!waitForImages) expect(seen.first).toContain(WHITE);
+  });
+}
+
+test("while it waits for the images, the model before stays", async ({ page }) => {
+  const found = await page.evaluate(async () => {
+    const { viewer, folder, code } = window.page;
+    const waitForImages = true;
+    await viewer.load("moves.glb", { waitForImages });
+    const before = viewer.info;
+    const from = folder("outside/outside.gltf");
+    let asked = Promise.withResolvers<void>();
+    const read = (name?: string) => {
+      if (!name?.endsWith(".png")) return from.read(name);
+      asked.resolve();
+      return new Promise<undefined>(() => {});
+    };
+    const out: unknown[] = [];
+    const stop = new AbortController();
+    const stopped = code(
+      viewer.load({ name: "outside.gltf", read }, { waitForImages, signal: stop.signal }),
+    );
+    await asked.promise;
+    stop.abort();
+    out.push(await stopped, viewer.info === before);
+    asked = Promise.withResolvers<void>();
+    const overtaken = code(viewer.load({ name: "outside.gltf", read }, { waitForImages }));
+    await asked.promise;
+    out.push(viewer.info === before);
+    const next = await viewer.load("ktx2.glb", { waitForImages });
+    out.push(next.images[0]?.state, await overtaken);
+    // An image that is not there does not keep the model from being shown.
+    const hidden = folder("outside/outside.gltf", ["images/four colors.png"]);
+    const without = await viewer.load(hidden, { waitForImages });
+    out.push(without.images[0]?.state, without.missing);
+    return out;
+  });
+  const aborted = expect.stringContaining("AbortError");
+  const missing = ["missing", ["images/four colors.png"]];
+  expect(found).toEqual([aborted, true, true, "shown", aborted, ...missing]);
+});
+
+test("starts an animation at a time", async ({ page }) => {
+  const found = await page.evaluate(async () => {
+    const { viewer } = window.page;
+    const state = () => [viewer.time, viewer.playing];
+    const out: unknown[] = [];
+    // Until the first frame, no time has passed.
+    for (const options of [
+      { time: 1.5, autoplay: false },
+      { time: 1.5 },
+      { time: 9, autoplay: false },
+      { time: -1, autoplay: false },
+      { autoplay: false },
+    ]) {
+      let first: unknown;
+      const started = () => {
+        first = state();
+      };
+      viewer.addEventListener("play", started, { once: true });
+      await viewer.load("moves.glb", options);
+      out.push(first);
+    }
+    viewer.seek(0.5);
+    await viewer.load("moves.glb", { keep: true });
+    out.push(state());
+    await viewer.load("moves.glb", { keep: true, time: 1.5 });
+    out.push(state());
+    return out;
+  });
+  const times = [1.5, 1.5, 2, 0, 0, 0.5, 1.5];
+  expect(found).toEqual(times.map((time, i) => [time, i === 1]));
+  const at = await squares(page);
+  expect(at["255,0,0"]?.[1]).toBeCloseTo(1.5, 0);
+  expect(at["0,255,0"]?.[1]).toBeCloseTo(2, 0);
+});
+
 const side = ({ eye, target }: CameraState) => {
   const [x = 0, y = 0, z = 0] = eye.map((v, i) => v - (target[i] ?? 0));
   return { yaw: Math.atan2(x, z), pitch: Math.asin(y / Math.hypot(x, y, z)) };
@@ -1541,3 +1783,185 @@ test("the limits can be around the back of the model", async ({ page }) => {
   expect(least?.yaw).toBeCloseTo(Math.PI - 0.5);
   expect(least?.pitch).toBeCloseTo(1);
 });
+
+/** A viewer with its own controls, 200 pixels wide and high, on top of the page */
+const controlled = (page: Page, controls: Controls) =>
+  page.evaluateHandle(async (controls) => {
+    const canvas = document.body.appendChild(document.createElement("canvas"));
+    canvas.id = "own";
+    canvas.tabIndex = 0;
+    canvas.style.cssText = "position: fixed; inset: 0; width: 200px; height: 200px";
+    // The fingers of the test are not known to the browser.
+    canvas.setPointerCapture = () => {};
+    const viewer = await window.page.createViewer(canvas, {
+      camera: { eye: [0, 0, 4], target: [0, 0, 0], fov: 45, near: 0.1, far: 100 },
+      controls,
+    });
+    await viewer.load("quad.glb");
+    return viewer;
+  }, controls);
+/** Moves as many fingers as there are places. */
+const fingers = (page: Page, from: [number, number][], to: [number, number][]) =>
+  page.evaluate(
+    ([from, to]) => {
+      const canvas = document.querySelector("#own");
+      const tell = (type: string, places: [number, number][]) => {
+        for (const [i, [clientX, clientY]] of places.entries()) {
+          const at = { clientX, clientY, pointerId: 50 + i, pointerType: "touch", bubbles: true };
+          canvas?.dispatchEvent(new PointerEvent(type, at));
+        }
+      };
+      tell("pointerdown", from);
+      tell("pointermove", to);
+      tell("pointerup", to);
+    },
+    [from, to] as const,
+  );
+const dragged = async (page: Page, button: "left" | "right" | "middle", dx: number, dy: number) => {
+  await page.mouse.move(100, 100);
+  await page.mouse.down({ button });
+  await page.mouse.move(100 + dx, 100 + dy);
+  await page.mouse.up({ button });
+};
+
+test("the mouse, touch, keys and methods keep to the limits of the zoom", async ({ page }) => {
+  const viewer = await controlled(page, { zoom: [0.5, 2] });
+  const canvas = page.locator("#own");
+  const far = () =>
+    viewer.evaluate((v) =>
+      Math.hypot(...v.camera.eye.map((e, i) => e - (v.camera.target[i] ?? 0))),
+    );
+  const home = () =>
+    viewer.evaluate((v) =>
+      v.setCamera({ eye: [0, 0, 4], target: [0, 0, 0], fov: 45, near: 0.1, far: 100 }),
+    );
+  const press = async (key: string) => {
+    for (let i = 0; i < 11; i++) await canvas.press(key);
+  };
+  const wheel = async (by: number) => {
+    await page.mouse.move(100, 100);
+    await page.mouse.wheel(0, by);
+  };
+  const close: [number, number][] = [
+    [95, 100],
+    [105, 100],
+  ];
+  const apart: [number, number][] = [
+    [10, 100],
+    [190, 100],
+  ];
+  for (const [what, closer, further] of [
+    ["wheel", () => wheel(-3000), () => wheel(3000)],
+    ["touch", () => fingers(page, close, apart), () => fingers(page, apart, close)],
+    ["keys", () => press("+"), () => press("-")],
+    [
+      "methods",
+      () => viewer.evaluate((v) => v.zoom(0.01)),
+      () => viewer.evaluate((v) => v.zoom(99)),
+    ],
+  ] as const) {
+    await home();
+    await closer();
+    await expect.poll(far, `${what}, closer`).toBeCloseTo(2);
+    await further();
+    await expect.poll(far, `${what}, further`).toBeCloseTo(8);
+  }
+  await home();
+  await viewer.evaluate((v) => v.zoom(1.5));
+  expect(await far()).toBeCloseTo(6);
+
+  // Around where the camera was put last
+  const fitted = await viewer.evaluate((v) => {
+    v.fit();
+    return Math.hypot(...v.camera.eye);
+  });
+  await viewer.evaluate((v) => v.zoom(99));
+  expect(await far()).toBeCloseTo(fitted * 2);
+  await viewer.evaluate((v) => v.load("quad.glb", { keep: true }));
+  await viewer.evaluate((v) => v.zoom(99));
+  expect(await far()).toBeCloseTo(fitted * 2);
+  await viewer.evaluate((v) => v.load("quad.glb"));
+  await viewer.evaluate((v) => v.zoom(99));
+  expect(await far()).toBeCloseTo(8);
+  await viewer.evaluate((v) => v.dispose());
+});
+
+test("nothing moves the camera sideways when the controls say no", async ({ page }) => {
+  for (const pan of [true, false]) {
+    const viewer = await controlled(page, { pan });
+    const canvas = page.locator("#own");
+    const menu = () =>
+      canvas.evaluate((c) => {
+        const event = new MouseEvent("contextmenu", { cancelable: true });
+        return c.dispatchEvent(event);
+      });
+    const moves: [string, () => Promise<unknown>][] = [
+      ["right button", () => dragged(page, "right", 40, 20)],
+      ["middle button", () => dragged(page, "middle", 40, 20)],
+      ["keys", () => canvas.press("Shift+ArrowRight")],
+      ["methods", () => viewer.evaluate((v) => v.pan(0.2, 0.1))],
+      [
+        "touch",
+        () =>
+          fingers(
+            page,
+            [
+              [60, 100],
+              [120, 100],
+            ],
+            [
+              [90, 120],
+              [150, 120],
+            ],
+          ),
+      ],
+    ];
+    for (const [what, move] of moves) {
+      const before = await viewer.evaluate((v) => v.camera);
+      await move();
+      const after = await viewer.evaluate((v) => v.camera);
+      if (pan) expect(after.target, what).not.toEqual(before.target);
+      else
+        for (const [i, v] of after.target.entries())
+          expect(v, what).toBeCloseTo(before.target[i] ?? 9);
+      expect(side(after).yaw, what).toBeCloseTo(0);
+      expect(side(after).pitch, what).toBeCloseTo(0);
+    }
+    // The menu of the browser
+    expect(await menu()).toBe(!pan);
+    await dragged(page, "left", 40, 0);
+    expect(side(await viewer.evaluate((v) => v.camera)).yaw).toBeCloseTo(-0.32);
+    await viewer.evaluate((v) => {
+      v.dispose();
+      v.canvas.remove();
+    });
+  }
+});
+
+for (const [drag, yaw, pitch] of [
+  [0.004, -0.16, 0.08],
+  [[0.009, 0.007], -0.36, 0.14],
+  [[-0.01, 0], 0.4, 0],
+] as const) {
+  test(`a drag turns the camera as fast as told: ${drag}`, async ({ page }) => {
+    const viewer = await controlled(page, { drag });
+    const turned = async () => {
+      const now = side(await viewer.evaluate((v) => v.camera));
+      expect(now.yaw).toBeCloseTo(yaw);
+      expect(now.pitch).toBeCloseTo(pitch);
+      await viewer.evaluate((v) =>
+        v.setCamera({ eye: [0, 0, 4], target: [0, 0, 0], fov: 45, near: 0.1, far: 100 }),
+      );
+    };
+    await dragged(page, "left", 40, 20);
+    await turned();
+    await fingers(page, [[100, 100]], [[140, 120]]);
+    await turned();
+    // The keys and `rotate` have their own steps.
+    await page.locator("#own").press("ArrowRight");
+    expect(side(await viewer.evaluate((v) => v.camera)).yaw).toBeCloseTo(0.12);
+    await viewer.evaluate((v) => v.rotate(0.1, 0));
+    expect(side(await viewer.evaluate((v) => v.camera)).yaw).toBeCloseTo(0.22);
+    await viewer.evaluate((v) => v.dispose());
+  });
+}

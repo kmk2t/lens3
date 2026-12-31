@@ -48,6 +48,19 @@ export async function view(): Promise<void> {
   await viewer.load("model.glb", { camera });
 }
 
+export async function inAnApp(): Promise<void> {
+  const viewer = await createViewer(canvas, {
+    controls: { zoom: [0.5, 2], pan: false, drag: [0.009, 0.007] },
+  });
+  await viewer.load("model.glb", { waitForImages: true, autoplay: false, time: 0.9 });
+}
+
+export async function tone(): Promise<void> {
+  const viewer = await createViewer(canvas, { toneMapping: { type: "neutral", exposure: 1.08 } });
+  viewer.setToneMapping({ type: "linear", exposure: 1.5 });
+  viewer.setToneMapping();
+}
+
 export async function light(): Promise<void> {
   const viewer = await createViewer(canvas, {
     lights: {

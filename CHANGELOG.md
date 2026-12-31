@@ -16,10 +16,14 @@ The first version on npm.
   first file needs it. The CAD formats are not in the package.
 - **Light and shadows.** `lights` and `setLights` set the sky, the ground and up to four suns, with the
   numbers of three.js. `shadows` and `setShadows` turn on soft shadows on the model and on a floor.
-- **The first camera.** `camera` is an exact place or a side to look from, for every model or for one
-  `load`, and it is there from the first frame on.
-- **Controls.** `controls` limits how far the mouse, touch and keys turn the camera, changes or removes
-  single keys, or turns all of it off.
+- **Tone mapping.** `toneMapping` and `setToneMapping` bring what is brighter than white back, with the
+  neutral curve and the exposure of three.js. Without them, there is none.
+- **The first frame.** `camera` is an exact place or a side to look from, for every model or for one
+  `load`, and it is there from the first frame on. So is the `time` of the animation, and with
+  `waitForImages`, the model is only shown together with all of its images.
+- **Controls.** `controls` limits how far the mouse, touch and keys turn the camera and how close they
+  bring it, sets how fast a drag turns it, keeps it from moving sideways, changes or removes single keys,
+  or turns all of it off.
 - **`lens3/glb`.** The same viewer for pages that show only plain GLB and glTF, without the files for
   Draco, KTX2 and Gaussian splats.
 - **`lens3/edit`.** Moves, paints and deletes parts of a model, and saves it as a GLB.

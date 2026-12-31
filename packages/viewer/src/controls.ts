@@ -12,6 +12,22 @@ export interface Controls {
   yaw?: readonly [min: number, max: number];
   /** The same for below and above. Default, and never more than: [-1.55, 1.55] */
   pitch?: readonly [min: number, max: number];
+  /**
+   * How close and how far the camera goes, as shares of the distance where `load`, `setCamera` or
+   * `fit` put it last: with `[0.5, 2]`, from half of it to twice as far. `zoom` keeps to it too.
+   * Default: from inside the model to very far
+   */
+  zoom?: readonly [min: number, max: number];
+  /**
+   * `false`: neither the user nor `pan` moves the camera sideways, and the right button is left to
+   * the page. Default: true
+   */
+  pan?: boolean;
+  /**
+   * How far a drag turns the camera, in radians for each pixel of the page, or sideways and up on
+   * their own. Less than 0 turns the other way. Default: 0.008
+   */
+  drag?: number | readonly [sideways: number, up: number];
   /** Changes some of the keys. The others stay as they are. */
   keys?: Keys;
 }
@@ -48,8 +64,10 @@ const KEYS: Keys = {
  * - with the focus on the canvas: arrows turn, Shift + arrows move, + and - zoom, F shows
  *   everything, Space plays and pauses
  */
-export function listen(viewer: Viewer, signal: AbortSignal, changed?: Keys): void {
-  const keys = { ...KEYS, ...changed };
+export function listen(viewer: Viewer, signal: AbortSignal, controls: Controls): void {
+  const keys = { ...KEYS, ...controls.keys };
+  const { drag = TURN } = controls;
+  const [sideways, above] = typeof drag === "number" ? [drag, drag] : drag;
   const { canvas } = viewer;
   const options = { signal, passive: false };
   const points = new Map<number, { x: number; y: number }>();
@@ -74,6 +92,8 @@ export function listen(viewer: Viewer, signal: AbortSignal, changed?: Keys): voi
   };
   const move = (e: PointerEvent) => {
     if (!points.has(e.pointerId)) return;
+    // The menu of the browser can swallow the end of a drag.
+    if (e.pointerType === "mouse" && !e.buttons) return up(e);
     const last = fingers();
     points.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const now = fingers();
@@ -82,9 +102,9 @@ export function listen(viewer: Viewer, signal: AbortSignal, changed?: Keys): voi
       pan(dx, dy);
       viewer.zoom(last.spread / now.spread);
     } else if (panning) pan(dx, dy);
-    else viewer.rotate(-dx * TURN, dy * TURN);
+    else viewer.rotate(-dx * sideways, dy * above);
   };
-  const up = (e: PointerEvent) => points.delete(e.pointerId);
+  const up = (e: PointerEvent) => void points.delete(e.pointerId);
   const wheel = (e: WheelEvent) => {
     e.preventDefault();
     // ctrlKey means a pinch on a trackpad, which comes in small steps.
@@ -104,5 +124,6 @@ export function listen(viewer: Viewer, signal: AbortSignal, changed?: Keys): voi
   canvas.addEventListener("wheel", wheel, options);
   canvas.addEventListener("keydown", key, options);
   // The right button is for moving.
-  canvas.addEventListener("contextmenu", (e) => e.preventDefault(), options);
+  if (controls.pan !== false)
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault(), options);
 }
