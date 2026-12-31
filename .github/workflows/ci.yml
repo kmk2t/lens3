@@ -21,16 +21,15 @@ concurrency:
 env:
   CARGO_INCREMENTAL: "0"
   CARGO_PROFILE_DEV_DEBUG: "0"
-  # The clang of Xcode cannot make WebAssembly, which ufbx (C) needs. This one comes with the runner too.
-  CC_wasm32_unknown_unknown: /opt/homebrew/opt/llvm@20/bin/clang
 
-# Each job compiles the crates in a way of its own, so they do it at the same time. They run on a Mac, since the
-# app for it is checked too. A pull request starts with the caches that cache.yml saved on main. The crates of
-# this repository are compiled again each time, so they are left out of the caches.
+# Each job compiles the crates in a way of its own, so they do it at the same time. One of the CAD crates needs
+# about 5 GB of memory to compile, too much for the runners with a Mac: those have only what needs one.
+# A pull request starts with the caches that cache.yml saved on main. The crates of this repository are compiled
+# again each time, so they are left out of the caches.
 jobs:
   web:
     name: licenses, types, web tests, build
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       # Only the tests in the browsers need a WASM that is not slow, and they are in the job full.
@@ -44,17 +43,18 @@ jobs:
         with:
           cargo-cache: web
       - run: mise exec -- bun run licenses
-      - run: mise exec -- bun run lint:web
-      - run: mise exec -- bun run test:web
+      - run: mise exec -- bunx biome check --error-on-warnings .
+      - run: mise exec -- cargo fmt --check
+      - run: mise exec -- bunx vitest run packages scripts
       - run: mise exec -- bun run wasm:light
       - run: mise exec -- bun run typecheck
       - run: mise exec -- bun run build
       - if: steps.setup.outputs.cargo-cache-hit != 'true'
         run: mise exec -- cargo clean --workspace --target wasm32-unknown-unknown --profile light
 
-  lint:
-    name: lint of the crates
-    runs-on: macos-26
+  clippy:
+    name: clippy
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,54 +63,69 @@ jobs:
       - id: setup
         uses: ./.github/actions/setup
         with:
-          cargo-cache: lint
-      - run: mise exec -- bun run lint:rust
-      - if: steps.setup.outputs.cargo-cache-hit != 'true'
-        run: |
-          mise exec -- cargo clean --workspace
-          mise exec -- cargo clean --workspace --target wasm32-unknown-unknown
-
-  test:
-    name: tests of the crates (${{ matrix.part }})
-    runs-on: macos-26
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - part: CAD
-            select: -p
-          - part: all others
-            select: --exclude
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - id: setup
-        uses: ./.github/actions/setup
-        with:
-          cargo-cache: test${{ matrix.select }}
-      # A CAD importer that is missing here is tested with the others, which only takes longer.
-      - name: cargo test
-        env:
-          SELECT: ${{ matrix.select }}
-          CAD: >-
-            lens3-cad lens3-import-step lens3-import-iges lens3-import-3dm lens3-import-freecad
-            lens3-import-solidworks lens3-import-fusion lens3-import-inventor lens3-import-catia
-            lens3-import-nx lens3-import-solidedge lens3-import-creo
-        run: |
-          packages=()
-          if [ "$SELECT" = --exclude ]; then packages+=(--workspace); fi
-          for name in $CAD; do packages+=("$SELECT" "$name"); done
-          mise exec -- cargo test -q --locked --all-features "${packages[@]}"
+          cargo-cache: clippy
+      - run: mise exec -- cargo clippy -q --locked --workspace --exclude lens3-desktop --all-targets --all-features -- -D warnings
       - if: steps.setup.outputs.cargo-cache-hit != 'true'
         run: mise exec -- cargo clean --workspace
 
+  clippy-wasm:
+    name: clippy for WebAssembly
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: setup
+        uses: ./.github/actions/setup
+        with:
+          cargo-cache: clippy-wasm
+      - run: mise exec -- node scripts/build-wasm.mjs --clippy
+      - if: steps.setup.outputs.cargo-cache-hit != 'true'
+        run: mise exec -- cargo clean --workspace --target wasm32-unknown-unknown
+
+  test:
+    name: tests of the crates
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: setup
+        uses: ./.github/actions/setup
+        with:
+          cargo-cache: test
+      - run: mise exec -- cargo test -q --locked --workspace --exclude lens3-desktop --all-features
+      - if: steps.setup.outputs.cargo-cache-hit != 'true'
+        run: mise exec -- cargo clean --workspace
+
+  desktop:
+    name: the Mac app
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: setup
+        uses: ./.github/actions/setup
+        with:
+          cargo-cache: desktop
+      - run: mise exec -- cargo clippy -q --locked -p lens3-desktop --all-targets --all-features -- -D warnings
+      - run: mise exec -- cargo test -q --locked -p lens3-desktop --all-features
+      - if: steps.setup.outputs.cargo-cache-hit != 'true'
+        run: mise exec -- cargo clean --workspace
+
+  # On a Mac, since the browsers draw with its GPU.
   full:
     name: size and browser tests
     if: ${{ inputs.full }}
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 120
+    env:
+      # The clang of Xcode cannot make WebAssembly, which ufbx (C) needs. This one comes with the runner too.
+      CC_wasm32_unknown_unknown: /opt/homebrew/opt/llvm@20/bin/clang
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -123,14 +138,17 @@ jobs:
   # The required check of main keeps this name. It always runs: a check that is skipped counts as passed.
   check:
     name: check
-    needs: [web, lint, test, full]
+    needs: [web, clippy, clippy-wasm, test, desktop, full]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Look at the results of the jobs
         env:
-          PASSED: ${{ needs.web.result == 'success' && needs.lint.result == 'success' && needs.test.result == 'success' && needs.full.result == (inputs.full && 'success' || 'skipped') }}
+          NEEDS: ${{ toJSON(needs) }}
+          FULL: ${{ inputs.full || false }}
         run: |
-          echo "all passed: $PASSED"
-          [ "$PASSED" = true ]
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e --argjson full "$FULL" \
+            'to_entries | all(.value.result == "success" or (.key == "full" and ($full | not) and .value.result == "skipped"))' \
+            <<< "$NEEDS"

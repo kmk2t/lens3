@@ -30,11 +30,12 @@ runs:
       shell: bash
       env:
         VERSION: 2026.12.20
-        SHA256: 881716df951c7cede8408874593cf63aa79f7eed4fdaf2894d2ba31b711dfe17
+        ARCHIVE: ${{ runner.os == 'macOS' && 'macos-arm64' || 'linux-x64' }}
+        SHA256: ${{ runner.os == 'macOS' && '881716df951c7cede8408874593cf63aa79f7eed4fdaf2894d2ba31b711dfe17' || '7ab7c2724fd88b9334e1ee51d8de32953bf98e46798769a6e8dd715102d532e4' }}
       run: |
         archive="$RUNNER_TEMP/mise.tar.xz"
         curl -fsSL --retry 3 -o "$archive" \
-          "https://github.com/jdx/mise/releases/download/v$VERSION/mise-v$VERSION-macos-arm64.tar.xz"
+          "https://github.com/jdx/mise/releases/download/v$VERSION/mise-v$VERSION-$ARCHIVE.tar.xz"
         echo "$SHA256  $archive" | shasum -a 256 -c -
         mkdir -p ~/.local/bin
         tar -xJf "$archive" -C ~/.local/bin --strip-components 2 mise/bin/mise
