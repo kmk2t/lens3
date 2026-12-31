@@ -1,6 +1,6 @@
 # Dependency updates, once a week. dependabot-auto-merge.yml merges all of them, major too, once the required
-# check passes. An update that changes only the dependencies runs just the check of the licenses there. The day
-# after, cache.yml runs all of CI on main. What breaks is fixed with the next change, or before a release.
+# check passes. It is the same as for any other pull request, but for THIRD_PARTY_NOTICES, which Dependabot cannot
+# write: after an update of the crates, the next pull request does (bun run notices).
 version: 2
 updates:
   - package-ecosystem: cargo

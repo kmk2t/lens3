@@ -14,13 +14,12 @@ on:
       - .github/actions/setup/action.yml
       - .github/workflows/ci.yml
       - .github/workflows/cache.yml
-  # What Dependabot merges by itself starts nothing on main. This runs all of CI for it, the day after.
+  # What Dependabot merges by itself starts nothing on main. This saves the caches for it, the day after.
   schedule:
     - cron: "0 21 * * 1" # Tuesday 06:00 in Tokyo
 
 permissions:
   contents: read
-  pull-requests: read # a job of ci.yml asks for it
 
 jobs:
   ci:

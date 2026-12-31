@@ -1,7 +1,7 @@
 name: Dependabot auto-merge
 
 # Turns on auto-merge for every pull request of Dependabot, major updates too. GitHub merges once the required
-# check passes (check in ci.yml). An update that fails them stays open until it is fixed.
+# check passes (check in ci.yml). An update that fails it stays open until it is fixed.
 on: pull_request
 
 permissions:
