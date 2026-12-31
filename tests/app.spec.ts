@@ -321,6 +321,49 @@ test("saves what is on the canvas as a PNG", async ({ page }) => {
   expect(bytes.readUInt32BE(16)).toBe(width);
 });
 
+test("metal mirrors the lamps of a room", async ({ page }) => {
+  await choose(page, "#files", "balls.glb");
+  await expect(page).toHaveTitle("balls.glb – lens3");
+  await press(page, "Grid");
+  const download = page.waitForEvent("download");
+  await press(page, "Save image");
+  const image = readFileSync(await (await download).path()).toString("base64");
+  const ball = await page.evaluate(async (image) => {
+    const bytes = Uint8Array.from(atob(image), (c) => c.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const { width, height } = bitmap;
+    const canvas = new OffscreenCanvas(width, height);
+    const context = canvas.getContext("2d") as OffscreenCanvasRenderingContext2D;
+    context.drawImage(bitmap, 0, 0);
+    const { data } = context.getImageData(0, 0, width, height);
+    const green = (x: number, y: number) => data[(y * width + x) * 4 + 1] ?? 0;
+    const drawn = (x: number, y: number) => Math.abs(green(x, y) - green(0, 0)) > 8;
+    const column = (x: number) =>
+      Array.from({ length: height }, (_, y) => y).filter((y) => drawn(x, y));
+    const boxOfSmoothBall = () => {
+      let left = 0;
+      while (left < width && !column(left).length) left++;
+      let right = left;
+      let [top, bottom] = [height, 0];
+      for (let ys = column(right); ys.length; ys = column(++right)) {
+        top = Math.min(top, ys[0] ?? top);
+        bottom = Math.max(bottom, ys.at(-1) ?? bottom);
+      }
+      return { left, right, top, bottom };
+    };
+    const { left, right, top, bottom } = boxOfSmoothBall();
+    const at = (u: number, v: number) =>
+      green(Math.round(left + u * (right - left)), Math.round(top + v * (bottom - top)));
+    const above: number[] = [];
+    for (let u = 0.35; u <= 0.65; u += 0.02) {
+      for (let v = 0.08; v <= 0.25; v += 0.02) above.push(at(u, v));
+    }
+    return { lamp: Math.max(...above), lowerWall: at(0.5, 0.8) };
+  }, image);
+  expect(ball.lamp).toBeGreaterThan(240);
+  expect(ball.lowerWall).toBeGreaterThan(90);
+});
+
 test("switches the language and remembers it", async ({ page }) => {
   await press(page, "日本語");
   await expect(page.getByRole("heading")).toHaveText("3D モデルをここにドロップ");

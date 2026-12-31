@@ -579,7 +579,7 @@ const importers = async () => {
   const { default: all } = await import("lens3/importers/all");
   return desktop ? [...all, blender] : all;
 };
-const viewer = await createViewer(canvas, { importers }).catch((e: unknown) => {
+const viewer = await createViewer(canvas, { importers, environment: {} }).catch((e: unknown) => {
   report(e);
   showNotes();
   throw e;
