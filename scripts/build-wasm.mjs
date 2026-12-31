@@ -1,13 +1,19 @@
 // Builds the WASM modules into packages/viewer/pkg:  node scripts/build-wasm.mjs
 // With --light they are ready much sooner and are larger, which is enough for the tests.
 // With --clippy it checks them instead.
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import { statSync } from "node:fs";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { releaseEnv } from "./release-env.mjs";
 
 const root = join(import.meta.dirname, "..");
 const run = (cmd, args, env = process.env) =>
   execFileSync(cmd, args, { cwd: root, stdio: "inherit", env });
+const start = async (cmd, args) => {
+  const { stderr } = await promisify(execFile)(cmd, args, { cwd: root });
+  process.stderr.write(stderr);
+};
 const ask = (args) => execFileSync("rustc", args, { cwd: root, encoding: "utf8" });
 const target = "wasm32-unknown-unknown";
 const cad = [
@@ -72,13 +78,10 @@ if (process.argv.includes("--clippy")) {
 const light = process.argv.includes("--light");
 const profile = light ? "light" : "release";
 run("cargo", ["build", "-q", "--locked", "--profile", profile, "--target", target, ...crates], env);
-for (const name of modules) {
-  const file = name.replaceAll("-", "_");
-  run("wasm-bindgen", [
-    ...["--target", "web", "--out-dir", out],
-    `target/${target}/${profile}/${file}.wasm`,
-  ]);
-  if (light) continue;
+const built = (file) => `target/${target}/${profile}/${file}.wasm`;
+async function finish(file) {
+  await start("wasm-bindgen", ["--target", "web", "--out-dir", out, built(file)]);
+  if (light) return;
   // Only features that every browser with WebGL2 and module workers has.
   const features = [
     "--mvp-features",
@@ -90,5 +93,25 @@ for (const name of modules) {
     "--enable-multivalue",
   ];
   const wasm = `${out}/${file}_bg.wasm`;
-  run("wasm-opt", ["-Oz", ...features, "--strip-debug", "--strip-producers", "-o", wasm, wasm]);
+  await start("wasm-opt", [
+    ...["-Oz", ...features, "--strip-debug", "--strip-producers"],
+    ...["-o", wasm, wasm],
+  ]);
 }
+// wasm-bindgen takes about 70 times the size of a module in memory, 9 GB for the largest light one. So
+// many go at once as fit in 12 GB. wasm-opt uses all cores by itself, so those go one by one.
+const room = light ? 165 * 2 ** 20 : 0;
+const busy = new Set();
+let used = 0;
+for (const name of modules) {
+  const file = name.replaceAll("-", "_");
+  const { size } = statSync(join(root, built(file)));
+  while (busy.size > 0 && used + size > room) await Promise.race(busy);
+  used += size;
+  const job = finish(file).finally(() => {
+    used -= size;
+    busy.delete(job);
+  });
+  busy.add(job);
+}
+await Promise.all(busy);
