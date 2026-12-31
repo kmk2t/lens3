@@ -71,6 +71,7 @@ pub const MAPS: usize = 10;
 impl Material {
     /// How much a surface that is not metal mirrors from straight above
     pub fn f0(&self) -> f32 {
+        // The formula gives almost this. The shaders have the number itself, unless there is an `IOR`.
         if self.ior == 1.5 {
             return 0.04;
         }

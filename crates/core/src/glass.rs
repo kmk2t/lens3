@@ -36,7 +36,6 @@ fn texture(gl: &Gl, levels: i32, format: u32, (w, h): (i32, i32)) -> Res<Texture
 }
 
 impl Viewer {
-    /// `only_depth` is as in `render`.
     pub(crate) fn draw_glass(
         &mut self,
         mut glass: Vec<(f32, Instance)>,
@@ -52,7 +51,6 @@ impl Viewer {
         }
         glass.sort_by(|a, b| a.0.total_cmp(&b.0));
         for (_, i) in glass {
-            // It can be blended as well: then a part of it is not there.
             if self.flags(i) & BLEND == 0 {
                 self.draw(i, view, None);
                 continue;

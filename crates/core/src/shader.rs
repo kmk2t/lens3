@@ -18,7 +18,7 @@ pub const SPECULAR: u32 = 2048;
 pub const SKIN: u32 = 4096;
 /// Some map is moved, scaled or turned, or uses the second set of coordinates.
 pub const PLACED: u32 = 8192;
-/// It reflects more than the 0.04 that every surface does.
+/// It reflects more than the 0.04 of most surfaces: metal, and what has a high index of refraction.
 pub const METAL: u32 = 16384;
 /// Only a number, for what is under the pointer and for the line around a part
 pub const ID: u32 = 32768;
