@@ -1,0 +1,15 @@
+[package]
+name = "lens3-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+lens3-splats = { path = "../splats" }
+glow.workspace = true
+glam.workspace = true
+lens3-uri = { path = "../uri" }
+
+[dev-dependencies]
+lens3-draco = { path = "../draco" }

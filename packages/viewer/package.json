@@ -1,0 +1,13 @@
+{
+  "name": "lens3",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A small 3D model viewer for a canvas.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./edit": "./src/edit/index.ts",
+    "./importers/*": "./src/importers/*.ts"
+  }
+}

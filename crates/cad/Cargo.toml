@@ -1,0 +1,27 @@
+[package]
+name = "lens3-cad"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+cadmpeg-core.workspace = true
+cadmpeg-ir.workspace = true
+cadmpeg-tessellate.workspace = true
+lens3-glb-writer = { path = "../glb-writer" }
+
+[dev-dependencies]
+glam.workspace = true
+lens3-core = { path = "../core" }
+lens3-import-3dm = { path = "../../importers/3dm" }
+lens3-import-freecad = { path = "../../importers/freecad" }
+lens3-import-fusion = { path = "../../importers/fusion" }
+lens3-import-iges = { path = "../../importers/iges" }
+lens3-import-inventor = { path = "../../importers/inventor" }
+lens3-import-catia = { path = "../../importers/catia" }
+lens3-import-creo = { path = "../../importers/creo" }
+lens3-import-nx = { path = "../../importers/nx" }
+lens3-import-solidedge = { path = "../../importers/solidedge" }
+lens3-import-solidworks = { path = "../../importers/solidworks" }
+lens3-import-step = { path = "../../importers/step" }

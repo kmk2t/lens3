@@ -1,0 +1,41 @@
+import { defineConfig, type Project } from "@playwright/test";
+
+// The built pages, with the policy of the app: code from text and other servers are refused.
+const viewer = Number(process.env.LENS3_TEST_PORT ?? 5391);
+const app = viewer + 1;
+const preview = (config: string, port: number) => ({
+  command: `vite build -c ${config} --logLevel warn && vite preview -c ${config} --port ${port} --strictPort`,
+  port,
+  reuseExistingServer: false,
+});
+
+const chromium: Project["use"] = {
+  browserName: "chromium",
+  launchOptions: { args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] },
+};
+const webkit: Project["use"] = { browserName: "webkit" };
+
+export default defineConfig({
+  testDir: "tests",
+  outputDir: ".artifacts/tests",
+  workers: 2,
+  fullyParallel: true,
+  timeout: 20_000,
+  // WebKit is what the Mac app shows the page with.
+  projects: Object.entries({ chromium, webkit }).flatMap(([name, browser]) => [
+    {
+      name: `viewer ${name}`,
+      testMatch: "viewer.spec.ts",
+      use: { ...browser, baseURL: `http://localhost:${viewer}` },
+    },
+    {
+      name: `app ${name}`,
+      testMatch: ["app.spec.ts", "edit.spec.ts"],
+      use: { ...browser, baseURL: `http://localhost:${app}` },
+    },
+  ]),
+  webServer: [
+    preview("tests/viewer/vite.config.ts", viewer),
+    preview("packages/app/vite.config.ts", app),
+  ],
+});

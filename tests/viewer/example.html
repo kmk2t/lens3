@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>The example for editing in the README</title>
+    <style>
+      canvas {
+        width: 400px;
+        height: 400px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas></canvas>
+    <button type="button" id="undo">Undo</button>
+    <button type="button" id="save">Save</button>
+    <a download="edited.glb" href="./">Download</a>
+    <script type="module">
+      import "virtual:readme";
+
+      document.body.dataset.ready = "";
+    </script>
+  </body>
+</html>

@@ -1,0 +1,36 @@
+[package]
+name = "lens3-import-fbx"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+lens3-glb-writer = { path = "../../crates/glb-writer" }
+ufbx = "0.11.8"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen.workspace = true
+
+[dev-dependencies]
+glam.workspace = true
+lens3-core = { path = "../../crates/core" }
+lens3-import-3ds = { path = "../3ds" }
+lens3-import-3mf = { path = "../3mf" }
+lens3-import-bvh = { path = "../bvh" }
+lens3-import-dae = { path = "../dae" }
+lens3-import-mmd = { path = "../mmd" }
+lens3-import-points = { path = "../points" }
+lens3-import-off = { path = "../off" }
+lens3-import-amf = { path = "../amf" }
+lens3-import-abc = { path = "../abc" }
+lens3-import-x3d = { path = "../x3d" }
+lens3-packed-text = { path = "../../crates/packed-text" }
+lens3-import-mesh = { path = "../mesh" }
+lens3-import-usd = { path = "../usd" }
+lens3-import-splat = { path = "../splat" }
+lens3-import-vox = { path = "../vox" }
+miniz_oxide = { version = "0.9.1", default-features = false, features = ["with-alloc"] }

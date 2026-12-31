@@ -1,0 +1,11 @@
+[package]
+name = "lens3-scene-writer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+baozi-core.workspace = true
+baozi-import.workspace = true
+lens3-glb-writer = { path = "../glb-writer" }

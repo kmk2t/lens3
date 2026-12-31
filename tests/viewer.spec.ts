@@ -1,0 +1,1150 @@
+// packages/viewer on a page of its own, without packages/app.
+import { expect, type Page, test } from "@playwright/test";
+
+const [RED, GREEN, BLUE, WHITE] = ["255,0,0", "0,255,0", "0,0,255", "255,255,255"];
+const GREY = "128,128,128";
+
+test.beforeEach(async ({ page }) => {
+  page.on("pageerror", (e) => {
+    throw e;
+  });
+  await page.goto("/");
+  await page.waitForFunction(() => window.page);
+});
+
+/** Looks at the quad from the front, so that it fills the middle of the canvas. */
+const quarters = (page: Page) =>
+  page.evaluate(() => {
+    const { viewer, colors } = window.page;
+    viewer.setCamera({ eye: [0, 0, 4], target: [0, 0, 0], fov: 45, near: 0.1, far: 100 });
+    return colors([
+      [0.35, 0.35],
+      [0.65, 0.35],
+      [0.35, 0.65],
+      [0.65, 0.65],
+      [0.02, 0.02],
+    ]);
+  });
+
+for (const name of [
+  "quad.glb",
+  "webp.glb",
+  "ktx2.glb",
+  "draco.glb",
+  "meshopt.glb",
+  "sparse.glb",
+  "data.gltf",
+  "outside/outside.gltf",
+]) {
+  test(`shows ${name}`, async ({ page }) => {
+    const info = await page.evaluate((name) => window.page.viewer.load(name), name);
+    expect(info).toMatchObject({ triangles: 2, missing: [], ignored: [] });
+    expect(info?.images).toMatchObject([{ width: 64, height: 64, state: "shown" }]);
+    expect(await quarters(page)).toEqual([RED, GREEN, BLUE, WHITE, GREY]);
+  });
+}
+
+test("shows the older kind of material", async ({ page }) => {
+  await page.evaluate(() => window.page.viewer.load("old-material.glb"));
+  // It is lit, so only the strongest channel is known.
+  const all = (await quarters(page)).slice(0, 3).map((c) => c.split(",").map(Number));
+  expect(all.map((c) => c.indexOf(Math.max(...c)))).toEqual([0, 1, 2]);
+  for (const c of all) expect(Math.max(...c) - Math.min(...c)).toBeGreaterThan(100);
+});
+
+test("shows bare metal in the light of a sky and a ground", async ({ page }) => {
+  const balls = await page.evaluate(async () => {
+    const { viewer, colors } = window.page;
+    await viewer.load("balls.glb");
+    viewer.setBackground(0xeceef0);
+    viewer.setCamera({ eye: [0, 0, 20], target: [0, 0, 0], fov: 24, near: 0.1, far: 100 });
+    // The canvas shows 8.5 m. Every ball is read from its top to its bottom, in seven columns.
+    const at = (m: number) => 0.5 + m / (2 * 20 * Math.tan(Math.PI / 15));
+    return [-2.5, 0, 2.5].map((center) => {
+      const spots: [number, number][] = [];
+      for (let y = -0.9; y < 0.95; y += 0.1)
+        for (let x = -0.9; x < 0.95; x += 0.3)
+          if (Math.hypot(x, y) < 0.95) spots.push([at(center + x), at(y)]);
+      return colors(spots).map((c) => c.split(",").reduce((sum, v) => sum + Number(v) / 3, 0));
+    });
+  });
+  const background = (0xec + 0xee + 0xf0) / 3;
+  for (const ball of balls) {
+    const mean = ball.reduce((sum, v) => sum + v, 0) / ball.length;
+    expect(mean).toBeGreaterThan(background * 0.15);
+    expect(mean).toBeLessThan(background);
+  }
+  // The rougher the metal, the softer the change from the sky to the ground.
+  const [smooth = 0, half = 0, rough = 0] = balls.map((b) => Math.max(...b) - Math.min(...b));
+  expect(smooth).toBeGreaterThan(half + 5);
+  expect(half).toBeGreaterThan(rough + 5);
+});
+
+test("the reflections change nothing but metal", async ({ page }) => {
+  const plain = ["tube.glb", "bracket.glb", "quad.glb", "old-material.glb", "splats.glb"];
+  const shots = () =>
+    page.evaluate(
+      async (names) => {
+        const { viewer } = window.page;
+        const all: string[] = [];
+        for (const name of names) {
+          await viewer.load(name, { autoplay: false });
+          all.push(viewer.toDataURL({ width: 400, height: 400 }));
+        }
+        return all;
+      },
+      [...plain, "balls.glb"],
+    );
+  const now = await shots();
+  // The same page, with the reflections taken out of the shaders
+  await page.addInitScript(() => {
+    const { shaderSource } = WebGL2RenderingContext.prototype;
+    WebGL2RenderingContext.prototype.shaderSource = function (shader, source) {
+      shaderSource.call(this, shader, source.replace(/outLight \+= around[^;]*;/, ""));
+    };
+  });
+  await page.goto("/");
+  await page.waitForFunction(() => window.page);
+  const without = await shots();
+  plain.forEach((name, i) => {
+    expect(now[i] === without[i], name).toBe(true);
+  });
+  expect(now.at(-1) === without.at(-1), "balls.glb").toBe(false);
+});
+
+test("loads the decoders only for the models that need them", async ({ page }) => {
+  const asked: string[] = [];
+  page.context().on("request", (r) => asked.push(r.url()));
+  const parts = () => asked.filter((u) => /decoder|draco_bg|basis/.test(u)).length;
+  await page.evaluate(() => window.page.viewer.load("meshopt.glb"));
+  expect(parts()).toBe(0);
+  await page.evaluate(() => window.page.viewer.load("draco.glb"));
+  expect(parts()).toBeGreaterThan(0);
+});
+
+for (const [name, importer, format] of [
+  ["tube.fbx", "fbx", "FBX 7.4"],
+  ["tube-packed.fbx", "fbx", "FBX 7.4"],
+  ["tube.obj", "mesh", "OBJ"],
+  ["tube.stl", "mesh", "STL"],
+  ["tube.ply", "mesh", "PLY"],
+  ["tube.usda", "usd", "USDA"],
+  ["tube.usdc", "usd", "USDC"],
+  ["tube.usdz", "usd", "USDZ"],
+  ["tube.dae", "dae", "COLLADA 1.4"],
+  ["tube.3mf", "3mf", "3MF"],
+] as const) {
+  test(`shows ${name} like its GLB, and loads the importer once`, async ({ page }) => {
+    const asked: string[] = [];
+    page.context().on("request", (r) => asked.push(r.url()));
+    const load = (name: string) =>
+      page.evaluate(async (name) => {
+        const { viewer, colors } = window.page;
+        const info = await viewer.load(name, { autoplay: false });
+        viewer.setCamera({ eye: [0, 1, 6], target: [0, 1, 0], fov: 30, near: 0.1, far: 100 });
+        const spots: [number, number][] = [];
+        for (let y = 0.25; y < 0.8; y += 0.1) spots.push([0.46, y], [0.54, y]);
+        return { info, colors: colors([[0.02, 0.5], ...spots]), animations: viewer.animations };
+      }, name);
+    const glb = await load("tube.glb");
+    expect(asked.filter((u) => u.includes("lens3_import"))).toEqual([]);
+    expect(asked.filter((u) => u.includes(".worker"))).toEqual([]);
+
+    const own = await load(name);
+    const wasm = asked.filter((u) => u.includes("lens3_import"));
+    expect(wasm).toHaveLength(1);
+    expect(wasm[0]).toContain(`lens3_import_${importer}_bg`);
+    expect(asked.filter((u) => u.includes(`${importer}.worker`))).toHaveLength(1);
+
+    const bones = ["fbx", "usd", "dae"].includes(importer);
+    expect(own.info).toMatchObject({
+      ...{
+        format,
+        unit: importer !== "mesh",
+        triangles: glb.info?.triangles,
+        bones: bones ? 2 : 0,
+      },
+      ...{ missing: [], ignored: [] },
+    });
+    for (const side of ["min", "max"] as const) {
+      own.info?.[side].forEach((v, i) => {
+        expect(v).toBeCloseTo(glb.info?.[side][i] ?? 99, 3);
+      });
+    }
+    expect(own.animations.map((a) => a.duration.toFixed(2))).toEqual(bones ? ["1.00"] : []);
+    // The STL and the PLY have no image, so it is enough that they are there.
+    if (name === "tube.stl" || name === "tube.ply") {
+      expect(own.colors.slice(1)).not.toContain(own.colors[0]);
+      return;
+    }
+    // A 3MF has no normals, so its flat faces are shaded a little differently.
+    const near = importer === "3mf" ? 24 : 12;
+    own.colors.forEach((c, i) => {
+      const other = glb.colors[i]?.split(",").map(Number) ?? [];
+      c.split(",").forEach((v, k) => {
+        expect(Math.abs(Number(v) - (other[k] ?? 999)), `${i}: ${c}`).toBeLessThan(near);
+      });
+    });
+  });
+}
+
+for (const [name, importer, format] of [
+  ["bracket.step", "step", "STEP"],
+  ["bracket.igs", "iges", "IGES"],
+  ["bracket.3dm", "3dm", "3DM"],
+  ["bracket.FCStd", "freecad", "FreeCAD"],
+  ["bracket.sldprt", "solidworks", "SolidWorks"],
+  ["bracket.f3d", "fusion", "Fusion"],
+  ["bracket.prt", "nx", "NX"],
+  ["bracket.par", "solidedge", "Solid Edge"],
+] as const) {
+  test(`shows ${name} like its GLB, and loads the importer once`, async ({ page }) => {
+    const asked: string[] = [];
+    page.context().on("request", (r) => asked.push(r.url()));
+    const load = (name: string) =>
+      page.evaluate(async (name) => {
+        const { viewer, colors } = window.page;
+        const info = await viewer.load(name);
+        const eye: [number, number, number] = [0.06, 0.12, 0.12];
+        viewer.setCamera({ eye, target: [0.015, 0.01, 0], fov: 35, near: 0.01, far: 1 });
+        const spots: [number, number][] = [];
+        for (let x = 0.1; x < 0.95; x += 0.1)
+          for (let y = 0.1; y < 0.95; y += 0.1) spots.push([x, y]);
+        return { info, colors: colors(spots) };
+      }, name);
+    const glb = await load("bracket.glb");
+    expect(new Set(glb.colors).size).toBeGreaterThan(5);
+    expect(asked.filter((u) => /lens3_import|\.worker/.test(u))).toEqual([]);
+
+    const own = await load(name);
+    const wasm = asked.filter((u) => u.includes("lens3_import"));
+    expect(wasm).toHaveLength(1);
+    expect(wasm[0]).toContain(`lens3_import_${importer}_bg`);
+    expect(asked.filter((u) => u.includes(`${importer}.worker`))).toHaveLength(1);
+
+    // The colors of Solid Edge are not read.
+    const gray = importer === "solidedge";
+    const ignored = gray ? ["face-colors"] : [];
+    expect(own.info).toMatchObject({ format, unit: true, missing: [], ignored });
+    for (const side of ["min", "max"] as const) {
+      own.info?.[side].forEach((v, i) => {
+        expect(v).toBeCloseTo(glb.info?.[side][i] ?? 99, 3);
+      });
+    }
+    if (gray) return;
+    // Where a spot is on an edge, the triangles of the two may differ.
+    const far = own.colors.filter((c, i) => {
+      const other = glb.colors[i]?.split(",").map(Number) ?? [];
+      return c.split(",").some((v, k) => Math.abs(Number(v) - (other[k] ?? 999)) > 16);
+    });
+    expect(far.length).toBeLessThanOrEqual(3);
+  });
+}
+
+test("shows the bones of a BVH as lines, and loads the importer once", async ({ page }) => {
+  const asked: string[] = [];
+  page.context().on("request", (r) => asked.push(r.url()));
+  await page.evaluate(() => window.page.viewer.load("tube.glb"));
+  expect(asked.filter((u) => /lens3_import|\.worker/.test(u))).toEqual([]);
+  const { info, changed } = await page.evaluate(async () => {
+    const { viewer } = window.page;
+    const info = await viewer.load("tube.bvh", { autoplay: false });
+    const first = viewer.toDataURL();
+    viewer.seek(0.5);
+    return { info, changed: viewer.toDataURL() !== first };
+  });
+  expect(info).toMatchObject({ format: "BVH", unit: false, bones: 2, lines: 2, triangles: 0 });
+  expect(changed).toBe(true);
+  const wasm = asked.filter((u) => u.includes("lens3_import"));
+  expect(wasm).toHaveLength(1);
+  expect(wasm[0]).toContain("lens3_import_bvh_bg");
+});
+
+for (const [name, importer, expected] of [
+  ["house.vox", "vox", { format: "VOX 200", unit: false, bones: 0, ignored: ["hidden"] }],
+  ["tube.3ds", "3ds", { format: "3DS", unit: false, bones: 0, ignored: [] }],
+  ["tube.pmx", "mmd", { format: "PMX 2.0", unit: false, bones: 2, ignored: [] }],
+  ["tube.pmd", "mmd", { format: "PMD", unit: false, bones: 2, ignored: [] }],
+  ["tube.pcd", "points", { format: "PCD", unit: false, triangles: 0, ignored: [] }],
+  ["tube.xyz", "points", { format: "XYZ", unit: false, triangles: 0, ignored: [] }],
+  ["tube.off", "off", { format: "OFF", unit: false, bones: 0, ignored: [] }],
+  ["tube.amf", "amf", { format: "AMF", unit: true, bones: 0, ignored: [] }],
+  ["tube.wrl", "x3d", { format: "VRML 2.0", unit: true, bones: 0, ignored: [] }],
+  ["tube.x3d", "x3d", { format: "X3D 3.3", unit: true, bones: 2, ignored: [] }],
+] as const) {
+  test(`shows ${name} in its colors, and loads the importer once`, async ({ page }) => {
+    const asked: string[] = [];
+    page.context().on("request", (r) => asked.push(r.url()));
+    await page.evaluate(() => window.page.viewer.load("tube.glb"));
+    expect(asked.filter((u) => /lens3_import|\.worker/.test(u))).toEqual([]);
+    const { info, seen } = await page.evaluate(async (name) => {
+      const { viewer, colors } = window.page;
+      const info = await viewer.load(name);
+      const spots: [number, number][] = [];
+      for (let x = 0.05; x < 1; x += 0.05) for (let y = 0.05; y < 1; y += 0.05) spots.push([x, y]);
+      return { info, seen: colors(spots) };
+    }, name);
+    expect(info).toMatchObject({ missing: [], ...expected });
+    expect(new Set(seen).size).toBeGreaterThan(4);
+    const wasm = asked.filter((u) => u.includes("lens3_import"));
+    expect(wasm).toHaveLength(1);
+    expect(wasm[0]).toContain(`lens3_import_${importer}_bg`);
+    expect(asked.filter((u) => u.includes(`${importer}.worker`))).toHaveLength(1);
+  });
+}
+
+test("shows an Alembic as it starts, and loads the importer once", async ({ page }) => {
+  const asked: string[] = [];
+  page.context().on("request", (r) => asked.push(r.url()));
+  const info = await page.evaluate(() => window.page.viewer.load("tube.abc"));
+  expect(info).toMatchObject({ format: "Alembic", unit: false, triangles: 116, bones: 0 });
+  expect(info).toMatchObject({ ignored: ["animations"], missing: [] });
+  expect(asked.filter((u) => u.includes("lens3_import"))).toHaveLength(1);
+  expect(asked.filter((u) => u.includes("abc.worker"))).toHaveLength(1);
+});
+
+/** What of fixtures/splats.* is seen from the front or, with -1, from the back. x and y in meters */
+const splatColors = (page: Page, side: 1 | -1, spots: [number, number][]) =>
+  page.evaluate(
+    async ([side, spots]) => {
+      const { viewer } = window.page;
+      viewer.setCamera({ eye: [0, 0, side * 8], target: [0, 0, 0], fov: 45, near: 0.1, far: 100 });
+      // In order at once, also when the camera was somewhere else a moment ago
+      const image = new Image();
+      image.src = viewer.toDataURL();
+      await image.decode();
+      const { width, height } = image;
+      const copy = new OffscreenCanvas(width, height).getContext("2d");
+      copy?.drawImage(image, 0, 0);
+      const meter = height / (2 * 8 * Math.tan(Math.PI / 8));
+      return spots.map(([x, y]) => {
+        const at = [width / 2 + x * side * meter, height / 2 - y * meter] as const;
+        return [...(copy?.getImageData(...at, 1, 1).data.slice(0, 3) ?? [])];
+      });
+    },
+    [side, spots] as const,
+  );
+const near = (a: number[] | undefined, b: readonly number[] | undefined, most: number) =>
+  a?.length === 3 && a.every((v, i) => Math.abs(v - (b?.[i] ?? 999)) <= most);
+
+for (const [name, format, importer, most] of [
+  ["splats.glb", "GLB", false, 0],
+  ["splats.ply", "PLY", true, 2],
+  ["splats-packed.ply", "PLY", true, 12],
+  ["splats.splat", "SPLAT", true, undefined],
+  ["splats.spz", "SPZ 3", true, 4],
+  ["splats-2.spz", "SPZ 2", true, 4],
+  ["splats-4.spz", "SPZ 4", true, 4],
+] as const) {
+  test(`shows ${name} from both sides, and loads its parts once`, async ({ page }) => {
+    const asked: string[] = [];
+    page.context().on("request", (r) => asked.push(r.url()));
+    const load = (name: string) => page.evaluate((n) => window.page.viewer.load(n), name);
+    await load("quad.glb");
+    expect(asked.filter((u) => /splat|\.worker/.test(u))).toEqual([]);
+    const info = await load(name);
+    const count = (what: RegExp) => asked.filter((u) => what.test(u)).length;
+    expect(count(/lens3_import_splat_bg/)).toBe(importer ? 1 : 0);
+    expect(count(/lens3_import/)).toBe(importer ? 1 : 0);
+    expect(count(/splats\.worker/)).toBe(1);
+    expect(info).toMatchObject({
+      ...{ format, unit: !importer, splats: 7 },
+      ...{ points: 0, triangles: 0, ignored: [], missing: [] },
+    });
+    for (const [side, want] of [
+      ["min", [-1, -1, -0.5]],
+      ["max", [1, 2, 0.5]],
+    ] as const)
+      for (const [i, v] of want.entries()) expect(info?.[side][i]).toBeCloseTo(v, 2);
+
+    // The four corners, the middle, and on both sides of the long one
+    const along = [0.35 * Math.cos(Math.PI / 6), 0.35 * Math.sin(Math.PI / 6)] as const;
+    const spots: [number, number][] = [
+      ...([
+        [-1, 1],
+        [1, 1],
+        [-1, -1],
+        [1, -1],
+        [0, 0],
+        [0, 2],
+      ] as [number, number][]),
+      ...([
+        [along[0], 2 + along[1]],
+        [along[0], 2 - along[1]],
+      ] as [number, number][]),
+    ];
+    const seen = {
+      front: await splatColors(page, 1, spots),
+      back: await splatColors(page, -1, spots),
+    };
+    const grey = [128, 128, 128];
+    const corners = [
+      [255, 0, 0],
+      [0, 255, 0],
+      [0, 0, 255],
+      [255, 255, 255],
+    ];
+    for (const [side, middle] of [
+      ["front", [255, 255, 0]],
+      ["back", [128, 0, 255]],
+    ] as const) {
+      for (const [i, color] of [...corners, middle].entries())
+        expect(
+          near(seen[side][i], color, Math.max(4, most ?? 0)),
+          `${side} ${i} ${seen[side][i]}`,
+        ).toBe(true);
+      expect(near(seen[side][6], grey, 10), `along, ${side}`).toBe(false);
+      expect(near(seen[side][7], grey, 3), `across, ${side} ${seen[side][7]}`).toBe(true);
+    }
+    // Its color changes with the direction in the same way in every format that can say so.
+    expect(near(seen.front[5], seen.back[5], 20)).toBe(most === undefined);
+    if (most === undefined) return;
+    await load("splats.glb");
+    for (const side of [1, -1] as const) {
+      const [want] = await splatColors(page, side, [[0, 2]]);
+      const own = seen[side === 1 ? "front" : "back"][5];
+      expect(near(own, want, most), `${own} and ${want}`).toBe(true);
+    }
+  });
+}
+
+test("brings splats into order again while the camera moves", async ({ page }) => {
+  await page.evaluate(() => window.page.viewer.load("splats.spz"));
+  const middle = (z: number) =>
+    page.evaluate((z) => {
+      const { viewer, colors } = window.page;
+      viewer.setCamera({ eye: [0, 0, z], target: [0, 0, 0], fov: 45, near: 0.1, far: 100 });
+      return colors([[0.5, 0.5]])[0];
+    }, z);
+  await expect.poll(() => middle(8)).toMatch(/^25\d,25\d,\d$/);
+  await expect.poll(() => middle(-8)).toMatch(/^12\d,\d,25\d$/);
+});
+
+test("has a reason for splats that it cannot show, and keeps the model", async ({ page }) => {
+  await page.evaluate(() => window.page.viewer.load("quad.glb"));
+  const reasons = await page.evaluate(async () => {
+    const { viewer, folder, code } = window.page;
+    const out: string[] = [];
+    for (const name of [
+      "splats.ply",
+      "splats-packed.ply",
+      "splats.splat",
+      "splats.spz",
+      "splats-4.spz",
+    ]) {
+      const bytes = await folder(name).read();
+      const half = bytes?.slice(0, bytes.length - 60);
+      out.push(await code(viewer.load({ name, read: async () => half })));
+    }
+    return out;
+  });
+  expect(reasons).toEqual(["truncated", "truncated", "truncated", "truncated", "truncated"]);
+  expect(await quarters(page)).toEqual([RED, GREEN, BLUE, WHITE, GREY]);
+});
+
+test("puts a 3MF together with its colors", async ({ page }) => {
+  const info = await page.evaluate(() => window.page.viewer.load("tube-colors.3mf"));
+  expect(info).toMatchObject({ format: "3MF", unit: true, triangles: 36, ignored: [] });
+});
+
+test("stops an importer, and the later model wins", async ({ page }) => {
+  await page.context().route(/lens3_import_fbx/, () => {});
+  const results = await page.evaluate(async () => {
+    const { viewer, code } = window.page;
+    const stop = new AbortController();
+    const stopped = code(viewer.load("tube.fbx", { signal: stop.signal }));
+    setTimeout(() => stop.abort(), 100);
+    const first = await stopped;
+    const earlier = viewer.load("tube.fbx");
+    await new Promise((done) => setTimeout(done, 100));
+    const overtaken = code(earlier);
+    const later = await viewer.load("quad.glb");
+    return [first, await overtaken, later.triangles];
+  });
+  const stopped = expect.stringContaining("AbortError");
+  expect(results).toEqual([stopped, stopped, 2]);
+});
+
+test("opens files that a user chose, and bytes that are given a name", async ({ page }) => {
+  const found = await page.evaluate(async () => {
+    const { viewer, code } = window.page;
+    const file = async (name: string) => new File([await (await fetch(name)).blob()], name);
+    const [obj, mtl, png] = [
+      await file("tube.obj"),
+      await file("tube.mtl"),
+      await file("tube.png"),
+    ];
+    const alone = await viewer.load(obj);
+    const list = new DataTransfer();
+    for (const f of [png, mtl, obj]) list.items.add(f);
+    const all = await viewer.load(list.files);
+    const points = new Uint8Array(await (await file("tube.xyz")).arrayBuffer());
+    const named = await viewer.load(points, { name: "scan.xyz" });
+    return {
+      alone: [alone.format, alone.missing.length > 0, alone.images.length],
+      all: [all.format, all.missing, all.images.map((i) => i.state)],
+      nameless: await code(viewer.load(new Blob([points]))),
+      named: [named.format, named.points > 0],
+    };
+  });
+  expect(found).toEqual({
+    alone: ["OBJ", true, 0],
+    all: ["OBJ", [], ["shown"]],
+    nameless: "format",
+    named: ["XYZ", true],
+  });
+});
+
+test("does nothing after it was disposed, and says so when asked to load", async ({ page }) => {
+  const found = await page.evaluate(async () => {
+    const { Viewer, code } = window.page;
+    const viewer = new Viewer(document.createElement("canvas"));
+    await viewer.load("quad.glb");
+    const loading = code(viewer.load("tube.glb"));
+    viewer.dispose();
+    viewer.dispose();
+    viewer.fit();
+    viewer.resize(10, 10);
+    viewer.render();
+    const image = await viewer.toBlob().catch((e: unknown) => String(e));
+    return [viewer.disposed, await loading, await code(viewer.load("quad.glb")), image];
+  });
+  const gone = expect.stringContaining("InvalidStateError");
+  expect(found).toEqual([true, gone, gone, gone]);
+});
+
+test("a load that waits for the GPU ends when the viewer is disposed or told to stop", async ({
+  page,
+}) => {
+  const found = await page.evaluate(async () => {
+    const { Viewer, code } = window.page;
+    const wait = (time: number) => new Promise((done) => setTimeout(done, time));
+    const lost = async () => {
+      const viewer = new Viewer(document.createElement("canvas"));
+      await viewer.load("quad.glb");
+      const gone = new Promise((done) => viewer.addEventListener("lost", done, { once: true }));
+      viewer.canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext();
+      await gone;
+      return viewer;
+    };
+    const one = await lost();
+    const disposed = code(one.load("tube.glb"));
+    await wait(300);
+    one.dispose();
+
+    const two = await lost();
+    const stop = new AbortController();
+    const stopped = code(two.load("tube.glb", { signal: stop.signal }));
+    await wait(300);
+    stop.abort();
+    const out = [await disposed, await stopped];
+    two.dispose();
+    return out;
+  });
+  expect(found).toEqual([
+    expect.stringContaining("InvalidStateError"),
+    expect.stringContaining("AbortError"),
+  ]);
+});
+
+test("a signal that has stopped already does not end the load that is running", async ({
+  page,
+}) => {
+  const found = await page.evaluate(async () => {
+    const { viewer, code } = window.page;
+    const running = viewer.load("tube.fbx");
+    const stopped = await code(viewer.load("quad.glb", { signal: AbortSignal.abort() }));
+    return [stopped, (await running).format];
+  });
+  expect(found).toEqual([expect.stringContaining("AbortError"), "FBX 7.4"]);
+});
+
+test("a file that never comes does not keep a load from ending", async ({ page }) => {
+  const found = await page.evaluate(async () => {
+    const { viewer, code } = window.page;
+    const never = { name: "a.glb", read: () => new Promise<undefined>(() => {}) };
+    const stop = new AbortController();
+    const stopped = code(viewer.load(never, { signal: stop.signal }));
+    stop.abort();
+    const overtaken = code(viewer.load(never));
+    const crash = new AbortController();
+    const crashed = code(viewer.load(never, { signal: crash.signal }));
+    crash.abort(new WebAssembly.RuntimeError("not a crash"));
+    await crashed;
+    const info = await viewer.load("quad.glb");
+    return [await stopped, await overtaken, info.triangles];
+  });
+  const aborted = expect.stringContaining("AbortError");
+  expect(found).toEqual([aborted, aborted, 2]);
+});
+
+test("an image that never comes does not keep a load from ending", async ({ page }) => {
+  const found = await page.evaluate(async () => {
+    const { viewer, folder, code } = window.page;
+    const from = folder("outside/outside.gltf");
+    let asked = Promise.withResolvers<void>();
+    const read = (name?: string) => {
+      if (!name?.endsWith(".png")) return from.read(name);
+      asked.resolve();
+      return new Promise<undefined>(() => {});
+    };
+    const stop = new AbortController();
+    const stopped = viewer.load({ name: "outside.gltf", read }, { signal: stop.signal });
+    await asked.promise;
+    stop.abort();
+    const first = (await stopped).images.map((i) => i.state);
+    asked = Promise.withResolvers<void>();
+    const overtaken = code(viewer.load({ name: "outside.gltf", read }));
+    await asked.promise;
+    await viewer.load("quad.glb");
+    return [first, await overtaken];
+  });
+  expect(found).toEqual([["missing"], expect.stringContaining("AbortError")]);
+});
+
+test("the importers can come when the first model needs one", async ({ page }) => {
+  const found = await page.evaluate(async () => {
+    const { Viewer, code } = window.page;
+    let asked = 0;
+    const importers = () => {
+      asked += 1;
+      throw new Error("offline");
+    };
+    const viewer = new Viewer(document.createElement("canvas"), { importers });
+    const glb = await code(viewer.load("quad.glb"));
+    const obj = [await code(viewer.load("tube.obj")), await code(viewer.load("tube.obj"))];
+    viewer.dispose();
+    let given = 0;
+    const none = new Viewer(document.createElement("canvas"), {
+      importers: async () => {
+        given += 1;
+        return [];
+      },
+    });
+    const twice = [await code(none.load("tube.obj")), await code(none.load("tube.obj"))];
+    none.dispose();
+    return [glb, obj, asked, twice, given];
+  });
+  expect(found).toEqual(["opened", ["part", "part"], 2, ["format", "format"], 1]);
+});
+
+test("the later importer of a format is used, and one that cannot start is a missing part", async ({
+  page,
+}) => {
+  const found = await page.evaluate(async () => {
+    const { Viewer, code } = window.page;
+    const asked: string[] = [];
+    const importer = (name: string) => ({
+      formats: ["obj" as const],
+      start(): Worker {
+        asked.push(name);
+        throw new Error("workers are not allowed here");
+      },
+    });
+    const canvas = document.createElement("canvas");
+    const viewer = new Viewer(canvas, { importers: [importer("first"), importer("second")] });
+    const failed = await code(viewer.load("tube.obj"));
+    viewer.dispose();
+    return [failed, asked];
+  });
+  expect(found).toEqual(["part", ["second"]]);
+});
+
+test("names a format that has no importer", async ({ page }) => {
+  const found = await page.evaluate(async () => {
+    const viewer = new window.page.Viewer(document.createElement("canvas"));
+    const e = await viewer.load("tube.fbx").catch((e: unknown) => e);
+    viewer.dispose();
+    return e instanceof Error && "code" in e && "format" in e ? [e.code, e.format] : String(e);
+  });
+  expect(found).toEqual(["format", "fbx"]);
+});
+
+test("says when a decoder cannot be loaded, and works when it can", async ({ page }) => {
+  const open = (name: string) =>
+    page.evaluate((name) => window.page.code(window.page.viewer.load(name)), name);
+  await open("quad.glb");
+  await page.context().route(/draco_bg|basis_transcoder|import_fbx/, (r) => r.abort());
+  expect(await open("draco.glb")).toBe("part");
+  expect(await open("ktx2.glb")).toBe("part");
+  expect(await open("tube.fbx")).toBe("part");
+  // The model before it is still there.
+  expect(await quarters(page)).toEqual([RED, GREEN, BLUE, WHITE, GREY]);
+  await page.context().unroute(/draco_bg|basis_transcoder|import_fbx/);
+  expect(await open("draco.glb")).toBe("opened");
+});
+
+test("shows the shape without its image, and names the file", async ({ page }) => {
+  const image = "images/four colors.png";
+  const load = (hidden: string[]) =>
+    page.evaluate((hidden) => {
+      const { viewer, folder } = window.page;
+      return viewer.load(folder("outside/outside.gltf", hidden));
+    }, hidden);
+  expect(await load([image])).toMatchObject({ triangles: 2, missing: [image] });
+  const [corner, , , , outside] = await quarters(page);
+  expect(corner).not.toBe(GREY);
+  expect(corner).not.toBe(RED);
+  expect(outside).toBe(GREY);
+  expect(await load([])).toMatchObject({ missing: [], files: 3 });
+  expect(await quarters(page)).toEqual([RED, GREEN, BLUE, WHITE, GREY]);
+});
+
+/** The four colors as a TGA, in one of the ways that programs write it */
+function tga(way: "plain" | "packed" | "palette"): number[] {
+  const colors = [RED, GREEN, BLUE, WHITE].map((c) => c.split(",").map(Number).reverse());
+  const size = 16;
+  // A palette of 24 bits, or points of 32. Only the packed kind starts at the top.
+  const kinds = { plain: [0, 2], packed: [0, 10], palette: [1, 1] };
+  const [own, kind] = kinds[way] as [number, number];
+  const head = [0, own, kind, 0, 0, own * 4, 0, own * 24, 0, 0, 0, 0, size, 0, size, 0];
+  const out = [...head, own ? 8 : 32, way === "packed" ? 32 : 0, ...(own ? colors.flat() : [])];
+  for (let y = 0; y < size; y++) {
+    const lower = way === "packed" ? y >= size / 2 : y < size / 2;
+    for (const i of lower ? [2, 3] : [0, 1]) {
+      // The last number says how clear it is, but the head does not know of it.
+      const point = [...(colors[i] ?? []), 0];
+      if (way === "packed") out.push(128 + size / 2 - 1, ...point);
+      else for (let x = 0; x < size / 2; x++) out.push(...(own ? [i] : point));
+    }
+  }
+  return out;
+}
+
+for (const way of ["plain", "packed", "palette"] as const) {
+  test(`shows a TGA image that is ${way}`, async ({ page }) => {
+    const load = (bytes: number[]) =>
+      page.evaluate(async (bytes) => {
+        const { viewer, folder } = window.page;
+        const from = folder("outside/outside.gltf");
+        const text = new TextDecoder().decode(await from.read());
+        const model = new TextEncoder().encode(text.replace(/"[^"]*\.png"/, '"a.tga"'));
+        const read = async (name?: string) =>
+          name === undefined ? model : name === "a.tga" ? new Uint8Array(bytes) : from.read(name);
+        return viewer.load({ name: "a.gltf", read });
+      }, bytes);
+    const info = await load(tga(way));
+    expect(info?.images).toMatchObject([{ type: "tga", state: "shown", width: 16, height: 16 }]);
+    expect(await quarters(page)).toEqual([RED, GREEN, BLUE, WHITE, GREY]);
+    expect((await load(tga(way).slice(0, 60)))?.images).toMatchObject([{ state: "broken" }]);
+  });
+}
+
+test("has a reason for everything it cannot show", async ({ page }) => {
+  const reasons = await page.evaluate(async () => {
+    const { viewer, folder, code } = window.page;
+    const glb = await folder("quad.glb").read();
+    if (!glb) return [];
+    return [
+      await code(viewer.load(folder("outside/outside.gltf", ["outside.bin"]))),
+      await code(viewer.load(glb.slice(0, 700))),
+      await code(viewer.load(new TextEncoder().encode("solid thing"))),
+      await code(viewer.load(new TextEncoder().encode('{"asset":{"version":"1.0"}}'))),
+      await code(viewer.load(new TextEncoder().encode('{"asset":{"version":"2.0"}}'))),
+      await code(viewer.load({ name: "gone.glb", read: async () => undefined })),
+    ];
+  });
+  expect(reasons).toEqual([
+    "missing outside.bin",
+    "truncated",
+    "format",
+    "version",
+    "empty",
+    "read",
+  ]);
+});
+
+test("refuses a small file that asks for all memory, and opens the next one", async ({ page }) => {
+  const found = await page.evaluate(async () => {
+    const { viewer, folder, code } = window.page;
+    // Accessors without data stand for zeros: these 400 bytes ask for 3.6 GB.
+    const zeros = { componentType: 5126, count: 80_000_000, type: "VEC3" };
+    const wide = { componentType: 5126, count: 60_000_000, type: "VEC4" };
+    const attributes = { POSITION: 0, NORMAL: 0, COLOR_0: 1, JOINTS_0: 1, WEIGHTS_0: 1 };
+    const file = {
+      asset: { version: "2.0" },
+      accessors: [zeros, wide],
+      meshes: [{ primitives: [{ attributes }] }],
+      nodes: [{ mesh: 0 }],
+    };
+    const started = performance.now();
+    const reason = await code(viewer.load(new TextEncoder().encode(JSON.stringify(file))));
+    const took = performance.now() - started;
+    const next = await viewer.load(folder("quad.glb"));
+    return { reason, took, triangles: next?.triangles };
+  });
+  expect(found).toMatchObject({ reason: "too-large", triangles: 2 });
+  expect(found.took).toBeLessThan(1000);
+});
+
+test("does not decode a small BMP that says it is huge", async ({ page }) => {
+  const found = await page.evaluate(async () => {
+    const { viewer, folder } = window.page;
+    // Packed, and it ends at once: 1078 bytes for what would be 3.6 GB
+    const image = new Uint8Array(1080);
+    const view = new DataView(image.buffer);
+    image.set([0x42, 0x4d]);
+    const side = 30_000;
+    for (const [at, v] of [
+      [2, 1080],
+      [10, 1078],
+      [14, 40],
+      [18, side],
+      [22, side],
+      [26, 1 | (8 << 16)],
+      [30, 1],
+      [34, 2],
+    ] as const)
+      view.setUint32(at, v, true);
+    image[1079] = 1;
+    const { read } = folder("outside/outside.gltf");
+    const started = performance.now();
+    const info = await viewer.load({
+      name: "outside.gltf",
+      read: async (name) => (name?.endsWith(".png") ? image : read(name)),
+    });
+    return { images: info.images, took: performance.now() - started };
+  });
+  expect(found.images).toMatchObject([{ type: "bmp", state: "broken" }]);
+  expect(found.took).toBeLessThan(2000);
+});
+
+test("does not decode a small PNG that says it is huge", async ({ page }) => {
+  const found = await page.evaluate(async () => {
+    const { viewer, folder } = window.page;
+    const crc = (bytes: Uint8Array) => {
+      let c = ~0;
+      for (const b of bytes) {
+        c ^= b;
+        for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+      }
+      return ~c >>> 0;
+    };
+    const chunk = (type: string, data: Uint8Array) => {
+      const out = new Uint8Array(12 + data.length);
+      const view = new DataView(out.buffer);
+      view.setUint32(0, data.length);
+      out.set(new TextEncoder().encode(type), 4);
+      out.set(data, 8);
+      view.setUint32(8 + data.length, crc(out.subarray(4, 8 + data.length)));
+      return out;
+    };
+    const side = 24000;
+    const head = new Uint8Array(13);
+    new DataView(head.buffer).setUint32(0, side);
+    new DataView(head.buffer).setUint32(4, side);
+    head.set([1, 0, 0, 0, 0], 8);
+    const rows = new Blob([new Uint8Array(side * (1 + side / 8))]);
+    const packed = rows.stream().pipeThrough(new CompressionStream("deflate"));
+    const data = new Uint8Array(await new Response(packed).arrayBuffer());
+    const png = new Uint8Array(
+      await new Blob([
+        new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
+        chunk("IHDR", head),
+        chunk("IDAT", data),
+        chunk("IEND", new Uint8Array()),
+      ]).arrayBuffer(),
+    );
+    const from = folder("outside/outside.gltf");
+    const read = async (name?: string) => (name?.endsWith(".png") ? png : from.read(name));
+    const started = performance.now();
+    const info = await viewer.load({ name: "a.gltf", read });
+    return { images: info?.images, took: performance.now() - started, size: png.length };
+  });
+  expect(found.images).toMatchObject([{ type: "png", state: "broken" }]);
+  expect(found.size).toBeLessThan(200_000);
+  expect(found.took).toBeLessThan(2000);
+});
+
+test("counts what a strip turns into before it takes the memory", async ({ page }) => {
+  const reason = await page.evaluate(async () => {
+    const { viewer, code } = window.page;
+    const file = {
+      asset: { version: "2.0" },
+      accessors: [
+        { componentType: 5126, count: 3, type: "VEC3" },
+        { componentType: 5125, count: 90_000_000, type: "SCALAR" },
+      ],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1, mode: 5 }] }],
+      nodes: [{ mesh: 0 }],
+    };
+    return code(viewer.load(new TextEncoder().encode(JSON.stringify(file))));
+  });
+  expect(reason).toBe("too-large");
+});
+
+test("after the WASM has stopped, nothing calls it and every load says so", async ({ page }) => {
+  const found = await page.evaluate(async () => {
+    const { viewer, folder, code } = window.page;
+    await viewer.load(folder("moves.glb"));
+    const model = new TextEncoder().encode(
+      JSON.stringify({
+        asset: { version: "2.0" },
+        buffers: [{ uri: "a.bin", byteLength: 4 }],
+        bufferViews: [{ buffer: 0, byteLength: 4 }],
+      }),
+    );
+    const failing = (error: Error) => ({
+      name: "a.gltf",
+      read: async (name?: string) => {
+        if (name) throw error;
+        return model;
+      },
+    });
+    const other = new window.page.Viewer(document.createElement("canvas"));
+    await other.load("quad.glb");
+    const told: unknown[] = [];
+    other.addEventListener("error", (e) => told.push((e as CustomEvent).detail.code));
+    const said = await code(viewer.load(failing(new Error("crashed: no"))));
+    const still = (await viewer.load(folder("moves.glb")))?.triangles;
+    const first = await code(viewer.load(failing(new WebAssembly.RuntimeError("unreachable"))));
+    viewer.resize(300, 200);
+    viewer.rotate(0.1, 0.1);
+    viewer.fit();
+    viewer.seek(0);
+    viewer.setBackground(0xffffff);
+    viewer.render();
+    const again = await code(viewer.load(folder("quad.glb")));
+    other.render();
+    const others = [...told, await code(other.load("quad.glb"))];
+    try {
+      new window.page.Viewer(document.createElement("canvas"));
+    } catch (e) {
+      others.push((e as { code?: string }).code);
+    }
+    return { said, still: still !== undefined, first, again, playing: viewer.playing, others };
+  });
+  expect(found).toEqual({
+    said: "broken",
+    still: true,
+    first: "crashed",
+    again: "crashed",
+    playing: false,
+    others: ["crashed", "crashed", "crashed"],
+  });
+});
+
+test("does not ask other servers for files", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (r) => asked.push(r.url()));
+  const info = await page.evaluate(async () => {
+    const { viewer, folder } = window.page;
+    const file = await folder("data.gltf").read();
+    const model = JSON.parse(new TextDecoder().decode(file));
+    model.images = [{ uri: "https://example.com/a.png" }];
+    return viewer.load({
+      name: "a.gltf",
+      read: async (name) => (name ? undefined : new TextEncoder().encode(JSON.stringify(model))),
+    });
+  });
+  expect(info?.missing).toEqual(["https://example.com/a.png"]);
+  expect(asked.filter((u) => u.includes("example.com"))).toEqual([]);
+});
+
+test("follows a server to the model, but not to the files that the model names", async ({
+  page,
+}) => {
+  const info = await page.evaluate(() => window.page.viewer.load("moved/outside/outside.gltf"));
+  const image = "images/four colors.png";
+  expect(info).toMatchObject({ triangles: 2, missing: [image], redirected: [image] });
+  // What the server saw. The browser also lists requests that it did not make.
+  expect(await (await page.request.get("/new")).json()).toEqual(["/outside/outside.gltf"]);
+});
+
+/** Where the five squares of moves.glb are drawn, by color: x and y in the world */
+const squares = (page: Page) =>
+  page.evaluate(() => {
+    const { viewer, colors } = window.page;
+    // 12 units wide and high, seen from far away so that there is almost no perspective
+    const fov = (Math.atan(6 / 1000) * 360) / Math.PI;
+    viewer.setCamera({ eye: [0, 0, 1000], target: [0, 0, 0], fov, near: 900, far: 1100 });
+    const step = 0.1;
+    const grid: [number, number][] = [];
+    const at: [number, number][] = [];
+    for (let y = -2; y < 4; y += step) {
+      for (let x = -5.9; x < 5.9; x += step) {
+        at.push([x, y]);
+        grid.push([0.5 + x / 12, 0.5 - y / 12]);
+      }
+    }
+    const found = new Map<string, [number, number, number]>();
+    colors(grid).forEach((c, i) => {
+      const [sx, sy, n] = found.get(c) ?? [0, 0, 0];
+      const [x, y] = at[i] ?? [0, 0];
+      found.set(c, [sx + x, sy + y, n + 1]);
+    });
+    return Object.fromEntries([...found].map(([c, [x, y, n]]) => [c, [x / n, y / n]]));
+  });
+
+test("plays, stops and goes to a time", async ({ page }) => {
+  const animations = await page.evaluate(async () => {
+    const { viewer } = window.page;
+    await viewer.load("moves.glb");
+    return viewer.animations;
+  });
+  expect(animations).toEqual([
+    { name: "all", duration: 2 },
+    { name: "first only", duration: 1 },
+  ]);
+  const near = (got: number[] | undefined, [x, y]: [number, number]) => {
+    expect(Math.abs((got?.[0] ?? 99) - x)).toBeLessThan(0.1);
+    expect(Math.abs((got?.[1] ?? 99) - y)).toBeLessThan(0.1);
+  };
+  const state = () =>
+    page.evaluate(() => {
+      const { playing, time, animation } = window.page.viewer;
+      return { playing, time, animation };
+    });
+
+  // It plays by itself.
+  expect((await state()).playing).toBe(true);
+  await expect.poll(async () => (await state()).time).toBeGreaterThan(0.1);
+
+  await page.evaluate(() => {
+    window.page.viewer.pause();
+    window.page.viewer.seek(1.5);
+  });
+  expect(await state()).toEqual({ playing: false, time: 1.5, animation: 0 });
+  const at = await squares(page);
+  near(at["255,0,0"], [-4, 1.5]);
+  near(at["0,255,0"], [-2, 2]);
+  near(at["0,0,255"], [0, 2]);
+  near(at["255,255,0"], [2, 0]);
+  near(at["255,0,255"], [4.5, 1.5]);
+  await page.waitForTimeout(100);
+  expect((await state()).time).toBe(1.5);
+
+  await page.evaluate(() => {
+    window.page.viewer.play("first only");
+    window.page.viewer.pause();
+    window.page.viewer.seek(0.5);
+  });
+  expect((await state()).animation).toBe(1);
+  const second = await squares(page);
+  near(second["255,0,0"], [-4, 1.5]);
+  near(second["0,255,0"], [-2, 0]);
+});
+
+test("looks at the place where the animation puts the model", async ({ page }) => {
+  const [size, color] = await page.evaluate(async () => {
+    const { viewer, colors } = window.page;
+    const model = await (await fetch("data.gltf")).json();
+    // One key at 0 seconds: 100 m to the side
+    const bytes = new Uint8Array(new Float32Array([0, 100, 0, 0]).buffer);
+    const buffer = model.buffers.push({
+      uri: `data:application/octet-stream;base64,${btoa(String.fromCharCode(...bytes))}`,
+      byteLength: 16,
+    });
+    const view = model.bufferViews.push(
+      { buffer: buffer - 1, byteOffset: 0, byteLength: 4 },
+      { buffer: buffer - 1, byteOffset: 4, byteLength: 12 },
+    );
+    const input = model.accessors.push(
+      { bufferView: view - 2, componentType: 5126, count: 1, type: "SCALAR", min: [0], max: [0] },
+      { bufferView: view - 1, componentType: 5126, count: 1, type: "VEC3" },
+    );
+    const target = { node: 0, path: "translation" };
+    model.animations = [
+      {
+        samplers: [{ input: input - 2, output: input - 1 }],
+        channels: [{ sampler: 0, target }],
+      },
+    ];
+    const info = await viewer.load(new TextEncoder().encode(JSON.stringify(model)));
+    return [info && [info.min[0], info.max[0]], colors([[0.45, 0.45]])[0]];
+  });
+  // The size is the one of the file.
+  expect(size).toEqual([-1, 1]);
+  expect(color).not.toBe(GREY);
+});
+
+test("keeps the view, the animation and the time for a new version", async ({ page }) => {
+  const [before, after] = await page.evaluate(async () => {
+    const { viewer } = window.page;
+    await viewer.load("moves.glb");
+    viewer.play("first only");
+    viewer.pause();
+    viewer.seek(0.25);
+    viewer.rotate(0.4, 0.2);
+    viewer.zoom(0.7);
+    const state = () => [viewer.camera, viewer.animation, viewer.time, viewer.playing];
+    const before = state();
+    await viewer.load("moves.glb", { keep: true });
+    return [before, state()];
+  });
+  expect(after).toEqual(before);
+});
+
+test("comes back after the GPU context was lost", async ({ page }) => {
+  const shot = () => page.evaluate(() => window.page.viewer.toDataURL());
+  const lose = () =>
+    page.evaluate(async () => {
+      const { viewer } = window.page;
+      const context = viewer.canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context");
+      const event = (name: "lost" | "restored") =>
+        new Promise<void>((resolve) => {
+          viewer.addEventListener(name, () => resolve(), { once: true });
+        });
+      const [lost, restored] = [event("lost"), event("restored")];
+      context?.loseContext();
+      await lost;
+      // The browser gives nothing back before the event is over.
+      await new Promise((done) => setTimeout(done, 50));
+      context?.restoreContext();
+      await restored;
+    });
+  for (const name of [
+    "ktx2.glb",
+    "moves.glb",
+    "bones.glb",
+    "draco.glb",
+    "tube.fbx",
+    "tube.usdz",
+    "tube.bvh",
+    "splats.glb",
+    "splats.ply",
+  ]) {
+    await page.evaluate(async (name) => {
+      const { viewer } = window.page;
+      await viewer.load(name);
+      viewer.pause();
+      viewer.seek(0.5);
+      viewer.setGrid({ size: 4, divisions: 4 });
+      viewer.rotate(0.5, 0.1);
+    }, name);
+    const before = await shot();
+    await lose();
+    expect(await shot(), name).toBe(before);
+  }
+});
+
+test("the mouse and the keys move the camera", async ({ page }) => {
+  await page.evaluate(() => window.page.viewer.load("quad.glb"));
+  const canvas = page.locator("canvas");
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error("no canvas");
+  const [x, y] = [box.x + 100, box.y + 100];
+  const camera = () => page.evaluate(() => window.page.viewer.camera);
+  const drag = async (button: "left" | "right") => {
+    await page.mouse.move(x, y);
+    await page.mouse.down({ button });
+    await page.mouse.move(x + 40, y + 10);
+    await page.mouse.up({ button });
+  };
+  const start = await camera();
+  await drag("left");
+  const turned = await camera();
+  expect(turned.target).toEqual(start.target);
+  expect(turned.eye).not.toEqual(start.eye);
+  await drag("right");
+  expect((await camera()).target).not.toEqual(start.target);
+  await canvas.press("f");
+  expect((await camera()).target).toEqual(start.target);
+  await canvas.press("Shift+ArrowRight");
+  expect((await camera()).target).not.toEqual(start.target);
+  const far = (c: { eye: readonly number[] }) => Math.hypot(...c.eye);
+  await canvas.press("f");
+  const fitted = far(await camera());
+  await page.mouse.wheel(0, -200);
+  await expect.poll(async () => far(await camera())).toBeLessThan(fitted);
+});

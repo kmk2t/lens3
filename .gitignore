@@ -1,0 +1,8 @@
+node_modules/
+target/
+dist/
+pkg/
+.toolchain/
+.artifacts/
+.DS_Store
+__pycache__/

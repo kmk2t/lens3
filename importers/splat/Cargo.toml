@@ -1,0 +1,21 @@
+[package]
+name = "lens3-import-splat"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+lens3-glb-writer = { path = "../../crates/glb-writer" }
+lens3-packed-text = { path = "../../crates/packed-text" }
+lens3-splats = { path = "../../crates/splats" }
+ruzstd = { version = "0.9.1", default-features = false, features = ["std"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen.workspace = true
+
+[dev-dependencies]
+lens3-core = { path = "../../crates/core" }

@@ -1,0 +1,968 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#eceef0, #23272b);
+  --panel: light-dark(#fbfcfc, #2c3136);
+  --ink: light-dark(#1b2024, #edf0f2);
+  --muted: light-dark(#626b73, #a3adb5);
+  --line: light-dark(#d3d8dc, #424a51);
+  /* The empty part of the slider, which needs more contrast than a border */
+  --track: light-dark(#8b959d, #77828b);
+  --accent: light-dark(#1f6f8b, #74bfd8);
+  --on-accent: light-dark(#fff, #14242b);
+  --wash: light-dark(#e3eef2, #30444d);
+  --warn: light-dark(#8a5a00, #ffd58a);
+  --warn-bg: light-dark(#fff4dc, #453a24);
+  --bad: light-dark(#a3261b, #ffb4a8);
+  --bad-bg: light-dark(#fdeae7, #4b2b27);
+  --target: 32px;
+  font:
+    0.8125rem / 1.5 system-ui,
+    "Hiragino Kaku Gothic ProN",
+    "Noto Sans JP",
+    sans-serif;
+  @media (pointer: coarse) {
+    --target: 44px;
+  }
+}
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+/* biome-ignore-start lint/complexity/noImportantStyles: `hidden` wins over the display of a class. */
+[hidden] {
+  display: none !important;
+}
+/* biome-ignore-end lint/complexity/noImportantStyles: as above */
+.hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  overflow-wrap: break-word;
+}
+main {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto;
+  block-size: 100dvh;
+}
+
+/* The model */
+.stage {
+  position: relative;
+  min-inline-size: 0;
+  container: stage / inline-size;
+}
+canvas {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+/* It fills its place, which would cut off what is outside. */
+canvas:focus-visible {
+  outline-offset: -2px;
+}
+.stage[data-background="light"] canvas {
+  background: #eceef0;
+}
+.stage[data-background="dark"] canvas {
+  background: #23272b;
+}
+.stage[data-background="checker"] canvas {
+  background: repeating-conic-gradient(#c9ced2 0 25%, #fff 0 50%) 0 0 / 24px 24px;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button {
+  min-block-size: var(--target);
+  min-inline-size: var(--target);
+  padding: 5px 11px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  @media (hover: hover) {
+    &:not([aria-disabled="true"]):hover {
+      border-color: var(--accent);
+    }
+  }
+  &:is([aria-pressed="true"], [aria-expanded="true"]) {
+    border-color: var(--accent);
+    background: var(--wash);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  &.primary {
+    padding: 8px 20px;
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+  }
+  &[aria-disabled="true"] {
+    opacity: 0.45;
+    cursor: default;
+  }
+}
+/* Without colors, only the border can tell what is on. */
+@media (forced-colors: active) {
+  button:is([aria-pressed="true"], [aria-expanded="true"]),
+  .tools:has(:popover-open) [data-do="menu"] {
+    border: 3px solid Highlight;
+  }
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.tools {
+  position: absolute;
+  inset-block-start: max(12px, env(safe-area-inset-top));
+  inset-inline-end: 12px;
+  display: flex;
+  gap: 6px;
+}
+.unsaved {
+  align-self: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.language {
+  position: absolute;
+  inset-block-start: max(12px, env(safe-area-inset-top));
+  inset-inline-end: 12px;
+}
+
+/* Questions */
+dialog {
+  inline-size: min(420px, 100dvw - 24px);
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--ink);
+  &:modal {
+    overscroll-behavior: contain;
+  }
+  &::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background: rgb(0 0 0 / 40%);
+  }
+  & h1 {
+    margin: 0;
+    font-size: 1rem;
+    text-wrap: balance;
+  }
+  & p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+  & output {
+    display: block;
+    margin-block-start: 8px;
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+  }
+}
+/* All three fit in one row of a phone. */
+.answers {
+  gap: 6px;
+  margin-block-start: 16px;
+  & button {
+    padding-inline: 12px;
+  }
+}
+/* Not in the narrowest one: there they are one under the other, not two and one. */
+@media (width <= 360px) {
+  .answers {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+.units {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  margin-block-start: 8px;
+  & label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-block-size: var(--target);
+    cursor: pointer;
+  }
+  & input {
+    inline-size: 18px;
+    block-size: 18px;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+}
+
+/* Before anything is open */
+.empty {
+  position: absolute;
+  inset: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  border: 2px dashed var(--line);
+  border-radius: 16px;
+  text-align: center;
+  & h1 {
+    margin: 0;
+    font-size: 1.375rem;
+    line-height: 1.4;
+    text-wrap: balance;
+  }
+  & p {
+    margin: 0;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+  & .kinds {
+    color: var(--muted);
+    font-size: 0.875rem;
+    & summary {
+      inline-size: fit-content;
+      min-block-size: var(--target);
+      margin-inline: auto;
+      align-content: center;
+      cursor: pointer;
+    }
+  }
+  & .row {
+    justify-content: center;
+  }
+}
+.stage.over::after {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border: 3px solid var(--accent);
+  border-radius: 16px;
+  pointer-events: none;
+}
+[data-screen="empty"] :is(.tools, aside),
+[data-screen="model"] :is(.empty, .language) {
+  display: none;
+}
+
+/* What is missing, what went wrong */
+.notes {
+  position: absolute;
+  inset-block-start: 60px;
+  inset-inline: 12px;
+  display: grid;
+  gap: 8px;
+  max-inline-size: 460px;
+  pointer-events: none;
+}
+[data-screen="empty"] .notes {
+  inset-block-start: 36px;
+  inset-inline: 36px;
+}
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  pointer-events: auto;
+  &:empty {
+    display: none;
+  }
+  & div {
+    flex: 1 1 8em;
+    min-inline-size: 0;
+    max-block-size: 9lh;
+    overflow-y: auto;
+  }
+  & b {
+    display: block;
+    text-wrap: balance;
+  }
+  & span {
+    overflow-wrap: anywhere;
+  }
+}
+/* A phone has no room for a sentence next to the buttons: they go under it, together. */
+@container stage (inline-size <= 600px) {
+  .note:is(#error, #changed, #missing) > div {
+    flex-basis: 100%;
+  }
+}
+#error {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+#loading,
+#saved {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+/* The animation */
+.player {
+  position: absolute;
+  inset-inline: 12px;
+  inset-block-end: max(12px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+#play {
+  flex: none;
+  display: grid;
+  place-items: center;
+  & span {
+    inline-size: 10px;
+    block-size: 11px;
+    background: currentcolor;
+    forced-color-adjust: none;
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+  &[data-playing] span {
+    clip-path: polygon(0 0, 38% 0, 38% 100%, 62% 100%, 62% 0, 100% 0, 100% 100%, 0 100%);
+  }
+}
+.animations {
+  display: flex;
+  gap: 8px;
+  max-inline-size: 60%;
+  /* Room for the outline of the focus */
+  padding: 3px;
+  margin: -3px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  & button {
+    flex: none;
+  }
+}
+.time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+input[type="range"] {
+  --thumb: 14px;
+  flex: 1;
+  min-inline-size: 40px;
+  block-size: var(--target);
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  @media (pointer: coarse) {
+    --thumb: 22px;
+  }
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  block-size: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--accent) var(--done, 0%),
+    var(--track) var(--done, 0%)
+  );
+}
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  inline-size: var(--thumb);
+  block-size: var(--thumb);
+  margin-block-start: calc((4px - var(--thumb)) / 2);
+  border-radius: 50%;
+  background: var(--accent);
+}
+input[type="range"]::-moz-range-track {
+  block-size: 4px;
+  border-radius: 2px;
+  background: var(--track);
+}
+input[type="range"]::-moz-range-progress {
+  block-size: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+input[type="range"]::-moz-range-thumb {
+  inline-size: var(--thumb);
+  block-size: var(--thumb);
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* The panel */
+aside {
+  display: flex;
+  flex-direction: column;
+  inline-size: 280px;
+  padding: 16px;
+  overflow-y: auto;
+  border-inline-start: 1px solid var(--line);
+  background: var(--panel);
+  & h2 {
+    margin: 20px 0 6px;
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  & > h2:first-child {
+    margin-block-start: 0;
+  }
+  & > dl,
+  & > div > dl {
+    margin: 0;
+    display: grid;
+    gap: 4px;
+  }
+  & dt {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  & dd {
+    flex: none;
+    max-inline-size: 65%;
+    margin: 0;
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+}
+#facts dt,
+#textures dt,
+#materials dd {
+  color: var(--muted);
+}
+.ignored:not(:empty) {
+  max-block-size: 14em;
+  overflow-y: auto;
+  margin-block-start: 16px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  overflow-wrap: anywhere;
+}
+#elsewhere:not(:empty) {
+  margin-block-start: 16px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.foot {
+  margin-block-start: auto;
+  padding-block-start: 20px;
+  gap: 6px;
+}
+
+.fact {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 10px;
+}
+#facts .fact dt {
+  flex: none;
+}
+#facts .fact dd {
+  max-inline-size: none;
+  margin-inline-start: auto;
+}
+
+/* Editing */
+#handles {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+  touch-action: none;
+  forced-color-adjust: none;
+  & .edge,
+  & .line,
+  & .hit {
+    fill: none;
+    stroke-linecap: round;
+  }
+  & .edge {
+    stroke: #fff;
+    stroke-width: 7;
+    opacity: 0.85;
+  }
+  & .line {
+    stroke-width: 3.5;
+  }
+  & .dots {
+    stroke-dasharray: 1 6;
+  }
+  & .leash {
+    stroke: #fff;
+    stroke-width: 1.5;
+    stroke-dasharray: 2 4;
+  }
+  & .knob {
+    stroke: #fff;
+    stroke-width: 2;
+  }
+  & .hit {
+    stroke: transparent;
+    stroke-width: 20;
+    pointer-events: stroke;
+    cursor: grab;
+    @media (pointer: coarse) {
+      stroke-width: 36;
+    }
+  }
+  /* As wide as the lines: the stroke is all there is of them. */
+  & circle.hit {
+    r: calc(10px / var(--small, 1));
+    fill: transparent;
+    stroke: none;
+    pointer-events: all;
+    @media (pointer: coarse) {
+      r: calc(18px / var(--small, 1));
+    }
+  }
+  &[data-pulled] {
+    pointer-events: all;
+    cursor: grabbing;
+    & .hit {
+      cursor: grabbing;
+    }
+  }
+  & .amount {
+    fill: #1b2024;
+    & text {
+      fill: #fff;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      text-anchor: middle;
+    }
+  }
+}
+body:not([data-editing]) :is(.tools.editing, #edit),
+[data-editing] :is(.tools:not(.editing), #info) {
+  display: none;
+}
+#edit {
+  & p {
+    margin-block: 16px 0;
+    text-wrap: pretty;
+    &:empty {
+      display: none;
+    }
+  }
+  & .hint {
+    margin-block-start: 12px;
+    color: var(--muted);
+  }
+  & .ignored {
+    white-space: pre-line;
+  }
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 2px;
+  /* After the name that it deletes, so that the rows above it are as wide as the panel. */
+  & .danger {
+    flex: none;
+    color: var(--bad);
+    inline-size: auto;
+    margin-inline-start: auto;
+  }
+}
+#edit[inert] {
+  opacity: 0.5;
+}
+.path {
+  display: contents;
+  & > :last-child {
+    margin-inline-end: 6px;
+  }
+  & button {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-inline-size: 0;
+}
+.three {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  & button {
+    border-block-end: 3px solid var(--axis);
+  }
+}
+.numbers {
+  & label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  & input {
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: var(--target);
+    padding: 5px 8px;
+    border: 1px solid var(--track);
+    border-radius: 7px;
+    background: var(--bg);
+    color: var(--ink);
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    appearance: textfield;
+    &::-webkit-inner-spin-button {
+      display: none;
+    }
+    /* Safari on a tablet zooms in on smaller text. */
+    @media (pointer: coarse) {
+      font-size: 1rem;
+    }
+  }
+}
+.floor {
+  margin-block-start: 10px;
+}
+.parts {
+  & ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  & button {
+    inline-size: 100%;
+    overflow: hidden;
+    border-color: transparent;
+    text-align: start;
+    text-overflow: ellipsis;
+  }
+  & > button {
+    inline-size: auto;
+    margin-block-start: 6px;
+    border-color: var(--line);
+  }
+  & > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-block: 12px 4px;
+    & h2 {
+      margin: 0;
+    }
+  }
+  & .several {
+    inline-size: auto;
+    &:not([aria-pressed="true"]) {
+      border-color: var(--line);
+    }
+  }
+}
+.segment {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-block-end: 4px;
+  & button {
+    padding-inline: 6px;
+    border-radius: 7px 0 0 7px;
+    white-space: normal;
+    & + button {
+      margin-inline-start: -1px;
+      border-radius: 0 7px 7px 0;
+    }
+    /* Its border is over the one of the other. */
+    &[aria-pressed="true"] {
+      z-index: 1;
+    }
+  }
+}
+.material label {
+  display: grid;
+  grid-template-columns: 6.8em minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-block-size: calc(var(--target) + 4px);
+}
+input:is([type="color"], [type="checkbox"]) {
+  justify-self: end;
+}
+input[type="color"] {
+  inline-size: 56px;
+  block-size: var(--target);
+  padding: 3px;
+  border: 1px solid var(--track);
+  border-radius: 7px;
+  background: var(--panel);
+  cursor: pointer;
+}
+input[type="checkbox"] {
+  inline-size: 20px;
+  block-size: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.extra:popover-open {
+  position: fixed;
+  inset: calc(max(12px, env(safe-area-inset-top)) + var(--target) + 6px) 12px auto auto;
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 18%);
+  & button {
+    text-align: start;
+    &:not([aria-pressed="true"]) {
+      border-color: transparent;
+    }
+  }
+  @media (width > 640px) {
+    main:has(#info:not([hidden])) & {
+      inset-inline-end: 292px;
+    }
+  }
+}
+.tools:has(:popover-open) [data-do="menu"] {
+  border-color: var(--accent);
+  background: var(--wash);
+  color: var(--accent);
+}
+@container stage (inline-size > 720px) {
+  .extra:not(:popover-open) {
+    display: contents;
+  }
+  [data-do="menu"] {
+    display: none;
+  }
+}
+/* Where the row has no room for it, the image is saved from the menu. */
+.extra .narrow {
+  display: none;
+}
+@container stage (inline-size <= 360px) {
+  .tools > [data-do="save"] {
+    display: none;
+  }
+  .extra .narrow {
+    display: block;
+  }
+  .tools.editing button {
+    padding-inline: 8px;
+  }
+}
+.how {
+  margin: 0;
+  color: var(--muted);
+  text-wrap: pretty;
+  & > * {
+    display: block;
+  }
+  @media not (any-pointer: coarse) {
+    & :last-child {
+      display: none;
+    }
+  }
+  @media (any-pointer: coarse) and (not (any-pointer: fine)) {
+    & :first-child {
+      display: none;
+    }
+  }
+}
+/* Said once: over the model until the first move, and next to the facts after that. */
+@media (width > 640px) {
+  main:has(#how:not([hidden])) #info :is(h2:has(+ .how), .how) {
+    display: none;
+  }
+}
+#how {
+  position: absolute;
+  inset-inline: 12px;
+  inset-block-end: max(16px, env(safe-area-inset-bottom));
+  inline-size: fit-content;
+  max-inline-size: calc(100% - 24px);
+  margin-inline: auto;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--panel);
+  color: var(--ink);
+  text-align: center;
+  pointer-events: none;
+  [data-editing] &,
+  [data-screen="empty"] & {
+    display: none;
+  }
+  .stage:has(.player:not([hidden])) & {
+    inset-block-end: calc(max(12px, env(safe-area-inset-bottom)) + 64px);
+  }
+}
+.folds {
+  display: none;
+}
+
+/* A phone: the panel is a sheet at the bottom. */
+@media (width <= 640px) {
+  main {
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  }
+  .tools {
+    inset-inline-start: 12px;
+    justify-content: space-between;
+    &.editing [data-do="redo"] {
+      margin-inline-end: auto;
+    }
+    /* An arrow each, so that all four fit. The words are still there to be read out. */
+    &.editing :is([data-do="undo"], [data-do="redo"]) {
+      padding: 0;
+      font-size: 0;
+      &::before {
+        content: "";
+        display: block;
+        inline-size: 22px;
+        block-size: 22px;
+        margin: auto;
+        background: currentcolor;
+        forced-color-adjust: none;
+        mask:
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3'/%3E%3C/svg%3E")
+          center / contain no-repeat;
+      }
+    }
+    &.editing [data-do="redo"]::before {
+      scale: -1 1;
+    }
+  }
+  .unsaved {
+    position: absolute;
+    inset-block-start: calc(100% + 6px);
+    inset-inline-end: 0;
+  }
+  .notes,
+  [data-screen="empty"] .notes {
+    inset-block-start: calc(max(12px, env(safe-area-inset-top)) + var(--target) + 12px);
+    inset-inline: 12px;
+  }
+  .stage:has(.unsaved:not([hidden])) .notes {
+    inset-block-start: calc(max(12px, env(safe-area-inset-top)) + var(--target) + 40px);
+  }
+  aside {
+    inline-size: auto;
+    max-block-size: 40dvh;
+    padding: 12px 16px max(18px, env(safe-area-inset-bottom));
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--line);
+    & > h2:first-child,
+    & [data-detail],
+    & #materials,
+    & #textures {
+      display: none;
+    }
+  }
+  #edit {
+    max-block-size: 38dvh;
+  }
+  /* The sheet says it already. Its height stays as it is: the view does not jump at the first touch. */
+  main:has(#info:not([hidden])) #how {
+    display: none;
+  }
+  /* Where a row has room for it, it says that something was left out. */
+  @media (width > 360px) {
+    .path > :first-child:nth-last-child(n + 4)::after {
+      content: "… ›";
+      color: var(--muted);
+    }
+  }
+  /* Of a deep part, the group above it and the whole model are enough. */
+  .path > :nth-child(n + 2):nth-last-child(n + 3) {
+    display: none;
+  }
+  .folds {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 6px;
+    margin-block-start: 8px;
+    & > button {
+      padding-inline: 6px;
+      white-space: normal;
+    }
+  }
+  /* What is open adds to the sheet, under the name of the part and the button that deletes it. */
+  #edit:not([data-fold="parts"]) > .parts,
+  #edit:not([data-fold="numbers"]) > .numbers,
+  #edit:not([data-fold="details"]) > .paints,
+  #edit[data-fold="parts"] > :not(.head, .folds, .parts),
+  #edit[data-fold="numbers"] > .ignored,
+  #edit[data-fold="details"] > :is(.hint, h2, .three, .floor, .ignored) {
+    display: none;
+  }
+  #edit[data-fold] {
+    max-block-size: 45dvh;
+  }
+  #edit:is([data-fold="parts"], [data-fold="numbers"]) {
+    max-block-size: 55dvh;
+  }
+  .foot {
+    padding-block-start: 12px;
+  }
+}
+@container stage (inline-size <= 560px) {
+  .player {
+    flex-wrap: wrap;
+  }
+  .stage:has(.player:not([hidden])) #how {
+    inset-block-end: calc(max(12px, env(safe-area-inset-bottom)) + var(--target) * 2 + 36px);
+  }
+  .animations {
+    flex: 1 1 70%;
+    max-inline-size: none;
+  }
+  input[type="range"] {
+    flex-basis: 60%;
+  }
+}

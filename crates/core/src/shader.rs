@@ -1,0 +1,289 @@
+//! GLSL. The formulas follow MeshStandardMaterial of three.js (MIT).
+//! WebGL2 only (GLSL 300 es).
+
+pub const MAP: u32 = 1;
+pub const MR_MAP: u32 = 2;
+pub const NORMAL_MAP: u32 = 4;
+pub const EMISSIVE_MAP: u32 = 8;
+pub const AO_MAP: u32 = 16;
+pub const COLORS: u32 = 32;
+pub const DOUBLE_SIDED: u32 = 64;
+pub const FLAT: u32 = 128;
+pub const UNLIT: u32 = 256;
+pub const MASK: u32 = 512;
+pub const BLEND: u32 = 1024;
+/// The older workflow: a specular color and glossiness
+pub const SPECULAR: u32 = 2048;
+pub const SKIN: u32 = 4096;
+/// Some map is moved, scaled or turned, or uses the second set of coordinates.
+pub const PLACED: u32 = 8192;
+/// It reflects more than the 0.04 that every surface does.
+pub const METAL: u32 = 16384;
+/// Only a number, for what is under the pointer and for the line around a part
+pub const ID: u32 = 32768;
+
+/// The joint matrices are in a texture of this width, 4 texels each.
+pub const JOINTS_WIDTH: usize = 1024;
+/// The texture unit of the joints, after the maps
+pub const JOINTS_UNIT: u32 = 5;
+
+pub const FLAGS: [(u32, &str); 16] = [
+    (MAP, "MAP"),
+    (MR_MAP, "MR_MAP"),
+    (NORMAL_MAP, "NORMAL_MAP"),
+    (EMISSIVE_MAP, "EMISSIVE_MAP"),
+    (AO_MAP, "AO_MAP"),
+    (COLORS, "COLORS"),
+    (DOUBLE_SIDED, "DOUBLE_SIDED"),
+    (FLAT, "FLAT"),
+    (UNLIT, "UNLIT"),
+    (MASK, "MASK"),
+    (BLEND, "BLEND"),
+    (SPECULAR, "SPECULAR"),
+    (SKIN, "SKIN"),
+    (PLACED, "PLACED"),
+    (METAL, "METAL"),
+    (ID, "ID"),
+];
+
+pub const HEADER: &str = "#version 300 es\nprecision highp float;\n";
+
+pub const VERTEX: &str = "
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNormal;
+layout(location=2) in vec2 aUv;
+layout(location=3) in vec4 aColor;
+layout(location=4) in vec4 aJoints;
+layout(location=5) in vec4 aWeights;
+layout(location=6) in vec2 aUv1;
+uniform mat4 uModelView, uProj;
+uniform sampler2D uJoints;
+uniform int uFirstJoint;
+out vec3 vView;
+out vec3 vNormal;
+out vec2 vUv, vUv1;
+out vec4 vColor;
+#ifdef SKIN
+mat4 joint(float i) {
+  int at = (uFirstJoint + int(i)) * 4;
+  ivec2 p = ivec2(at % 1024, at / 1024);
+  return mat4(texelFetch(uJoints, p, 0), texelFetch(uJoints, p + ivec2(1, 0), 0),
+    texelFetch(uJoints, p + ivec2(2, 0), 0), texelFetch(uJoints, p + ivec2(3, 0), 0));
+}
+#endif
+void main() {
+  vec4 p = vec4(aPos, 1.0);
+  vec3 n = aNormal;
+#ifdef SKIN
+  mat4 m = joint(aJoints.x) * aWeights.x + joint(aJoints.y) * aWeights.y
+    + joint(aJoints.z) * aWeights.z + joint(aJoints.w) * aWeights.w;
+  p = m * p;
+  // The cofactors turn normals the right way also when a joint is scaled unevenly.
+  mat3 r = mat3(m);
+  mat3 c = mat3(cross(r[1], r[2]), cross(r[2], r[0]), cross(r[0], r[1]));
+  n = c * n * (dot(r[0], c[0]) < 0.0 ? -1.0 : 1.0);
+#endif
+  p = uModelView * p;
+  vView = -p.xyz;
+  mat3 v = mat3(uModelView);
+  mat3 d = mat3(cross(v[1], v[2]), cross(v[2], v[0]), cross(v[0], v[1]));
+  vNormal = d * n * (dot(v[0], d[0]) < 0.0 ? -1.0 : 1.0);
+  vUv = aUv;
+  vUv1 = aUv1;
+  vColor = aColor;
+  gl_PointSize = 3.0;
+  gl_Position = uProj * p;
+}";
+
+pub const FRAGMENT: &str = "
+in vec3 vView;
+in vec3 vNormal;
+in vec2 vUv, vUv1;
+in vec4 vColor;
+out vec4 outColor;
+uniform vec4 uColor;
+uniform vec3 uSpecular;
+uniform vec4 uParams; // metalness, roughness, cutoff, strength of the AO
+uniform vec4 uEmissive; // rgb, strength of the normal map
+uniform vec3 uSky, uGround, uUp, uSun, uSunDir;
+uniform sampler2D uMap, uMrMap, uNormalMap, uEmissiveMap, uAoMap;
+#ifdef PLACED
+// For every map: two columns of a matrix, then the offset and which coordinates it uses.
+uniform vec4 uTurn[5], uMove[5];
+vec2 place(int i) {
+  vec4 t = uTurn[i], m = uMove[i];
+  return mat2(t.xy, t.zw) * (m.z > 0.5 ? vUv1 : vUv) + m.xy;
+}
+#define UV(i) place(i)
+#else
+#define UV(i) vUv
+#endif
+const float PI = 3.141592653589793;
+float sq(float x) { return x * x; }
+float sat(float x) { return clamp(x, 0.0, 1.0); }
+vec3 srgb(vec3 c) {
+  return mix(pow(c, vec3(0.41666)) * 1.055 - 0.055, c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308))));
+}
+vec3 schlick(vec3 f0, float d) {
+  float f = exp2((-5.55473 * d - 6.98316) * d);
+  return f0 * (1.0 - f) + f;
+}
+// Share of reflection by roughness and angle. three.js has a 16x16 table; this is the approximation by Karis.
+vec2 dfg(float rough, float nv) {
+  vec4 r = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+  float a = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
+  return vec2(-1.04, 1.04) * a + r.zw;
+}
+void main() {
+  vec4 color = uColor;
+#ifdef MAP
+  color *= texture(uMap, UV(0));
+#endif
+#ifdef COLORS
+  color *= vColor;
+#endif
+#ifdef MASK
+  if (color.a < uParams.z) discard;
+#endif
+#ifndef BLEND
+  color.a = 1.0;
+#endif
+#ifdef ID
+  outColor = vec4(uSpecular, 1.0);
+#elif defined(UNLIT)
+  outColor = vec4(srgb(max(color.rgb, 0.0)), color.a);
+#else
+  float metal = uParams.x, rough = uParams.y;
+#ifdef SPECULAR
+  vec3 specular = uSpecular;
+#ifdef MR_MAP
+  vec4 sg = texture(uMrMap, UV(1));
+  specular *= sg.rgb;
+  rough *= sg.a;
+#endif
+  // Until here it was the glossiness.
+  rough = 1.0 - rough;
+#elif defined(MR_MAP)
+  vec4 mr = texture(uMrMap, UV(1));
+  metal *= mr.b;
+  rough *= mr.g;
+#endif
+#ifdef FLAT
+  vec3 n = normalize(cross(dFdx(-vView), dFdy(-vView)));
+#else
+  vec3 n = normalize(vNormal);
+#ifdef DOUBLE_SIDED
+  if (!gl_FrontFacing) n = -n;
+#endif
+#endif
+  vec3 dn = max(abs(dFdx(n)), abs(dFdy(n)));
+#ifdef NORMAL_MAP
+  // The tangents come from screen-space derivatives (TANGENT of glTF is not read).
+  vec3 q0 = dFdx(-vView), q1 = dFdy(-vView);
+  vec2 st = UV(2);
+  vec2 st0 = dFdx(st), st1 = dFdy(st);
+  vec3 q1p = cross(q1, n), q0p = cross(n, q0);
+  vec3 T = q1p * st0.x + q0p * st1.x, B = q1p * st0.y + q0p * st1.y;
+  float det = max(dot(T, T), dot(B, B));
+  float k = det == 0.0 ? 0.0 : inversesqrt(det);
+#ifdef DOUBLE_SIDED
+  if (!gl_FrontFacing) k = -k;
+#endif
+  vec3 m = texture(uNormalMap, st).xyz * 2.0 - 1.0;
+  // Green points up in glTF and the images are stored from the top, so B is flipped.
+  m.xy *= vec2(uEmissive.w, -uEmissive.w);
+  n = normalize(mat3(T * k, B * k, n) * m);
+#endif
+  rough = min(max(rough, 0.045) + max(max(dn.x, dn.y), dn.z), 1.0);
+
+  vec3 v = normalize(vView);
+  vec3 base = color.rgb;
+#ifdef SPECULAR
+  vec3 f0 = specular;
+  vec3 diffuse = base * (1.0 - max(max(f0.r, f0.g), f0.b));
+#else
+  vec3 diffuse = base * (1.0 - metal);
+  vec3 f0 = mix(vec3(0.04), base, metal);
+#endif
+  float nv = sat(dot(n, v));
+  vec2 fab = dfg(rough, nv);
+  float ess = fab.x + fab.y;
+
+  // The sun (directional light)
+  vec3 h = normalize(uSunDir + v);
+  float nl = sat(dot(n, uSunDir)), nh = sat(dot(n, h)), vh = sat(dot(v, h));
+  float a2 = sq(sq(rough));
+  float V = 0.5 / max(nl * sqrt(a2 + (1.0 - a2) * nv * nv) + nv * sqrt(a2 + (1.0 - a2) * nl * nl), 1e-6);
+  float D = a2 / (PI * sq(nh * nh * (a2 - 1.0) + 1.0));
+  vec3 light = nl * uSun;
+  vec3 outLight = light * schlick(f0, vh) * V * D * (1.0 + f0 * (1.0 / ess - 1.0));
+  outLight += light * diffuse / PI * (1.0 - schlick(vec3(0.04), vh));
+
+  // Light from the sky and the ground
+  vec3 irradiance = mix(uGround, uSky, 0.5 * dot(n, uUp) + 0.5) / PI;
+  float ems = 1.0 - ess;
+  float singleD = 0.04 * fab.x + fab.y;
+  float avgD = 0.04 + 0.96 * 0.047619;
+  float multiD = singleD * avgD / (1.0 - ems * avgD) * ems;
+  vec3 indirect = irradiance * diffuse * (1.0 - singleD - multiD);
+#ifdef AO_MAP
+  float ao = (texture(uAoMap, UV(4)).r - 1.0) * uParams.w + 1.0;
+  indirect *= ao;
+#endif
+  outLight += indirect;
+#ifdef METAL
+  // Metals reflect a bright sky, less bright at the horizon, and a dark ground. The rougher, the softer
+  // the line between them. (In three.js they are black without an image of a place.)
+  float up = dot(reflect(-v, n), uUp), soft = mix(0.1, 2.0, rough * rough);
+  vec3 around = mix(uGround * 0.22, uSky * mix(0.62, 1.1, sat(up)), smoothstep(-soft, soft, up)) / PI;
+#ifdef AO_MAP
+  around *= ao;
+#endif
+  outLight += around * max(f0 - 0.04, 0.0) * (ess + f0 * ems);
+#endif
+
+  vec3 emissive = uEmissive.rgb;
+#ifdef EMISSIVE_MAP
+  emissive *= texture(uEmissiveMap, UV(3)).rgb;
+#endif
+  outColor = vec4(srgb(outLight + emissive), color.a);
+#endif
+}";
+
+/// One triangle over the whole canvas
+pub const OUTLINE_VERTEX: &str = "
+void main() {
+  gl_Position = vec4(vec2(gl_VertexID % 2, gl_VertexID / 2) * 4.0 - 1.0, 0.0, 1.0);
+}";
+
+/// Colors what is next to the shapes in the mask. The width of the line is in the alpha.
+pub const OUTLINE_FRAGMENT: &str = "
+out vec4 outColor;
+uniform sampler2D uMask;
+uniform vec4 uLine;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy), last = textureSize(uMask, 0) - 1;
+  if (texelFetch(uMask, p, 0).a > 0.5) discard;
+  int r = int(uLine.a);
+  for (int x = -r; x <= r; x++) for (int y = -r; y <= r; y++)
+    if (x * x + y * y <= r * r + 1
+      && texelFetch(uMask, clamp(p + ivec2(x, y), ivec2(0), last), 0).a > 0.5) {
+      outColor = vec4(uLine.rgb, 1.0);
+      return;
+    }
+  discard;
+}";
+
+/// The lines on the floor.
+pub const FLOOR_VERTEX: &str = "
+layout(location=0) in vec3 aPos;
+layout(location=3) in vec4 aColor;
+uniform mat4 uMvp;
+out vec4 vColor;
+void main() { vColor = aColor; gl_Position = uMvp * vec4(aPos, 1.0); }";
+
+pub const FLOOR_FRAGMENT: &str = "
+in vec4 vColor;
+out vec4 outColor;
+uniform vec4 uColor;
+void main() { outColor = vec4(vColor.rgb, vColor.a * uColor.a); }";

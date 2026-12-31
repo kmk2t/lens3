@@ -1,0 +1,15 @@
+# Rust stays where rustup puts it. A CARGO_HOME or RUSTUP_HOME in this folder would also turn the link
+# that mise has for this version of Rust, which every other project uses, into this folder.
+[env]
+CARGO_BUILD_JOBS = "4"
+
+[settings]
+lockfile = true
+
+# After a change here: mise lock
+[tools]
+bun = "1.4.5"
+node = "26.15.1"
+rust = { version = "1.100.1", profile = "minimal", targets = "wasm32-unknown-unknown", components = "rustfmt,clippy,llvm-tools" }
+"aqua:WebAssembly/binaryen" = "133"
+"github:wasm-bindgen/wasm-bindgen" = "0.2.131" # the same as in Cargo.toml

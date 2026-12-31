@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Open 3D models and look at them, in the browser." />
+    <title>lens3</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body data-screen="empty">
+    <main>
+      <div class="stage">
+        <canvas id="view" tabindex="0" data-label="view"></canvas>
+        <svg id="handles" aria-hidden="true"></svg>
+
+        <section class="empty">
+          <h1 data-text="drop"></h1>
+          <div class="row">
+            <button type="button" class="primary" data-do="files" data-text="chooseFiles"></button>
+            <button type="button" data-do="folder" data-text="chooseFolder"></button>
+            <button type="button" data-do="sample" data-text="sample"></button>
+            <button type="button" data-do="more" data-text="addMissing" hidden></button>
+          </div>
+          <p id="private" data-text="private"></p>
+          <details class="kinds">
+            <summary data-text="kinds"></summary>
+            <p data-text="formats"></p>
+          </details>
+        </section>
+        <button type="button" class="language" data-do="language" data-text="other"></button>
+
+        <div class="tools" role="toolbar" data-label="tools">
+          <span class="unsaved" data-text="unsavedMark" hidden></span>
+          <button type="button" data-do="fit" data-text="fit"></button>
+          <button type="button" data-do="save" data-text="save"></button>
+          <button type="button" data-do="edit" data-text="edit"></button>
+          <button
+            type="button"
+            data-do="info"
+            data-text="info"
+            aria-pressed="true"
+            aria-controls="info"
+          ></button>
+          <button type="button" data-do="menu" data-text="menu" popovertarget="extra"></button>
+          <div class="extra" id="extra" popover>
+            <button
+              type="button"
+              data-do="files"
+              data-text="open"
+              popovertarget="extra"
+              popovertargetaction="hide"
+            ></button>
+            <button
+              type="button"
+              class="narrow"
+              data-do="save"
+              data-text="save"
+              popovertarget="extra"
+              popovertargetaction="hide"
+            ></button>
+            <button type="button" data-do="grid" data-text="grid" aria-pressed="true"></button>
+            <button type="button" data-do="background" data-text="background"></button>
+            <button
+              type="button"
+              data-do="language"
+              data-text="other"
+              popovertarget="extra"
+              popovertargetaction="hide"
+            ></button>
+          </div>
+        </div>
+        <div class="tools editing" role="toolbar">
+          <span class="unsaved" data-text="unsavedMark" hidden></span>
+          <button type="button" data-do="undo"></button>
+          <button type="button" data-do="redo"></button>
+          <button type="button" class="primary" data-do="saveGlb"></button>
+          <button type="button" data-do="done"></button>
+        </div>
+
+        <div class="notes">
+          <div class="note" id="error" role="alert"></div>
+          <div class="note" id="changed" role="alert"></div>
+          <div class="note" id="missing" role="status"></div>
+          <div class="note" id="loading" role="status"></div>
+          <div class="note" id="saved"></div>
+        </div>
+        <p class="hidden" id="said" role="status"></p>
+        <p class="how" id="how" hidden><span data-text="howMouse"></span><span data-text="howTouch"></span></p>
+
+        <div class="player" id="player" hidden>
+          <button type="button" id="play" data-do="play"><span aria-hidden="true"></span></button>
+          <div class="animations" id="animations" role="group" data-label="animations"></div>
+          <input type="range" id="time" min="0" max="1" step="any" value="0" data-label="time" />
+          <span class="time" id="clock"></span>
+        </div>
+      </div>
+
+      <aside id="info" data-label="info">
+        <h2 data-text="model"></h2>
+        <dl id="facts"></dl>
+        <div id="materials"></div>
+        <div id="textures"></div>
+        <div id="elsewhere"></div>
+        <div id="ignored" class="ignored"></div>
+        <div id="untried" class="ignored"></div>
+        <h2 data-text="how"></h2>
+        <p class="how"><span data-text="howMouse"></span><span data-text="howTouch"></span></p>
+        <div class="row foot">
+          <button type="button" data-do="more" data-text="addMissing" hidden></button>
+        </div>
+      </aside>
+      <aside id="edit" data-label="edit"></aside>
+    </main>
+    <input type="file" id="files" multiple hidden />
+    <input type="file" id="folder" webkitdirectory hidden />
+    <input type="file" id="more" multiple hidden />
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

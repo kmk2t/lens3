@@ -1,0 +1,16 @@
+[package]
+name = "lens3-web"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+lens3-core = { path = "../core" }
+glow.workspace = true
+glam.workspace = true
+wasm-bindgen.workspace = true
+web-sys = { version = "0.3", features = ["WebGl2RenderingContext", "ImageBitmap"] }
