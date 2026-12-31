@@ -1,0 +1,23 @@
+name: Cache
+
+# A pull request can only use a cache that it made itself, or one of main. CI does not run on main, so after a
+# change of the dependencies this runs it there once, to save the cache that the next pull requests start with.
+on:
+  push:
+    branches: [main]
+    paths:
+      - Cargo.lock
+      - "**/Cargo.toml"
+      - mise.toml
+      - mise.lock
+      - scripts/build-wasm.mjs
+      - .github/actions/setup/action.yml
+      - .github/workflows/ci.yml
+      - .github/workflows/cache.yml
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml

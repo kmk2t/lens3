@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  pull_request:
+  # A release passes full: true, so that what is slow runs before there is a tag.
+  # There is no run by hand.
+  workflow_call:
+    inputs:
+      full:
+        description: Also build the WASM as it is shipped, check its size, and run the tests in the browsers
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  # web and rust are the required checks, by these names. Each compiles all the crates in a way of its own, so
+  # as two jobs they do it at the same time. They run on a Mac, since the app for it is checked too.
+  # A pull request starts with the caches that cache.yml saved on main.
+  web:
+    name: web
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      # Only the tests in the browsers need a WASM that is not slow, and they are in the job full.
+      CARGO_PROFILE_LIGHT_OPT_LEVEL: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: web-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml', 'Cargo.lock', '**/Cargo.toml', 'scripts/build-wasm.mjs', '.github/workflows/ci.yml') }}
+          restore-keys: web-${{ runner.os }}-${{ runner.arch }}-
+      - run: mise exec -- bun run licenses
+      - run: mise exec -- bun run wasm:light
+      - run: mise exec -- bun run lint:web
+      - run: mise exec -- bun run typecheck
+      - run: mise exec -- bun run test:web
+      - run: mise exec -- bun run build
+
+  rust:
+    name: rust
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml', 'Cargo.lock', '**/Cargo.toml', '.github/workflows/ci.yml') }}
+          restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-
+      - run: mise exec -- bun run lint:rust
+      - run: mise exec -- bun run test:rust
+
+  full:
+    name: size and browser tests
+    if: ${{ inputs.full }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: mise exec -- bun run check:size
+      - run: mise exec -- bunx playwright install chromium webkit
+      - run: mise exec -- bun run test:browser

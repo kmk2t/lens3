@@ -1,0 +1,41 @@
+name: setup
+description: Install the tools of mise.toml, as mise.lock has them, and the npm packages
+
+runs:
+  using: composite
+  steps:
+    # Rust is where rustup puts it. The versions that come with the runner stay out of the cache.
+    - id: tools
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.local/bin/mise
+          ~/.local/share/mise/installs
+          ~/.rustup/toolchains/*
+          !~/.rustup/toolchains/stable-*
+        key: tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml', 'mise.lock', '.github/actions/setup/action.yml') }}
+    # The action of mise is not by a verified creator, and this repository allows only those.
+    - name: Install mise
+      if: steps.tools.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        VERSION: 2026.12.20
+        SHA256: 881716df951c7cede8408874593cf63aa79f7eed4fdaf2894d2ba31b711dfe17
+      run: |
+        archive="$RUNNER_TEMP/mise.tar.xz"
+        curl -fsSL --retry 3 -o "$archive" \
+          "https://github.com/jdx/mise/releases/download/v$VERSION/mise-v$VERSION-macos-arm64.tar.xz"
+        echo "$SHA256  $archive" | shasum -a 256 -c -
+        mkdir -p ~/.local/bin
+        tar -xJf "$archive" -C ~/.local/bin --strip-components 2 mise/bin/mise
+    - name: Install the tools
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+      run: |
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        ~/.local/bin/mise trust
+        ~/.local/bin/mise install --locked
+    - name: Install the npm packages
+      shell: bash
+      run: mise exec -- bun install --frozen-lockfile
