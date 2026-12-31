@@ -89,6 +89,7 @@ export async function room(): Promise<void> {
     intensity: 0.9,
   });
   viewer.setEnvironment();
+  await viewer.setEnvironment({ image: "studio.hdr", intensity: 0.8 });
 }
 
 export function files(viewer: Viewer): void {

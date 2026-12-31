@@ -32,17 +32,18 @@ export type Source =
   | ModelFiles;
 
 /**
- * Why a model cannot be shown:
+ * Why a model cannot be shown, or the image of an environment:
  * - `truncated` the file ends before its data does
  * - `format`    this is not glTF, and there is no importer for it; `format` says what it is, if known
  * - `version`   glTF, but not 2.0
  * - `broken`    the contents do not hold together
  * - `empty`     there is nothing to draw in it
- * - `too-large` it takes more memory than a page can have
+ * - `too-large` it takes more memory than a page can have, or the image is larger than lens3 or the GPU
+ *   takes
  * - `missing`   the shape itself is in `files`, which were not found
- * - `part`      the decoder named in `message` could not be loaded; trying again may help, unless it
+ * - `part`      the decoder named in `message`, or what reads images, could not be loaded; trying again may help, unless it
  *   is one that `lens3/glb` does not have
- * - `read`      the model itself could not be read
+ * - `read`      the model or the image itself could not be read
  * - `gpu`       WebGL refused something
  * - `crashed`   the WASM stopped in the middle; no model opens until the page is loaded again
  */

@@ -12,7 +12,7 @@ mod shader;
 mod shadow;
 use lens3_uri as uri;
 
-pub use around::{Panel, Room};
+pub use around::{Panel, Picture, Room};
 pub use error::{Error, Res};
 /// What `Error::code` can be
 pub mod codes {

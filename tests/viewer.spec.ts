@@ -1299,7 +1299,8 @@ test("takes the light and the shadows as options too", async ({ page }) => {
   expect(same).toEqual([true, false]);
 });
 
-const PANELS: Environment = {
+type RoomOnly = Omit<Environment, "image">;
+const PANELS: RoomOnly = {
   color: 0x000000,
   panels: [
     { color: 0xff0000, at: [-6, 0, 0], size: [4, 4], intensity: 2 },
@@ -1444,6 +1445,159 @@ test("keeps the sky and the ground where the GPU cannot draw a room", async ({ p
   expect(same).toEqual([true, true]);
 });
 
+const mirrors = (page: Page) =>
+  page.evaluate(() => {
+    const { viewer, colors } = window.page;
+    viewer.setCamera({ eye: [-2.5, 0, 20], target: [-2.5, 0, 0], fov: 8, near: 0.1, far: 100 });
+    const at = (m: number) => 0.5 + m / (2 * 20 * Math.tan(Math.PI / 45));
+    const spots: [number, number][] = [
+      [-0.7, 0],
+      [0, -0.7],
+      [0.7, 0],
+      [0, 0.7],
+      [0, 0],
+    ];
+    return colors(spots.map(([x, y]) => [at(x), at(y)])).map((c) =>
+      c.split(",").map((v) => (Number(v) > 150 ? 1 : Number(v) < 80 ? 0 : Number(v))),
+    );
+  });
+const SIDES = [
+  [1, 0, 0],
+  [0, 1, 0],
+  [0, 0, 1],
+  [1, 1, 0],
+  [1, 1, 1],
+];
+
+test("metal mirrors an image that the page gives, each side where it is in three.js", async ({
+  page,
+}) => {
+  await page.evaluate(async () => {
+    const { viewer, sides } = window.page;
+    await viewer.load("balls.glb");
+    await viewer.setEnvironment({ image: sides() });
+    viewer.setLights({ suns: [] });
+  });
+  expect(await mirrors(page)).toEqual(SIDES);
+});
+
+test("takes an image as bytes, a Blob or a URL, also as an option, with the intensity", async ({
+  page,
+}) => {
+  await page.route("**/sides.hdr", async (route) => {
+    const bytes = await page.evaluate(() => [...window.page.sides()]);
+    await route.fulfill({ body: Buffer.from(bytes) });
+  });
+  const found = await page.evaluate(async () => {
+    const { viewer, createViewer, sides } = window.page;
+    const size = { width: 300, height: 300 };
+    const canvas = () => document.body.appendChild(document.createElement("canvas"));
+    await viewer.load("balls.glb");
+    const plain = viewer.toDataURL(size);
+    const blob = new Blob([sides()]);
+    const url = new URL("sides.hdr", location.href);
+    const shots: string[] = [];
+    for (const image of [sides(), sides().buffer, blob, url, "sides.hdr"]) {
+      await viewer.setEnvironment({ image });
+      shots.push(viewer.toDataURL(size));
+    }
+    const other = await createViewer(canvas(), {
+      background: 0x808080,
+      environment: { image: blob },
+    });
+    await other.load("balls.glb");
+    shots.push(other.toDataURL(size));
+    other.dispose();
+    await viewer.setEnvironment({ image: blob, intensity: 0.2 });
+    const dim = viewer.toDataURL(size);
+    viewer.setEnvironment();
+    return {
+      same: new Set(shots).size,
+      different: new Set([plain, shots[0], dim]).size,
+      removed: viewer.toDataURL(size) === plain,
+    };
+  });
+  expect(found).toEqual({ same: 1, different: 3, removed: true });
+});
+
+test("has a reason for an image that cannot be read, and keeps the light before", async ({
+  page,
+}) => {
+  await page.route("**/no.hdr", (route) => route.fulfill({ status: 404 }));
+  const found = await page.evaluate(async () => {
+    const { viewer, createViewer, sides, code } = window.page;
+    await viewer.load("balls.glb");
+    await viewer.setEnvironment({ image: sides() });
+    const before = viewer.toDataURL();
+    const failed = [];
+    const images = [new TextEncoder().encode("no picture\n"), sides().subarray(0, 100), "no.hdr"];
+    for (const image of images) {
+      failed.push(await code(viewer.setEnvironment({ image })));
+    }
+    const kept = viewer.toDataURL() === before;
+    const canvas = document.body.appendChild(document.createElement("canvas"));
+    failed.push(await code(createViewer(canvas, { environment: { image: "no.hdr" } })));
+    (await createViewer(canvas)).dispose();
+    const gl = viewer.canvas.getContext("webgl2") as WebGL2RenderingContext;
+    const ask = gl.getParameter.bind(gl);
+    gl.getParameter = (name) => (name === gl.MAX_TEXTURE_SIZE ? 32 : ask(name));
+    failed.push(await code(viewer.setEnvironment({ image: sides() })));
+    window.fetch = async () =>
+      new Response(new ReadableStream({ start: (c) => c.error(new TypeError("cut")) }));
+    failed.push(await code(viewer.setEnvironment({ image: "cut.hdr" })));
+    return { failed, kept };
+  });
+  expect(found).toEqual({
+    failed: ["format", "truncated", "read", "read", "too-large", "read"],
+    kept: true,
+  });
+});
+
+test("the later environment wins while an image is read", async ({ page }) => {
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route("**/late.hdr", async (route) => {
+    await held;
+    await route.fulfill({ body: "#?RADIANCE\n\n-Y 1 +X 1\n    " });
+  });
+  await page.evaluate(async () => {
+    const { viewer, sides } = window.page;
+    await viewer.load("balls.glb");
+    viewer.setLights({ suns: [] });
+    const first = viewer.setEnvironment({ image: "late.hdr" });
+    await viewer.setEnvironment({ image: sides() });
+    Object.assign(window, { first });
+  });
+  expect(await mirrors(page)).toEqual(SIDES);
+  answer();
+  await page.evaluate(() => (window as unknown as { first: Promise<void> }).first);
+  expect(await mirrors(page)).toEqual(SIDES);
+});
+
+test("an image is there after the GPU context was lost", async ({ page }) => {
+  const same = await page.evaluate(async () => {
+    const { viewer, sides } = window.page;
+    await viewer.load("balls.glb");
+    await viewer.setEnvironment({ image: sides() });
+    const before = viewer.toDataURL();
+    const context = viewer.canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context");
+    const event = (name: "lost" | "restored") =>
+      new Promise<void>((resolve) => {
+        viewer.addEventListener(name, () => resolve(), { once: true });
+      });
+    const [lost, restored] = [event("lost"), event("restored")];
+    context?.loseContext();
+    await lost;
+    await new Promise((done) => setTimeout(done, 50));
+    context?.restoreContext();
+    await restored;
+    return viewer.toDataURL() === before;
+  });
+  expect(same).toBe(true);
+});
+
 const loadCoat = (page: Page, without?: { material: number; only?: "clearcoatNormalTexture" }) =>
   page.evaluate(async (without) => {
     const glb = await window.page.changed("coat.glb", (json) => {
@@ -1477,7 +1631,7 @@ const MIRRORED: [number, number][] = [
   [0.5, 0.5],
   [0, 0],
 ];
-const BRIGHT_PANELS: Environment = {
+const BRIGHT_PANELS: RoomOnly = {
   ...PANELS,
   panels: PANELS.panels?.map((p) => ({ ...p, intensity: 8 })),
 };

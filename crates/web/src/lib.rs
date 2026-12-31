@@ -325,6 +325,20 @@ impl WebViewer {
             intensity,
         }))
     }
+    /// An image of all around in the place of a room, as `lens3_core::Picture`. `false` as for
+    /// `set_room`, and when `rgbe` does not have 4 bytes for every pixel.
+    pub fn set_picture(&mut self, width: u32, height: u32, rgbe: &[u8], intensity: f32) -> bool {
+        let pixels = (width as usize).checked_mul(height as usize);
+        if pixels.and_then(|n| n.checked_mul(4)) != Some(rgbe.len()) {
+            return false;
+        }
+        self.0.set_picture(&lens3_core::Picture {
+            width,
+            height,
+            rgbe,
+            intensity,
+        })
+    }
     pub fn has_room(&self) -> bool {
         self.0.has_room()
     }

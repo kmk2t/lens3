@@ -95,9 +95,48 @@ function different(a: ArrayLike<number>[], b: ArrayLike<number>[] | undefined, b
   }, 0);
 }
 
+function sides(): Uint8Array<ArrayBuffer> {
+  const [width, height] = [64, 32];
+  const head = new TextEncoder().encode(
+    `#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y ${height} +X ${width}\n`,
+  );
+  const colors = [
+    [
+      [1, 0, 0],
+      [0, 0, 1],
+    ],
+    [
+      [1, 1, 0],
+      [0, 1, 0],
+    ],
+    [
+      [0, 0, 0],
+      [1, 1, 1],
+    ],
+  ];
+  const file = new Uint8Array(head.length + width * height * 4);
+  file.set(head);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const around = ((x + 0.5) / width - 0.5) * 2 * Math.PI;
+      const down = ((y + 0.5) / height) * Math.PI;
+      const way = [
+        Math.sin(down) * Math.cos(around),
+        Math.cos(down),
+        Math.sin(down) * Math.sin(around),
+      ];
+      const far = way.map(Math.abs);
+      const axis = far.indexOf(Math.max(...far));
+      const color = colors[axis]?.[(way[axis] ?? 0) > 0 ? 1 : 0] ?? [];
+      file.set([...color.map((c) => c * 128), 130], head.length + (y * width + x) * 4);
+    }
+  }
+  return file;
+}
+
 const page = {
   ...{ viewer, Viewer, createViewer, startEditor },
-  ...{ colors, folder, changed, code, look, different },
+  ...{ colors, folder, changed, code, look, different, sides },
 };
 declare global {
   interface Window {
