@@ -3,8 +3,8 @@ import { defineConfig, type Project } from "@playwright/test";
 // The built pages, with the policy of the app: code from text and other servers are refused.
 const viewer = Number(process.env.LENS3_TEST_PORT ?? 5391);
 const app = viewer + 1;
-// A page with the package for npm, as Vite builds it. The one of `vite dev` is at the next port.
-const pack = viewer + 2;
+const packageBuilt = viewer + 2;
+const packageDev = viewer + 3;
 const preview = (config: string, port: number) => ({
   command: `vite build -c ${config} --logLevel warn && vite preview -c ${config} --port ${port} --strictPort`,
   port,
@@ -35,7 +35,7 @@ export default defineConfig({
       testMatch: ["app.spec.ts", "edit.spec.ts"],
       use: { ...browser, baseURL: `http://localhost:${app}` },
     },
-    ...Object.entries({ package: pack, "package dev": pack + 1 }).map(([what, port]) => ({
+    ...Object.entries({ package: packageBuilt, "package dev": packageDev }).map(([what, port]) => ({
       name: `${what} ${name}`,
       testMatch: "package.spec.ts",
       use: { ...browser, baseURL: `http://localhost:${port}` },
@@ -45,8 +45,8 @@ export default defineConfig({
     preview("tests/viewer/vite.config.ts", viewer),
     preview("packages/app/vite.config.ts", app),
     {
-      command: `node scripts/build-package.mjs --light && node scripts/try-package.mjs --light --serve ${pack}`,
-      port: pack,
+      command: `node scripts/build-package.mjs --light && node scripts/try-package.mjs --light --serve ${packageBuilt} ${packageDev}`,
+      port: packageBuilt,
       reuseExistingServer: false,
       // So that it can delete its project
       gracefulShutdown: { signal: "SIGTERM", timeout: 5000 },

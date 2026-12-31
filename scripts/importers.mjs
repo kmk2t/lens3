@@ -16,7 +16,6 @@ export const importers = [
   "x3d",
   "abc",
 ];
-/** About 300 MB of WASM, so the package for npm is made without them. */
 export const cad = [
   "step",
   "iges",

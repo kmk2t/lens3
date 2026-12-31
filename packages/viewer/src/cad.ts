@@ -1,5 +1,3 @@
-// The CAD formats in `lens3/importers/all`. Their WASM is about 50 times as large as all the rest, so
-// the package for npm has no files for them, and an empty list here: see scripts/build-package.mjs.
 import type { Importer } from "./convert.ts";
 import _3dm from "./importers/3dm.ts";
 import catia from "./importers/catia.ts";

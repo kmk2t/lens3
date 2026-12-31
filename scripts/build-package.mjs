@@ -9,14 +9,14 @@ import {
   globSync,
   mkdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { cad, importers } from "./importers.mjs";
 
-/** Of the .tgz */
-const LIMIT = 4_000_000;
+const MAX_PACKED_BYTES = 4_000_000;
 
 const root = join(import.meta.dirname, "..");
 const viewer = join(root, "packages/viewer");
@@ -35,11 +35,10 @@ execFileSync(join(root, "node_modules/.bin/tsc"), ["-p", join(viewer, "tsconfig.
   stdio: "inherit",
 });
 
-// Not a single file for CAD, and nothing that asks for one
 for (const name of cad) {
   for (const file of globSync(`importers/${name}.*`, { cwd: js })) rmSync(join(js, file));
 }
-writeFileSync(join(js, "cad.js"), "// This package has no CAD formats.\nexport default [];\n");
+for (const end of [".js", ".d.ts"]) renameSync(join(js, `no-cad${end}`), join(js, `cad${end}`));
 
 // tsc changes the names of the files in the imports of a script, but not in the URLs of the workers,
 // and not in declarations.
@@ -52,7 +51,6 @@ for (const file of globSync("**/*.{js,d.ts}", { cwd: js })) {
   writeFileSync(path, code);
 }
 
-// From dist/js they are where they are from src: ../pkg and ../vendor.
 mkdirSync(join(dist, "pkg"));
 for (const name of ["web", "draco", ...importers.map((n) => `import_${n}`)]) {
   for (const end of [".js", ".d.ts", "_bg.wasm"]) {
@@ -84,4 +82,5 @@ const mb = (n) => `${(n / 1e6).toFixed(2)} MB`;
 console.log(
   `${relative(root, join(out, basename(filename)))}: ${files.length} files, ${mb(unpackedSize)}, packed ${mb(size)}`,
 );
-if (!light && size > LIMIT) fail(`packed, it may have ${mb(LIMIT)}: is this the light WASM?`);
+if (!light && size > MAX_PACKED_BYTES)
+  fail(`packed, it may have ${mb(MAX_PACKED_BYTES)}: is this the light WASM?`);

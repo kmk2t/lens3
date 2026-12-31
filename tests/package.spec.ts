@@ -1,5 +1,3 @@
-// The package for npm, on a page of a project outside of this repository: scripts/try-package.mjs makes
-// it. The same page is tried as Vite builds it, and as `vite dev` serves it.
 import { expect, test } from "@playwright/test";
 
 const [RED, GREEN, BLUE, WHITE] = ["255,0,0", "0,255,0", "0,0,255", "255,255,255"];
@@ -12,7 +10,6 @@ test.beforeEach(async ({ page }) => {
   await page.waitForFunction(() => window.viewer);
 });
 
-// The last two need the decoders, each a WASM in a worker.
 for (const name of ["model.glb", "draco.glb", "ktx2.glb"]) {
   test(`shows ${name}`, async ({ page }) => {
     const { triangles, colors } = await page.evaluate(async (name) => {

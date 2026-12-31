@@ -1,5 +1,3 @@
-// The first example of the README, in a project that has nothing but the package: scripts/try-package.mjs
-// puts it there.
 import { createViewer, type Viewer } from "lens3";
 
 declare global {

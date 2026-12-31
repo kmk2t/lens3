@@ -1,7 +1,7 @@
 // Tries the package of build-package.mjs as others get it:  node scripts/try-package.mjs [--light]
 // An empty project outside of this repository gets the .tgz and nothing else. The page of tests/package
 // and the examples of the README have to pass tsc there, and Vite has to build the page with its defaults.
-// With --serve <port> it then serves the built page at that port, and the one of `vite dev` at the next.
+// With --serve <port> <port> it then serves the built page at the first, and `vite dev` at the second.
 import { execFileSync } from "node:child_process";
 import {
   copyFileSync,
@@ -23,7 +23,7 @@ const { version } = JSON.parse(readFileSync(join(root, "packages/viewer/package.
 const light = process.argv.includes("--light") ? "light" : "";
 const tgz = join(root, ".artifacts", light, `lens3-${version}.tgz`);
 const at = process.argv.indexOf("--serve");
-const port = at < 0 ? undefined : Number(process.argv[at + 1]);
+const [builtPort, devPort] = at < 0 ? [] : process.argv.slice(at + 1, at + 3).map(Number);
 
 const project = realpathSync(mkdtempSync(join(tmpdir(), "lens3-package-")));
 process.on("exit", () => rmSync(project, { recursive: true, force: true }));
@@ -42,16 +42,16 @@ console.log("OK the types");
 
 const config = { root: project, configFile: false, logLevel: "warn" };
 await build(config);
+const modules = ["lens3_web", "lens3_draco", "basis_transcoder", ...importers];
 const built = globSync("dist/assets/*.wasm", { cwd: project });
-// The core, Draco, the transcoder for KTX2, and every importer
-if (built.length !== importers.length + 3) {
+if (built.length !== modules.length) {
   console.error(`NG the built page has other .wasm files than expected:\n${built.join("\n")}`);
   process.exit(1);
 }
 console.log(`OK the page, with ${built.length} .wasm files`);
 
-if (port) {
+if (builtPort && devPort) {
   const server = (port) => ({ port, strictPort: true });
-  await (await createServer({ ...config, server: server(port + 1) })).listen();
-  await preview({ ...config, preview: server(port) });
+  await (await createServer({ ...config, server: server(devPort) })).listen();
+  await preview({ ...config, preview: server(builtPort) });
 }
