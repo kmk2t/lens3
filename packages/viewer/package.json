@@ -1,13 +1,34 @@
 {
   "name": "lens3",
-  "version": "0.0.0",
-  "private": true,
-  "description": "A small 3D model viewer for a canvas.",
+  "version": "0.0.1",
+  "description": "A small 3D model viewer for a canvas: GLB, glTF, VRM, FBX, USD, OBJ, STL, PLY, Gaussian splats and more.",
+  "keywords": [
+    "3d",
+    "viewer",
+    "gltf",
+    "glb",
+    "vrm",
+    "fbx",
+    "usd",
+    "webgl",
+    "webassembly"
+  ],
+  "homepage": "https://github.com/kmk2t/lens3#readme",
+  "bugs": "https://github.com/kmk2t/lens3/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kmk2t/lens3.git",
+    "directory": "packages/viewer"
+  },
   "license": "MIT",
   "type": "module",
+  "files": [
+    "dist",
+    "THIRD_PARTY_NOTICES"
+  ],
   "exports": {
-    ".": "./src/index.ts",
-    "./edit": "./src/edit/index.ts",
-    "./importers/*": "./src/importers/*.ts"
+    ".": "./dist/js/index.js",
+    "./edit": "./dist/js/edit/index.js",
+    "./importers/*": "./dist/js/importers/*.js"
   }
 }

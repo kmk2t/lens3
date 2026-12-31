@@ -2,6 +2,8 @@ node_modules/
 target/
 dist/
 pkg/
+packages/viewer/LICENSE
+packages/viewer/THIRD_PARTY_NOTICES
 .toolchain/
 .artifacts/
 .DS_Store

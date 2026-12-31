@@ -8,6 +8,8 @@
   "scripts": {
     "wasm": "node scripts/build-wasm.mjs",
     "wasm:light": "node scripts/build-wasm.mjs --light",
+    "package": "node scripts/build-wasm.mjs --no-cad && node scripts/build-package.mjs && node scripts/try-package.mjs",
+    "package:light": "node scripts/build-package.mjs --light && node scripts/try-package.mjs --light",
     "dev": "bun run --filter lens3-app dev",
     "build": "bun run --filter lens3-app build",
     "app": "bun run wasm && bun run build && node scripts/build-app.mjs",
@@ -22,8 +24,8 @@
     "size": "node scripts/check-size.mjs",
     "licenses": "node scripts/check-licenses.mjs && node scripts/make-notices.mjs --check",
     "notices": "node scripts/make-notices.mjs",
-    "check": "bun run wasm:light && bun run lint && bun run typecheck && bun run test && bun run licenses && bun run build && bun run test:browser",
-    "check:size": "bun run wasm && bun run build && bun run size"
+    "check": "bun run wasm:light && bun run lint && bun run typecheck && bun run test && bun run licenses && bun run build && bun run package:light && bun run test:browser",
+    "check:size": "bun run wasm && bun run build && bun run size && node scripts/build-package.mjs"
   },
   "packageManager": "bun@1.4.5",
   "devDependencies": {

@@ -39,6 +39,8 @@ export default defineConfig({
   root: import.meta.dirname,
   // Works from any folder of a server.
   base: "./",
+  // The viewer from its source, as tsconfig.json has it, and not the package that is made of it
+  resolve: { tsconfigPaths: true },
   plugins: [contentPolicy, notices],
   worker: { format: "es" },
   build: {

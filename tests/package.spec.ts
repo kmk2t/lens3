@@ -1,0 +1,68 @@
+// The package for npm, on a page of a project outside of this repository: scripts/try-package.mjs makes
+// it. The same page is tried as Vite builds it, and as `vite dev` serves it.
+import { expect, test } from "@playwright/test";
+
+const [RED, GREEN, BLUE, WHITE] = ["255,0,0", "0,255,0", "0,0,255", "255,255,255"];
+
+test.beforeEach(async ({ page }) => {
+  page.on("pageerror", (e) => {
+    throw e;
+  });
+  await page.goto("/");
+  await page.waitForFunction(() => window.viewer);
+});
+
+// The last two need the decoders, each a WASM in a worker.
+for (const name of ["model.glb", "draco.glb", "ktx2.glb"]) {
+  test(`shows ${name}`, async ({ page }) => {
+    const { triangles, colors } = await page.evaluate(async (name) => {
+      const viewer = window.viewer;
+      if (!viewer) throw new Error("no viewer");
+      const { triangles } = await viewer.load(name);
+      viewer.setCamera({ eye: [0, 0, 4], target: [0, 0, 0], fov: 45, near: 0.1, far: 100 });
+      viewer.render();
+      const { width, height } = viewer.canvas;
+      const context = new OffscreenCanvas(width, height).getContext("2d");
+      context?.drawImage(viewer.canvas, 0, 0);
+      const at = (x: number, y: number) =>
+        [...(context?.getImageData(x * width, y * height, 1, 1).data ?? [])].slice(0, 3).join();
+      const colors = [at(0.35, 0.35), at(0.65, 0.35), at(0.35, 0.65), at(0.65, 0.65)];
+      return { triangles, colors };
+    }, name);
+    expect(triangles).toBe(2);
+    expect(colors).toEqual([RED, GREEN, BLUE, WHITE]);
+  });
+}
+
+test("opens a file with every importer that the package has, and no CAD", async ({ page }) => {
+  const names = [
+    ...[
+      "obj",
+      "fbx",
+      "usdz",
+      "dae",
+      "3mf",
+      "bvh",
+      "3ds",
+      "pmx",
+      "pcd",
+      "off",
+      "amf",
+      "x3d",
+      "abc",
+    ].map((end) => `tube.${end}`),
+    ...["house.vox", "splats.spz", "bracket.igs"],
+  ];
+  const opened = await page.evaluate(async (names) => {
+    const out: Record<string, string> = {};
+    for (const name of names) {
+      out[name] = await (window.viewer?.load(name) ?? Promise.reject()).then(
+        () => "opened",
+        (e) => e.code ?? String(e),
+      );
+    }
+    return out;
+  }, names);
+  const expected = names.map((name) => [name, name === "bracket.igs" ? "format" : "opened"]);
+  expect(opened).toEqual(Object.fromEntries(expected));
+});

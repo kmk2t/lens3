@@ -1,10 +1,12 @@
 // Builds the WASM modules into packages/viewer/pkg:  node scripts/build-wasm.mjs
 // With --light they are ready much sooner and are larger, which is enough for the tests.
+// With --no-cad it leaves out the CAD formats, as the package for npm does.
 // With --clippy it checks them instead.
 import { execFile, execFileSync } from "node:child_process";
 import { statSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { cad, importers } from "./importers.mjs";
 import { releaseEnv } from "./release-env.mjs";
 
 const root = join(import.meta.dirname, "..");
@@ -16,38 +18,8 @@ const start = async (cmd, args) => {
 };
 const ask = (args) => execFileSync("rustc", args, { cwd: root, encoding: "utf8" });
 const target = "wasm32-unknown-unknown";
-const cad = [
-  "step",
-  "iges",
-  "3dm",
-  "freecad",
-  "solidworks",
-  "fusion",
-  "inventor",
-  "catia",
-  "nx",
-  "solidedge",
-  "creo",
-];
-const importers = [
-  "mesh",
-  "fbx",
-  "usd",
-  "dae",
-  "3mf",
-  "bvh",
-  "vox",
-  "3ds",
-  "mmd",
-  "points",
-  "splat",
-  "off",
-  "amf",
-  "x3d",
-  "abc",
-  ...cad,
-];
-const modules = ["lens3-web", "lens3-draco", ...importers.map((n) => `lens3-import-${n}`)];
+const formats = process.argv.includes("--no-cad") ? importers : [...importers, ...cad];
+const modules = ["lens3-web", "lens3-draco", ...formats.map((n) => `lens3-import-${n}`)];
 const out = "packages/viewer/pkg";
 
 // ufbx is C. The `ar` of macOS cannot index WASM, so the one that comes with Rust does. There is no

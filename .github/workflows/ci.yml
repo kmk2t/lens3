@@ -57,6 +57,7 @@ jobs:
       - run: mise exec -- bun run wasm:light
       - run: mise exec -- bun run typecheck
       - run: mise exec -- bun run build
+      - run: mise exec -- bun run package:light
       - if: steps.setup.outputs.cargo-cache-hit != 'true'
         run: mise exec -- cargo clean --workspace --target wasm32-unknown-unknown --profile light
 

@@ -1,9 +1,11 @@
 // Writes THIRD_PARTY_NOTICES: the licenses of the code that ends up in the page and in the Mac app.
 //   node scripts/make-notices.mjs           writes the file
 //   node scripts/make-notices.mjs --check   fails when the file is not what it would write
+//   node scripts/make-notices.mjs --package   writes the one of the package for npm, which has less in it
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { cad } from "./importers.mjs";
 
 const root = join(import.meta.dirname, "..");
 const cargo = (...args) =>
@@ -47,6 +49,9 @@ function texts(p) {
   return [...taken, ...notices].map((f) => read(join(dir, f)));
 }
 
+const forPackage = process.argv.includes("--package");
+const left = new Set(forPackage ? cad.map((n) => `lens3-import-${n}`) : []);
+
 const parts = [];
 const without = [];
 const both = [
@@ -56,9 +61,9 @@ const both = [
     ...crates
       .values()
       .map((p) => p.name)
-      .filter((n) => n.startsWith("lens3-import-")),
+      .filter((n) => n.startsWith("lens3-import-") && !left.has(n)),
   ),
-  ...linked("aarch64-apple-darwin", "lens3-desktop"),
+  ...(forPackage ? [] : linked("aarch64-apple-darwin", "lens3-desktop")),
 ];
 for (const p of new Set(both)) {
   const name = `${p.name} ${p.version} (${p.license.replaceAll("/", " OR ")})`;
@@ -103,7 +108,7 @@ const out = `${[
   ),
 ].join("\n\n")}\n`;
 
-const path = join(root, "THIRD_PARTY_NOTICES");
+const path = join(root, forPackage ? "packages/viewer" : "", "THIRD_PARTY_NOTICES");
 if (!process.argv.includes("--check")) {
   writeFileSync(path, out);
   console.log(`${byText.size} licenses for ${new Set(parts.map(([n]) => n)).size} parts`);
