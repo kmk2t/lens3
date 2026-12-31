@@ -16,8 +16,8 @@ The first version on npm.
   first file needs it. The CAD formats are not in the package.
 - **Materials.** Metallic-roughness, unlit, the older specular-glossiness, a clear coat
   (`KHR_materials_clearcoat`), as of car paint, and glass (`KHR_materials_transmission`,
-  `KHR_materials_volume` and `KHR_materials_ior`). Through glass, no other glass, see-through surfaces
-  and Gaussian splats are seen.
+  `KHR_materials_volume` and `KHR_materials_ior`). Other glass, see-through surfaces and Gaussian splats
+  are not seen through it.
 - **Light and shadows.** `lights` and `setLights` set the sky, the ground and up to four suns, with the
   numbers of three.js. `shadows` and `setShadows` turn on soft shadows on the model and on a floor.
 - **A room around the model.** `environment` and `setEnvironment` light the model softly from all sides

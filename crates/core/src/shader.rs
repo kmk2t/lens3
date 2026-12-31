@@ -506,12 +506,7 @@ out vec4 outColor;
 uniform vec4 uColor;
 void main() { outColor = vec4(uColor.rgb, uColor.a * (1.0 - sunlight(vAt, vSlope))); }";
 
-/// One triangle over a side of the cube. The sides are as GL has them, seen from the middle.
 /// From what the canvas shows back to light. The texture that it goes to turns light into sRGB.
-pub const BEHIND_VERTEX: &str = "
-void main() {
-  gl_Position = vec4(vec2(gl_VertexID % 2, gl_VertexID / 2) * 4.0 - 1.0, 0.0, 1.0);
-}";
 pub const BEHIND_FRAGMENT: &str = "
 uniform sampler2D uCopy;
 out vec4 outColor;
@@ -522,6 +517,7 @@ void main() {
   outColor = vec4(s * c.a, c.a);
 }";
 
+/// One triangle over a side of the cube. The sides are as GL has them, seen from the middle.
 pub const ROOM_VERTEX: &str = "
 uniform int uSide;
 out vec3 vWay;
@@ -594,7 +590,7 @@ void main() {
 }";
 
 /// One triangle over the whole canvas
-pub const OUTLINE_VERTEX: &str = "
+pub const CANVAS_VERTEX: &str = "
 void main() {
   gl_Position = vec4(vec2(gl_VertexID % 2, gl_VertexID / 2) * 4.0 - 1.0, 0.0, 1.0);
 }";

@@ -126,15 +126,15 @@ Inside a glTF:
 - Metallic-roughness, unlit and the older specular-glossiness materials
 - A clear coat (`KHR_materials_clearcoat`), as of car paint, with its maps and its own normal map
 - Glass (`KHR_materials_transmission`), with its thickness and tint (`KHR_materials_volume`), its index
-  of refraction (`KHR_materials_ior`) and its maps. Through glass, no other glass is seen, and no
-  see-through surfaces and Gaussian splats either.
+  of refraction (`KHR_materials_ior`) and its maps. Other glass, see-through surfaces and Gaussian
+  splats are not seen through it.
 - Gaussian splats (`KHR_gaussian_splatting`), also together with other shapes
 
 The Mac app and the page show no shadows, and metal in them reflects only a bright sky and a darker
 ground. The viewer in a page of your own [can do both](#use-the-viewer-in-a-page): throw shadows, and
-mirror a room with glowing panels. Metal, glass and clear coats never mirror a picture of a place or the shapes
-around them. A part of a file that cannot be shown is named in the panel. For files of 3ds Max, Maya,
-Cinema 4D, SketchUp and for IFC, lens3 says how to export a model that it can open.
+mirror a room with glowing panels. Metal, glass and clear coats never mirror a picture of a place or
+the shapes around them. A part of a file that cannot be shown is named in the panel. For files of 3ds
+Max, Maya, Cinema 4D, SketchUp and for IFC, lens3 says how to export a model that it can open.
 
 ## Use it
 

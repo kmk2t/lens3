@@ -1660,6 +1660,11 @@ test("glass works on a canvas without a background", async ({ page }) => {
     const without = await changed("glass.glb", (json) => {
       json.scenes[0].nodes = json.scenes[0].nodes.filter((_: number, i: number) => i % 2 === 0);
     });
+    const half = await changed("glass.glb", (json) => {
+      json.scenes[0].nodes = [6];
+      json.materials[3].alphaMode = "BLEND";
+      json.materials[3].pbrMetallicRoughness.baseColorFactor = [1, 1, 1, 0.5];
+    });
     /** The middle of the white stripe, or of where it would be: on a white and on a dark page */
     const at = (pane: number) => {
       const x = pane * 4 - 0.125;
@@ -1675,7 +1680,7 @@ test("glass works on a canvas without a background", async ({ page }) => {
       });
     };
     const all = [];
-    for (const model of ["glass.glb", without]) {
+    for (const model of ["glass.glb", without, half]) {
       await viewer.load(model, { name: "glass.glb", waitForImages: true });
       all.push({ thin: at(0), tinted: at(3) });
     }
@@ -1683,7 +1688,7 @@ test("glass works on a canvas without a background", async ({ page }) => {
     canvas.remove();
     return all;
   });
-  const [stripes, empty] = found;
+  const [stripes, empty, half] = found;
   // In front of something, the page does not count.
   expect(stripes?.thin[0]).toEqual(stripes?.thin[1]);
   expect(isLike(stripes?.thin[0], WHITE, 10)).toBe(true);
@@ -1694,6 +1699,11 @@ test("glass works on a canvas without a background", async ({ page }) => {
   expect(isLike(empty?.tinted[0], stripes?.tinted[0]?.join(), 3), `${empty?.tinted[0]}`).toBe(true);
   const [r = 0, g = 0] = empty?.tinted[1] ?? [];
   expect(r).toBeGreaterThan(g + 30);
+  // Glass that is half there is halfway between the page and the glass.
+  for (const [i, page] of [255, 64].entries()) {
+    const middle = empty?.tinted[i]?.map((v) => (v + page) / 2).join();
+    expect(isLike(half?.tinted[i], middle, 3), `${half?.tinted[i]}, not ${middle}`).toBe(true);
+  }
 });
 
 test("glass is there after another size and after the GPU context was lost", async ({ page }) => {
@@ -1735,6 +1745,28 @@ test("names the materials that it does not draw, and none of glass", async ({ pa
   }, others);
   for (const name of others) expect(ignored.join()).toContain(name);
   expect(ignored).toHaveLength(others.length);
+});
+
+test("glass throws the same shadow as any other shape", async ({ page }) => {
+  const dark = [];
+  for (const glass of [false, true]) {
+    await page.evaluate(
+      async ([glass, lights]) => {
+        const { viewer, changed } = window.page;
+        const glb = await changed("chair.glb", (json) => {
+          for (const m of glass ? json.materials : [])
+            m.extensions = { KHR_materials_transmission: { transmissionFactor: 1 } };
+        });
+        await viewer.load(glb, { name: "chair.glb" });
+        viewer.setLights(lights);
+        viewer.setShadows({ floor: { y: 0 } });
+      },
+      [glass, behind] as const,
+    );
+    dark.push(...(await places(page, FLOOR)));
+  }
+  expect(dark[0]).toBeLessThan(200);
+  expect(dark[1]).toBe(dark[0]);
 });
 
 test("a splat in front of glass is seen, and one behind it is not", async ({ page }) => {

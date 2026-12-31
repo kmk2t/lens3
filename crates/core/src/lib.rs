@@ -251,7 +251,7 @@ pub struct Viewer {
     marks: edit::Marks,
     shadow: shadow::State,
     around: around::State,
-    behind: Option<glass::Behind>,
+    glass: glass::State,
 }
 
 impl Shader {
@@ -391,7 +391,7 @@ impl Viewer {
             marks: edit::Marks::default(),
             shadow: shadow::State::default(),
             around: around::State::default(),
-            behind: None,
+            glass: glass::State::default(),
         })
     }
 
@@ -470,7 +470,7 @@ impl Viewer {
         self.free_marks();
         self.free_shadows();
         self.free_room();
-        self.free_behind();
+        self.free_glass();
         self.set_grid(0.0, 0, Vec3::ZERO, 0, 0, 0.0).ok();
         self.delete_shaders();
         unsafe { self.gl.delete_program(self.floor) };

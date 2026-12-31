@@ -191,8 +191,8 @@ Glass is `KHR_materials_transmission`, with the thickness and the tint of `KHR_m
 index of refraction of `KHR_materials_ior`, and their maps. What is behind it is bent, softer the
 rougher the glass is, and tinted. It is what the canvas shows there:
 
-- Through glass, no other glass is seen, not even the far side of the same one, and no see-through
-  surfaces and Gaussian splats either.
+- Other glass, see-through surfaces and Gaussian splats are not seen through it, and neither is the far
+  side of the same glass.
 - What is outside of the canvas cannot be seen through the glass at its edge.
 - On a canvas without a `background`, the page is seen through the glass, neither bent nor soft, and
   tinted as on a white page.

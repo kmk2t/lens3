@@ -3,13 +3,19 @@
 
 use crate::*;
 
-pub(crate) struct Behind {
+#[derive(Default)]
+pub(crate) struct State {
+    /// Turns the copy into light
+    program: Option<Program>,
+    behind: Option<Behind>,
+}
+
+struct Behind {
     /// Just as it is on the canvas
     copy: Texture,
     /// As light: only so, the smaller ones are as bright as the first.
     light: Texture,
     frame: glow::Framebuffer,
-    program: Program,
     size: (i32, i32),
 }
 
@@ -67,27 +73,29 @@ impl Viewer {
 
     fn copy_behind(&mut self) -> Res<()> {
         let size @ (w, h) = self.size;
-        if self.behind.as_ref().is_some_and(|b| b.size != size) {
+        if self.glass.behind.as_ref().is_some_and(|b| b.size != size) {
             self.free_behind();
         }
         let gl = &self.gl;
         unsafe {
             gl.active_texture(glow::TEXTURE0 + BEHIND_UNIT);
-            if self.behind.is_none() {
-                let program = compile(gl, "", BEHIND_VERTEX, BEHIND_FRAGMENT)?;
+            if self.glass.program.is_none() {
+                let program = compile(gl, "", CANVAS_VERTEX, BEHIND_FRAGMENT)?;
                 gl.use_program(Some(program));
                 let at = gl.get_uniform_location(program, "uCopy");
                 gl.uniform_1_i32(at.as_ref(), BEHIND_UNIT as i32);
+                self.glass.program = Some(program);
+            }
+            if self.glass.behind.is_none() {
                 let levels = w.max(h).ilog2() as i32 + 1;
-                self.behind = Some(Behind {
+                self.glass.behind = Some(Behind {
                     copy: texture(gl, 1, glow::RGBA8, size)?,
                     light: texture(gl, levels, glow::SRGB8_ALPHA8, size)?,
                     frame: gl.create_framebuffer()?,
-                    program,
                     size,
                 });
             }
-            let Some(b) = &self.behind else {
+            let Some(b) = &self.glass.behind else {
                 return Ok(());
             };
             gl.bind_texture(glow::TEXTURE_2D, Some(b.copy));
@@ -103,7 +111,7 @@ impl Viewer {
             gl.disable(glow::DEPTH_TEST);
             gl.disable(glow::CULL_FACE);
             gl.bind_vertex_array(None);
-            gl.use_program(Some(b.program));
+            gl.use_program(self.glass.program);
             gl.draw_arrays(glow::TRIANGLES, 0, 3);
             gl.enable(glow::DEPTH_TEST);
             gl.bind_framebuffer(glow::FRAMEBUFFER, None);
@@ -114,13 +122,19 @@ impl Viewer {
         Ok(())
     }
 
-    pub(crate) fn free_behind(&mut self) {
-        if let Some(b) = self.behind.take() {
+    pub(crate) fn free_glass(&mut self) {
+        self.free_behind();
+        if let Some(p) = self.glass.program.take() {
+            unsafe { self.gl.delete_program(p) };
+        }
+    }
+
+    fn free_behind(&mut self) {
+        if let Some(b) = self.glass.behind.take() {
             unsafe {
                 self.gl.delete_texture(b.copy);
                 self.gl.delete_texture(b.light);
                 self.gl.delete_framebuffer(b.frame);
-                self.gl.delete_program(b.program);
             }
         }
     }

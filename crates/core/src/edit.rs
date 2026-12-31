@@ -322,7 +322,7 @@ impl Viewer {
         }
         let program = match self.marks.outline {
             Some(p) => p,
-            None => compile(&self.gl, "", OUTLINE_VERTEX, OUTLINE_FRAGMENT)?,
+            None => compile(&self.gl, "", CANVAS_VERTEX, OUTLINE_FRAGMENT)?,
         };
         self.marks.outline = Some(program);
         let mask = match self.marks.mask.take() {

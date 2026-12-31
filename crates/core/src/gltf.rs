@@ -1265,12 +1265,12 @@ fn material(root: &Json, m: &Json, images: usize) -> Material {
             .get("KHR_materials_ior")
             .get("ior")
             .num()
-            .filter(|v| *v >= 0.0)
+            .filter(|v| (0.0..1e6).contains(v))
             .unwrap_or(d.ior),
         glass: [
             glass.get("transmissionFactor").num().unwrap_or(0.0),
             volume.get("thicknessFactor").num().unwrap_or(0.0),
-            distance.filter(|v| *v > 0.0).map_or(0.0, f32::recip),
+            distance.filter(|v| *v > 1e-30).map_or(0.0, f32::recip),
         ],
         tint: volume.get("attenuationColor").floats(d.tint),
         coat: [

@@ -87,7 +87,7 @@ glTF の中身:
 - 骨、モーフ、動き（LINEAR・STEP・CUBICSPLINE）
 - metallic-roughness・unlit・古い specular-glossiness の材質
 - 車の塗装のようなクリアコート（`KHR_materials_clearcoat`）と、その絵と専用の法線の絵
-- ガラス（`KHR_materials_transmission`）と、その厚みと色（`KHR_materials_volume`）、屈折率（`KHR_materials_ior`）、それぞれの絵。ガラス越しに、別のガラス・半透明の面・Gaussian splat は見えません
+- ガラス（`KHR_materials_transmission`）と、その厚みと色（`KHR_materials_volume`）、屈折率（`KHR_materials_ior`）、強さと厚みの絵。ガラス越しに、別のガラス・半透明の面・Gaussian splat は見えません
 - Gaussian splat（`KHR_gaussian_splatting`）。ほかの形と一緒でも表示します
 
 Mac アプリとブラウザの画面では、影は出ません。自分のページに入れたビューアでは[出せます](#ページにビューアを入れる)。金属に映るのも、明るい空と暗い地面だけです。自分のページでは、光るパネルの部屋を映せます。どちらも、金属・ガラス・クリアコートに景色の画像やまわりの形は映りません。ファイルの中に表示できないものがあるときは、情報の欄に名前を出します。3ds Max・Maya・Cinema 4D・SketchUp・IFC のファイルを開くと、lens3 で開ける形式への書き出し方を案内します。
