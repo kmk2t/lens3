@@ -5,7 +5,7 @@ Mac とブラウザで動く、小さな 3D モデルのビューア。ファイ
 [English](README.md)
 
 - **すぐ開く。** 描画は Rust を WebAssembly にしたもので、WebGL2 で描きます。
-- **小さい。** Mac アプリは macOS の WebView を使い、ブラウザを同梱しません。GLB を表示するコードは gzip で 150 KB 未満です。
+- **小さい。** Mac アプリは macOS の WebView を使い、ブラウザを同梱しません。GLB を表示するコードは gzip で 160 KB 未満です。
 - **ファイルを外に送らない。** ページが自分でファイルを開き、どのサーバーとも通信しません。
 - **ほかの部品は要るときだけ読む。** Draco・KTX2・FBX・USD・DAE・3MF・BVH・VOX・3DS・MMD・点群（PCD・XYZ）・OFF・AMF・VRML と X3D・Alembic・Gaussian splat・CAD の各形式の部品と、OBJ・STL・PLY をまとめた部品は、そのファイルを開いたときだけ読み込みます。
 
@@ -88,7 +88,7 @@ glTF の中身:
 - metallic-roughness・unlit・古い specular-glossiness の材質
 - Gaussian splat（`KHR_gaussian_splatting`）。ほかの形と一緒でも表示します
 
-影は出ません。金属には明るい空と暗い地面だけが映り、景色の画像やまわりの形は映りません。ファイルの中に表示できないものがあるときは、情報の欄に名前を出します。3ds Max・Maya・Cinema 4D・SketchUp・IFC のファイルを開くと、lens3 で開ける形式への書き出し方を案内します。
+Mac アプリとブラウザの画面では、影は出ません。自分のページに入れたビューアでは[出せます](#ページにビューアを入れる)。金属には明るい空と暗い地面だけが映り、景色の画像やまわりの形は映りません。クリアコート（`KHR_materials_clearcoat`）は描きません。ファイルの中に表示できないものがあるときは、情報の欄に名前を出します。3ds Max・Maya・Cinema 4D・SketchUp・IFC のファイルを開くと、lens3 で開ける形式への書き出し方を案内します。
 
 ## 使う
 
@@ -209,6 +209,29 @@ try {
 ```
 
 表示できなかったときは、前のモデルがそのまま残ります。`viewer.dispose()` でメモリと GPU を返します。
+
+光と影は、ページが決めます。何も書かなければ、白い空、暖かい色の地面、太陽 1 つで、影はありません。
+
+```js
+const viewer = await createViewer(canvas, {
+  lights: {
+    sky: { color: 0xffffff, intensity: 1 },
+    ground: { color: 0xd8cfc0, intensity: 0.5 },
+    suns: [
+      { color: 0xfff6ea, intensity: 1.7, from: [-1, 6.6, 1.7] }, // 影を落とす光
+      { intensity: 0.9, from: [-2.5, 2.6, 5] },
+    ],
+  },
+  shadows: { blur: 0.02, floor: { y: 0, opacity: 0.13 } },
+});
+// 影を描けない GPU もある。そのときも、モデルは影なしで出る
+if (!viewer.castsShadows) canvas.classList.add("flat");
+// あとからも変えられる。書かなかったものは最初の値になる。引数なしの setShadows は影を消す
+viewer.setLights({ sky: { intensity: 0.4 } });
+viewer.setShadows();
+```
+
+数値は three.js と同じです。`sky` と `ground` は `HemisphereLight` の 2 つの色で、強さは別々に書きます。太陽は `DirectionalLight` で、`position` を `from` に書きます。太陽は 4 つまでで、影を落とすのは 1 つ目です。影は、モデル自身と、影だけが見える床に落ちます（`floor: false` で床なし）。`strength` は影が太陽の光をどれだけ奪うか、`blur` はやわらかい縁の幅（モデルの大きさに対する割合）です。半分より透けた面・点・線・Gaussian splat は影を落とさず、splat の上にも影は出ません。影を描き直すのは、カメラ以外のものが動いたときだけです。細かいことは `lights` と `shadows` の型に書いてあります。
 
 `lens3/edit` は、ビューアが表示しているモデルを直します。ビューアと同じで、ボタンは付いていません。次の例では、クリックした部品が 90° 回ります。
 

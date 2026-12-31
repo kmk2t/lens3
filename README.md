@@ -7,7 +7,7 @@ and check its size, triangles, bones, animations and textures before you put it 
 
 - **Fast to open.** The renderer is Rust compiled to WebAssembly, drawn with WebGL2.
 - **Small.** The Mac app uses the web view of macOS; it does not carry a browser. The code that
-  shows a GLB is less than 150 KB with gzip.
+  shows a GLB is less than 160 KB with gzip.
 - **Private.** The files are never uploaded. The page opens them itself and talks to no server.
 - **More loads on demand.** Draco, KTX2, FBX, USD, DAE, 3MF, BVH, VOX, 3DS, MMD, PCD with XYZ, OFF,
   AMF, VRML with X3D, Alembic, Gaussian splats, every CAD format and the group of OBJ, STL and PLY
@@ -126,10 +126,11 @@ Inside a glTF:
 - Metallic-roughness, unlit and the older specular-glossiness materials
 - Gaussian splats (`KHR_gaussian_splatting`), also together with other shapes
 
-There are no shadows. Metal reflects only a bright sky and a darker ground, not a picture of a
-place or the shapes around it. A part of a file that cannot be shown is named in the panel. For
-files of 3ds Max, Maya, Cinema 4D, SketchUp and for IFC, lens3 says how to export a model that it
-can open.
+The Mac app and the page show no shadows; the viewer in a page of your own
+[can](#use-the-viewer-in-a-page). Metal reflects only a bright sky and a darker ground, not a picture
+of a place or the shapes around it. A clear coat (`KHR_materials_clearcoat`) is not drawn. A part of a
+file that cannot be shown is named in the panel. For files of 3ds Max, Maya, Cinema 4D, SketchUp and
+for IFC, lens3 says how to export a model that it can open.
 
 ## Use it
 
@@ -286,6 +287,37 @@ try {
 
 When a model cannot be shown, the one before it stays. `viewer.dispose()` gives back the memory and
 the GPU.
+
+The page decides about the light and the shadows. Without a word about them, a model has a white sky,
+a warm ground, one sun, and no shadows:
+
+```js
+const viewer = await createViewer(canvas, {
+  lights: {
+    sky: { color: 0xffffff, intensity: 1 },
+    ground: { color: 0xd8cfc0, intensity: 0.5 },
+    suns: [
+      { color: 0xfff6ea, intensity: 1.7, from: [-1, 6.6, 1.7] }, // throws the shadows
+      { intensity: 0.9, from: [-2.5, 2.6, 5] },
+    ],
+  },
+  shadows: { blur: 0.02, floor: { y: 0, opacity: 0.13 } },
+});
+// Not every GPU can draw them. The model is shown all the same.
+if (!viewer.castsShadows) canvas.classList.add("flat");
+// Later as well. What is left out gets its default; without an argument, the shadows go away.
+viewer.setLights({ sky: { intensity: 0.4 } });
+viewer.setShadows();
+```
+
+The numbers are those of three.js: `sky` and `ground` are the two colors of its `HemisphereLight`, each
+with an intensity of its own, and a sun is a `DirectionalLight` with its `position` as `from`. There can
+be four suns, and the first one throws the shadows. They fall on the model itself, and on a floor that
+shows nothing else (`floor: false` leaves it out). `strength` is how much of the sun they take away,
+`blur` how wide their soft edge is, as a share of the size of the model. What is more than half
+see-through, points, lines and Gaussian splats throw no shadow, and none falls on splats. Shadows are
+drawn anew only when something but the camera moves. `lights` and `shadows` have types with all the
+details.
 
 `lens3/edit` changes the model that a viewer shows. Like the viewer, it has no buttons of its own.
 Here, a click turns a part by 90°:

@@ -2,7 +2,7 @@
 
 A small viewer for 3D models on a canvas. The renderer is Rust compiled to WebAssembly, drawn with
 WebGL2. It has no buttons of its own and no dependencies, and the code that shows a GLB is less than
-150 KB with gzip.
+160 KB with gzip.
 
 ```sh
 npm install lens3
@@ -37,6 +37,39 @@ const viewer = await createViewer(canvas, { importers: [mesh, fbx] });
 
 **The CAD formats are not in this package**, such as STEP, IGES and the files of SolidWorks and Fusion:
 they would add about 300 MB. The [repository](https://github.com/kmk2t/lens3) has them.
+
+## Light and shadows
+
+The page decides about the light and the shadows. Without a word about them, a model has a white sky,
+a warm ground, one sun, and no shadows:
+
+```js
+const viewer = await createViewer(canvas, {
+  lights: {
+    sky: { color: 0xffffff, intensity: 1 },
+    ground: { color: 0xd8cfc0, intensity: 0.5 },
+    suns: [
+      { color: 0xfff6ea, intensity: 1.7, from: [-1, 6.6, 1.7] }, // throws the shadows
+      { intensity: 0.9, from: [-2.5, 2.6, 5] },
+    ],
+  },
+  shadows: { blur: 0.02, floor: { y: 0, opacity: 0.13 } },
+});
+// Not every GPU can draw them. The model is shown all the same.
+if (!viewer.castsShadows) canvas.classList.add("flat");
+// Later as well. What is left out gets its default; without an argument, the shadows go away.
+viewer.setLights({ sky: { intensity: 0.4 } });
+viewer.setShadows();
+```
+
+The numbers are those of three.js: `sky` and `ground` are the two colors of its `HemisphereLight`, each
+with an intensity of its own, and a sun is a `DirectionalLight` with its `position` as `from`. There can
+be four suns, and the first one throws the shadows. They fall on the model itself, and on a floor that
+shows nothing else (`floor: false` leaves it out). `strength` is how much of the sun they take away,
+`blur` how wide their soft edge is, as a share of the size of the model. What is more than half
+see-through, points, lines and Gaussian splats throw no shadow, and none falls on splats. Shadows are
+drawn anew only when something but the camera moves. A clear coat (`KHR_materials_clearcoat`) is
+not drawn.
 
 ## Edit a model
 

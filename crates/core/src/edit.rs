@@ -30,6 +30,16 @@ pub(crate) struct Paint {
     pub flags: u32,
 }
 
+/// What a shape is drawn for, other than to be seen
+#[derive(Clone, Copy)]
+pub(crate) enum Mark {
+    /// A number, up to 24 bits
+    Pick(u32),
+    Outline,
+    /// From the sun
+    Shadow,
+}
+
 /// An image to draw into
 struct Target {
     frame: <Gl as HasContext>::Framebuffer,
@@ -142,6 +152,7 @@ impl Viewer {
 
     /// Leaves out these nodes, and shows all others.
     pub fn hide(&mut self, nodes: &[u32]) {
+        self.shadow.stale = true;
         let nodes = in_order(nodes);
         for i in &mut self.instances {
             i.hidden = nodes.binary_search(&i.node).is_ok();
@@ -151,6 +162,7 @@ impl Viewer {
     /// Changes how a material looks on some nodes: red, green and blue (linear), opacity, metalness,
     /// roughness, and 0 to leave out the image with the color. NaN stands for what the file has.
     pub fn paint(&mut self, nodes: &[u32], material: Option<usize>, values: [f32; 7]) {
+        self.shadow.stale = true;
         let nodes = in_order(nodes);
         let [r, g, b, opacity, metalness, roughness, image] = values;
         let or = |v: f32, own: f32| if v.is_nan() { own } else { v };
@@ -206,12 +218,14 @@ impl Viewer {
         }
     }
 
-    /// Draws one shape in the color of a number, up to 24 bits.
-    fn mark(&mut self, i: Instance, id: u32, view: Mat4, proj: Mat4, cull: bool) -> Res<()> {
+    /// Draws one shape in the color of a number, or for a shadow only its depth.
+    pub(crate) fn mark(&mut self, i: Instance, mark: Mark, view: Mat4, proj: Mat4) -> Res<()> {
         let all = self.flags(i);
+        // What is more than half see-through throws no shadow.
+        let faint = matches!(mark, Mark::Shadow) && all & BLEND != 0;
         // What is cut out of a surface is not there. The rest of the material does not matter.
-        let cut = if all & MASK != 0 {
-            all & (MASK | MAP | COLORS | PLACED)
+        let cut = if all & MASK != 0 || faint {
+            MASK | all & (MAP | COLORS | PLACED)
         } else {
             0
         };
@@ -224,6 +238,10 @@ impl Viewer {
             gl.use_program(Some(s.program));
             gl.uniform_matrix_4_f32_slice(s.proj.as_ref(), false, proj.as_ref());
             gl.uniform_matrix_4_f32_slice(s.model_view.as_ref(), false, mv.as_ref());
+            let id = match mark {
+                Mark::Pick(id) => id,
+                _ => 255,
+            };
             let id = [id & 255, id >> 8 & 255, id >> 16 & 255].map(|v| v as f32 / 255.0);
             gl.uniform_3_f32_slice(s.specular.as_ref(), &id);
             gl.uniform_1_i32(
@@ -234,14 +252,15 @@ impl Viewer {
                 let k = &m.material;
                 let color = i.paint.map_or(k.color, |p| p.color);
                 gl.uniform_4_f32_slice(s.color.as_ref(), &color);
-                gl.uniform_4_f32_slice(s.params.as_ref(), &[0.0, 0.0, k.cutoff, 0.0]);
+                let cutoff = if faint { 0.5 } else { k.cutoff };
+                gl.uniform_4_f32_slice(s.params.as_ref(), &[0.0, 0.0, cutoff, 0.0]);
                 if cut & PLACED != 0 {
                     s.place_maps(gl, k);
                 }
                 let map = m.maps[0].map(|t| self.textures[t].texture);
                 gl.bind_texture(glow::TEXTURE_2D, map);
             }
-            if cull {
+            if let Mark::Pick(_) = mark {
                 self.set_sides(place, m.material.double_sided, None);
             } else {
                 gl.disable(glow::CULL_FACE);
@@ -272,7 +291,7 @@ impl Viewer {
                 continue;
             }
             // 0 is for nothing.
-            self.mark(i, i.node as u32 + 1, view, near * proj, true)?;
+            self.mark(i, Mark::Pick(i.node as u32 + 1), view, near * proj)?;
         }
         let mut pixels = [0u8; (SIDE * SIDE * 4) as usize];
         unsafe {
@@ -321,7 +340,7 @@ impl Viewer {
         for k in 0..self.instances.len() {
             let i = self.instances[k];
             if !i.hidden && self.marks.chosen.binary_search(&i.node).is_ok() {
-                self.mark(i, 255, view, proj, false)?;
+                self.mark(i, Mark::Outline, view, proj)?;
             }
         }
         let (gl, m) = (&self.gl, &self.marks);

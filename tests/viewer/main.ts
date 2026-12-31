@@ -73,7 +73,7 @@ function different(a: ArrayLike<number>[], b: ArrayLike<number>[] | undefined, b
   }, 0);
 }
 
-const page = { viewer, Viewer, startEditor, colors, folder, code, look, different };
+const page = { viewer, Viewer, createViewer, startEditor, colors, folder, code, look, different };
 declare global {
   interface Window {
     page: typeof page;

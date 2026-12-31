@@ -26,6 +26,10 @@ pub const ID: u32 = 32768;
 pub const JOINTS_WIDTH: usize = 1024;
 /// The texture unit of the joints, after the maps
 pub const JOINTS_UNIT: u32 = 5;
+/// The one of the shadows. packages/viewer/src/splats.ts has those in between.
+pub const SHADOW_UNIT: u32 = 9;
+/// So many suns can shine at once.
+pub const MAX_SUNS: usize = 4;
 
 pub const FLAGS: [(u32, &str); 16] = [
     (MAP, "MAP"),
@@ -105,7 +109,7 @@ uniform vec4 uColor;
 uniform vec3 uSpecular;
 uniform vec4 uParams; // metalness, roughness, cutoff, strength of the AO
 uniform vec4 uEmissive; // rgb, strength of the normal map
-uniform vec3 uSky, uGround, uUp, uSun, uSunDir;
+uniform vec3 uSky, uGround, uUp, uSun[SUNS], uSunDir[SUNS];
 uniform sampler2D uMap, uMrMap, uNormalMap, uEmissiveMap, uAoMap;
 #ifdef PLACED
 // For every map: two columns of a matrix, then the offset and which coordinates it uses.
@@ -176,6 +180,9 @@ void main() {
   if (!gl_FrontFacing) n = -n;
 #endif
 #endif
+#ifdef SHADOW
+  vec3 at = (uShadow * vec4(-vView, 1.0)).xyz, across = mat3(uShadow) * n;
+#endif
   vec3 dn = max(abs(dFdx(n)), abs(dFdy(n)));
 #ifdef NORMAL_MAP
   // The tangents come from screen-space derivatives (TANGENT of glTF is not read).
@@ -209,15 +216,22 @@ void main() {
   vec2 fab = dfg(rough, nv);
   float ess = fab.x + fab.y;
 
-  // The sun (directional light)
-  vec3 h = normalize(uSunDir + v);
-  float nl = sat(dot(n, uSunDir)), nh = sat(dot(n, h)), vh = sat(dot(v, h));
+  // The suns (directional lights)
+  vec3 outLight = vec3(0.0);
   float a2 = sq(sq(rough));
-  float V = 0.5 / max(nl * sqrt(a2 + (1.0 - a2) * nv * nv) + nv * sqrt(a2 + (1.0 - a2) * nl * nl), 1e-6);
-  float D = a2 / (PI * sq(nh * nh * (a2 - 1.0) + 1.0));
-  vec3 light = nl * uSun;
-  vec3 outLight = light * schlick(f0, vh) * V * D * (1.0 + f0 * (1.0 / ess - 1.0));
-  outLight += light * diffuse / PI * (1.0 - schlick(vec3(0.04), vh));
+  for (int i = 0; i < SUNS; i++) {
+    vec3 l = uSunDir[i], h = normalize(l + v);
+    float nl = sat(dot(n, l)), nh = sat(dot(n, h)), vh = sat(dot(v, h));
+    float V = 0.5 / max(nl * sqrt(a2 + (1.0 - a2) * nv * nv) + nv * sqrt(a2 + (1.0 - a2) * nl * nl), 1e-6);
+    float D = a2 / (PI * sq(nh * nh * (a2 - 1.0) + 1.0));
+    vec3 light = nl * uSun[i];
+#ifdef SHADOW
+    if (i == 0 && nl > 0.0)
+      light *= 1.0 - uStrength * (1.0 - sunlight(at, across.xy / max(-across.z, 0.1 * length(across))));
+#endif
+    outLight += light * schlick(f0, vh) * V * D * (1.0 + f0 * (1.0 / ess - 1.0));
+    outLight += light * diffuse / PI * (1.0 - schlick(vec3(0.04), vh));
+  }
 
   // Light from the sky and the ground
   vec3 irradiance = mix(uGround, uSky, 0.5 * dot(n, uUp) + 0.5) / PI;
@@ -249,6 +263,54 @@ void main() {
   outColor = vec4(srgb(outLight + emissive), color.a);
 #endif
 }";
+
+/// Goes in front of what a shadow can fall on.
+pub const SUNLIGHT: &str = "
+#ifdef SHADOW
+uniform highp sampler2DShadow uShadowMap;
+uniform mat4 uShadow; // from the camera to the map
+uniform float uStrength;
+vec4 weight(vec4 d) {
+  d = max(1.0 - d * d / 16.0, 0.0);
+  return d * d;
+}
+// How much of the sun gets to a place in the map: from 8 x 8 texels, which the GPU mixes by twos.
+// The slope is that of the surface, so that it does not throw a shadow on itself.
+float sunlight(vec3 at, vec2 slope) {
+  float size = float(textureSize(uShadowMap, 0).x);
+  vec2 t = at.xy * size - 0.5, f = fract(t);
+  const vec4 K = vec4(-3.0, -1.0, 1.0, 3.0);
+  vec4 bx = weight(K + 1.0 - f.x), by = weight(K + 1.0 - f.y);
+  vec4 wx = weight(K - f.x) + bx, wy = weight(K - f.y) + by;
+  vec4 x = (floor(t.x) + 0.5 + K + bx / wx) / size, y = (floor(t.y) + 0.5 + K + by / wy) / size;
+  float near = at.z - (0.5 + abs(slope.x) + abs(slope.y)) / size, sum = 0.0;
+  for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) {
+    vec2 p = vec2(x[i], y[j]);
+    sum += wx[i] * wy[j] * textureLod(uShadowMap, vec3(p, min(near + dot(slope, p - at.xy), 1.0)), 0.0);
+  }
+  return sum / (dot(wx, vec4(1.0)) * dot(wy, vec4(1.0)));
+}
+#endif
+";
+
+/// A floor that shows only the shadow on it. A corner is its place, and its depth in the map.
+pub const SHADOW_FLOOR_VERTEX: &str = "
+uniform mat4 uMvp, uCorners;
+out vec3 vAt;
+flat out vec2 vSlope;
+void main() {
+  vec4 p = uCorners[gl_VertexID];
+  vAt = vec3(gl_VertexID % 2, gl_VertexID / 2, p.w);
+  vSlope = vec2(uCorners[1].w, uCorners[2].w) - uCorners[0].w;
+  gl_Position = uMvp * vec4(p.xyz, 1.0);
+}";
+
+pub const SHADOW_FLOOR_FRAGMENT: &str = "
+in vec3 vAt;
+flat in vec2 vSlope;
+out vec4 outColor;
+uniform vec4 uColor;
+void main() { outColor = vec4(uColor.rgb, uColor.a * (1.0 - sunlight(vAt, vSlope))); }";
 
 /// One triangle over the whole canvas
 pub const OUTLINE_VERTEX: &str = "

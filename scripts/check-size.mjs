@@ -9,7 +9,7 @@ import { gzipSync } from "node:zlib";
 const dist = join(import.meta.dirname, "../packages/app/dist");
 const html = readFileSync(join(dist, "index.html"), "utf8");
 const groups = {
-  "the first load": { limit: 150_000, has: (n) => /^lens3_web_bg/.test(n) || html.includes(n) },
+  "the first load": { limit: 160_000, has: (n) => /^lens3_web_bg/.test(n) || html.includes(n) },
   // Only a script: the core has what it needs.
   editing: { limit: 25_000, wasm: 0, has: (n) => /^edit\b/.test(n) },
   "OBJ, STL, PLY": { limit: 120_000, has: (n) => /^mesh\b|^lens3_import_mesh_/.test(n) },

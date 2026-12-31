@@ -26,7 +26,7 @@ export interface SplatView {
 
 /** Of the textures, in texels. The same as in crates/splats */
 const WIDTH = 4096;
-/** The units after those of crates/core */
+/** The units after those of the maps and the joints in crates/core. The one after these is for its shadows. */
 const UNIT = 6;
 
 const VERTEX = `
