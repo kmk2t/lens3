@@ -207,7 +207,9 @@ What a save keeps:
 
 ## Use the viewer in a page
 
-`packages/viewer` works without the app. It is not on npm yet.
+`packages/viewer` works without the app. It is not on npm yet, but `mise exec -- bun run package` makes
+the package, a `.tgz` in `.artifacts` that `npm install <file>` adds to a project. It has everything
+except the CAD formats, which would make it about 50 times as large.
 
 ```js
 import { createViewer } from "lens3";
@@ -232,7 +234,9 @@ const viewer = await createViewer(canvas, { importers: [mesh, fbx] });
 `off`, `points` (PCD and XYZ), `solidedge`, `solidworks`, `splat` (SPLAT, SPZ, and PLY with splats),
 `step`, `usd`, `vox` and `x3d` (VRML and X3D). A page that mostly shows glTF can leave the list
 out of its first load: `importers: () => import("lens3/importers/all").then((m) => m.default)` is
-called when the first model needs an importer.
+called when the first model needs an importer. In the package, there are no `3dm`, `catia`, `creo`,
+`freecad`, `fusion`, `iges`, `inventor`, `nx`, `solidedge`, `solidworks` and `step`, and `all` is the
+list of the others.
 
 `load` takes a URL, the bytes of a file, or the files that a user chose or dropped. With several
 files, it opens the model among them and finds the others by the names that the model has for them:
@@ -408,9 +412,13 @@ and WebKit. For those, run `mise exec -- bunx playwright install chromium webkit
 the WASM with few optimizations, since the CAD formats take long. `mise exec -- bun run check:size`
 builds it as it is shipped, and checks how much a visitor loads.
 
+`mise exec -- bun run package` makes the package for npm in `.artifacts`, and tries it in an empty
+project outside of this folder: the types, and a page that Vite builds. `package:light` does it with
+the WASM that is there already, for the tests only.
+
 To add a format, make a crate in `importers` with two functions, and export them with `importer!`:
 `deps` names the other files that a file needs, and `convert` turns them into a GLB. Then name it in
-`scripts/build-wasm.mjs`, `packages/viewer/src/importers` (with `all.ts`) and
+`scripts/importers.mjs`, `packages/viewer/src/importers` (with `all.ts`, or `../cad.ts` for CAD) and
 `packages/viewer/src/format.ts`. `FORMATS` in `packages/app/src/text.ts`, `is_model` in
 `apps/desktop/src/server.rs` and `apps/desktop/Info.plist` have the names of the files.
 

@@ -39,6 +39,7 @@ export default defineConfig({
   root: import.meta.dirname,
   // Works from any folder of a server.
   base: "./",
+  resolve: { tsconfigPaths: true },
   plugins: [contentPolicy, notices],
   worker: { format: "es" },
   build: {

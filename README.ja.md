@@ -148,7 +148,7 @@ open -a "$PWD/target/lens3.app" .artifacts/models/crate/crate.obj
 
 ## ページにビューアを入れる
 
-`packages/viewer` は、アプリなしで使えます。npm にはまだありません。
+`packages/viewer` は、アプリなしで使えます。npm にはまだありませんが、`mise exec -- bun run package` でパッケージ（`.artifacts` の中の `.tgz`）を作れます。`npm install <ファイル>` でプロジェクトに入ります。CAD 以外の全部が入っています。CAD を入れると約 50 倍の大きさになるためです。
 
 ```js
 import { createViewer } from "lens3";
@@ -167,7 +167,7 @@ import mesh from "lens3/importers/mesh"; // OBJ・STL・PLY
 const viewer = await createViewer(canvas, { importers: [mesh, fbx] });
 ```
 
-`lens3/importers/all` は全部の一覧です。ほかの部品は `3dm`・`3ds`・`3mf`・`abc`・`amf`・`bvh`・`catia`・`creo`・`dae`・`freecad`（FCStd・BREP）・`fusion`・`iges`・`inventor`・`mmd`（PMX・PMD）・`nx`・`off`・`points`（PCD・XYZ）・`solidedge`・`solidworks`・`splat`（SPLAT・SPZ・スプラットの PLY）・`step`・`usd`・`vox`・`x3d`（VRML・X3D）です。ほとんど glTF だけを見せるページは、一覧を最初の読み込みから外せます。`importers: () => import("lens3/importers/all").then((m) => m.default)` と書くと、変換の部品が要るモデルを初めて開くときに呼ばれます。
+`lens3/importers/all` は全部の一覧です。ほかの部品は `3dm`・`3ds`・`3mf`・`abc`・`amf`・`bvh`・`catia`・`creo`・`dae`・`freecad`（FCStd・BREP）・`fusion`・`iges`・`inventor`・`mmd`（PMX・PMD）・`nx`・`off`・`points`（PCD・XYZ）・`solidedge`・`solidworks`・`splat`（SPLAT・SPZ・スプラットの PLY）・`step`・`usd`・`vox`・`x3d`（VRML・X3D）です。ほとんど glTF だけを見せるページは、一覧を最初の読み込みから外せます。`importers: () => import("lens3/importers/all").then((m) => m.default)` と書くと、変換の部品が要るモデルを初めて開くときに呼ばれます。パッケージには `3dm`・`catia`・`creo`・`freecad`・`fusion`・`iges`・`inventor`・`nx`・`solidedge`・`solidworks`・`step` が無く、`all` は残りの一覧です。
 
 `load` には、URL、ファイルの中身、または使う人が選んだ・落としたファイルを渡します。ファイルがいくつかあるときは、その中のモデルを開き、ほかのファイルはモデルが書いている名前で探します。
 
@@ -307,7 +307,9 @@ Mac アプリは、専用の URL でページにファイルを渡します。�
 
 `mise exec -- bun run check` で、lint・型・テスト・ライセンス・ビルド・Chromium と WebKit でのテストを実行します。ブラウザは、先に 1 回 `mise exec -- bunx playwright install chromium webkit` で入れます。CAD の形式はビルドに時間がかかるので、WASM は軽い最適化で作ります。`mise exec -- bun run check:size` は、配るときと同じ設定で作り、読み込む大きさを確かめます。
 
-形式を足すときは、`importers` にクレートを作り、2 つの関数を `importer!` で公開します。`deps` は変換に要るほかのファイルの名前を返し、`convert` は GLB に変えます。そのあと `scripts/build-wasm.mjs`・`packages/viewer/src/importers`（`all.ts` にも）・`packages/viewer/src/format.ts` に名前を足します。ファイルの名前は、`packages/app/src/text.ts` の `FORMATS`・`apps/desktop/src/server.rs` の `is_model`・`apps/desktop/Info.plist` にもあります。
+`mise exec -- bun run package` は、npm 用のパッケージを `.artifacts` に作り、このフォルダの外の空のプロジェクトに入れて、型と Vite での組み立てを確かめます。`package:light` は、もうある WASM で同じことをします（テスト専用）。
+
+形式を足すときは、`importers` にクレートを作り、2 つの関数を `importer!` で公開します。`deps` は変換に要るほかのファイルの名前を返し、`convert` は GLB に変えます。そのあと `scripts/importers.mjs`・`packages/viewer/src/importers`（`all.ts` にも。CAD は `../cad.ts`）・`packages/viewer/src/format.ts` に名前を足します。ファイルの名前は、`packages/app/src/text.ts` の `FORMATS`・`apps/desktop/src/server.rs` の `is_model`・`apps/desktop/Info.plist` にもあります。
 
 `fixtures/tube.*` は、同じモデルを全部の形式で書き出したものです。`scripts/make-tube.py` が Blender で作り、Blender が書き出せない形式は `scripts/make-more-tubes.py` が作ります。CAD の `fixtures/bracket.*` は `scripts/make-cad.py`、`fixtures/house.vox` は `scripts/make-vox.py`、`fixtures/splats*` は `scripts/splats.mjs` が作ります。
 
