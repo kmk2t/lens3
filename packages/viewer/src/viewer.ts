@@ -174,7 +174,7 @@ export interface Environment {
    * bytes, mapped like an equirectangular texture of three.js. `color` and `panels` are not used then.
    */
   image?: string | URL | Blob | BufferSource;
-  /** Of the walls, 0xRRGGBB. Default: 0xb4b4b4 */
+  /** Of the walls, 0xRRGGBB. Default: 0xa6a6a6 */
   color?: number;
   /** Up to 8, none with `[]`. Default: one above, and three around */
   panels?: readonly Panel[];
@@ -1316,14 +1316,14 @@ function numbersOf(lights: Lights = {}, room = false): Float32Array {
 }
 /** Soft light from above and from the sides, about as bright as the sky and the ground */
 const DEFAULT_PANELS: readonly Panel[] = [
-  { at: [0, 6, 0], size: [5, 5], intensity: 2 },
+  { at: [0, 6, 0], size: [5, 5], intensity: 2.7 },
   { at: [-6, 2.5, 3], size: [2, 5], intensity: 3 },
   { at: [6, 2, -2], size: [2, 4], intensity: 2 },
   { at: [2, 2, 7], size: [3, 1.5], intensity: 3 },
 ];
 function roomNumbers(environment?: Environment): Float32Array {
   if (!environment) return new Float32Array();
-  const { color = 0xb4b4b4, panels = DEFAULT_PANELS, intensity = 1 } = environment;
+  const { color = 0xa6a6a6, panels = DEFAULT_PANELS, intensity = 1 } = environment;
   const glowing = panels.flatMap((panel) => [...linear(panel), ...panel.at, ...panel.size]);
   return new Float32Array([intensity, ...linear({ color }), ...glowing]);
 }
