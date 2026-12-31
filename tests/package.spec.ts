@@ -31,6 +31,30 @@ for (const name of ["model.glb", "draco.glb", "ktx2.glb"]) {
   });
 }
 
+test("lens3/glb shows a GLB, and says which part it does not have", async ({ page }) => {
+  await page.goto("/glb/");
+  await page.waitForFunction(() => window.viewer);
+  const opened = await page.evaluate(async () => {
+    const out: string[] = [];
+    for (const name of ["model.glb", "draco.glb", "ktx2.glb", "splats.glb"]) {
+      const load = window.viewer?.load(`/${name}`) ?? Promise.reject();
+      out.push(
+        await load.then(
+          ({ triangles, images }) => `${triangles} ${images[0]?.state}`,
+          (e) => `${e.name} ${e.code} ${e.message.split(":")[0]}`,
+        ),
+      );
+    }
+    return out;
+  });
+  expect(opened).toEqual([
+    "2 shown",
+    "ViewerError part Draco",
+    "ViewerError part KTX2",
+    "ViewerError part Gaussian splats",
+  ]);
+});
+
 test("opens a file with every importer that the package has, and no CAD", async ({ page }) => {
   const names = [
     ...[

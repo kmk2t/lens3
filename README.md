@@ -239,6 +239,17 @@ called when the first model needs an importer. In the package, there are no `3dm
 `freecad`, `fusion`, `iges`, `inventor`, `nx`, `solidedge`, `solidworks` and `step`, and `all` is the
 list of the others.
 
+A page that shows nothing but plain GLB and glTF can take the viewer from `lens3/glb`. It is the same,
+without the decoders for Draco and KTX2 and without Gaussian splats, so that a bundler does not put
+their files (more than 700 KB) next to the page:
+
+```js
+import { createViewer } from "lens3/glb";
+```
+
+There, a model that needs one of them is a `ViewerError` with the code `part`. With `lens3`, they are
+fetched only when a model needs them.
+
 `load` takes a URL, the bytes of a file, or the files that a user chose or dropped. With several
 files, it opens the model among them and finds the others by the names that the model has for them:
 
@@ -288,6 +299,40 @@ try {
 When a model cannot be shown, the one before it stays. `viewer.dispose()` gives back the memory and
 the GPU.
 
+The page can decide about the first view, and how far the controls go:
+
+```js
+const home = { yaw: -0.5, pitch: 0.25 };
+const viewer = await createViewer(canvas, {
+  camera: home,
+  controls: {
+    yaw: [-1.2, 1.2],
+    pitch: [0, 1.35],
+    keys: {
+      ArrowLeft: (viewer) => viewer.rotate(0.1, 0), // the other way round
+      ArrowRight: (viewer) => viewer.rotate(-0.1, 0),
+      r: (viewer) => viewer.setCamera(home),
+      " ": false, // Space scrolls the page
+    },
+  },
+});
+// An exact place, for this model only
+const camera = { eye: [0, 1, 4], target: [0, 0.5, 0], fov: 24, near: 0.1, far: 80 };
+await viewer.load("model.glb", { camera });
+```
+
+`camera` is there from the first frame on, also while the images of the model are still loading. It is
+either an exact place, as in `viewer.camera`, or a side to look from with the whole model in view:
+`yaw` 0 is from +Z, the front of a glTF, and `pitch` 0 is level, both in radians. The one of
+`createViewer` is for every model that `load` gets without a `camera` of its own; with `keep: true`, the
+view stays as it is. Without any, `load`
+chooses the side and puts the whole model in view.
+
+`controls` are the mouse, touch and keys: `false` for none, or an object that changes some of it. `yaw`
+and `pitch` are how far they turn the camera, and `viewer.rotate` keeps to that too. `keys` go by the
+`key` of the event; a key with `false` is left to the page. At first, the arrows turn, Shift with the
+arrows moves, `+` and `-` zoom, `f` shows everything, and Space plays and pauses.
+
 The page decides about the light and the shadows. Without a word about them, a model has a white sky,
 a warm ground, one sun, and no shadows:
 
@@ -318,6 +363,28 @@ shows nothing else (`floor: false` leaves it out). `strength` is how much of the
 see-through, points, lines and Gaussian splats throw no shadow, and none falls on splats. Shadows are
 drawn anew only when something but the camera moves. `lights` and `shadows` have types with all the
 details.
+
+A page with a Content Security Policy has to allow WebAssembly, the workers, and the requests for the
+`.wasm` files and the models:
+
+```
+script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'
+```
+
+`'wasm-unsafe-eval'` does not allow `eval` of JavaScript. Without `worker-src`, the rule for scripts
+counts. Add the servers of your models to `connect-src`, and `blob:` when you load from such a URL.
+
+An app with a protocol of its own, such as one made with Electron, also has to let `fetch` use it, and to
+send `.wasm` files as `application/wasm`:
+
+```js
+protocol.registerSchemesAsPrivileged([
+  { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } },
+]);
+```
+
+The package has the licenses of the code of others in `NOTICE`. Ship it with your app, together with
+`LICENSE`.
 
 `lens3/edit` changes the model that a viewer shows. Like the viewer, it has no buttons of its own.
 Here, a click turns a part by 90°:

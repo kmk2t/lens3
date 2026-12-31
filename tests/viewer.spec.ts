@@ -1,6 +1,6 @@
 // packages/viewer on a page of its own, without packages/app.
 import { expect, type Page, test } from "@playwright/test";
-import type { Lights, Shadows } from "lens3";
+import type { CameraState, Lights, Shadows, Viewer } from "lens3";
 import type { Editor } from "lens3/edit";
 
 const [RED, GREEN, BLUE, WHITE] = ["255,0,0", "0,255,0", "0,0,255", "255,255,255"];
@@ -1117,6 +1117,8 @@ test("comes back after the GPU context was lost", async ({ page }) => {
         viewer.seek(0.5);
         viewer.setGrid({ size: 4, divisions: 4 });
         viewer.rotate(0.5, 0.1);
+        const { eye, target } = viewer.camera;
+        if (shadows) viewer.setCamera({ eye, target, fov: 30, near: 0.01, far: 90 });
       },
       [name, i % 2 > 0] as const,
     );
@@ -1369,4 +1371,173 @@ test("the mouse and the keys move the camera", async ({ page }) => {
   const fitted = far(await camera());
   await page.mouse.wheel(0, -200);
   await expect.poll(async () => far(await camera())).toBeLessThan(fitted);
+});
+
+test("draws every frame with the camera that it was given, also before the images are there", async ({
+  page,
+}) => {
+  const camera = { eye: [1, 2, 6], target: [0, 0.5, 0], fov: 30, near: 0.5, far: 50 };
+  const other = { ...camera, eye: [-3, 1, 5] };
+  const frames = await page.evaluate(
+    async ([camera, other]) => {
+      const { Viewer, createViewer, folder } = window.page;
+      const canvas = document.body.appendChild(document.createElement("canvas"));
+      canvas.style.cssText = "position: fixed; inset: 0; width: 120px; height: 90px";
+      const frames: { shown: boolean; camera: CameraState }[] = [];
+      const tell = Viewer.prototype.dispatchEvent;
+      Viewer.prototype.dispatchEvent = function (this: Viewer, e: Event) {
+        if (e.type === "render" && this.canvas === canvas)
+          frames.push({ shown: this.info !== undefined, camera: this.camera });
+        return tell.call(this, e);
+      };
+      const open = async (viewer: Viewer, options?: { camera: CameraState }) => {
+        const from = folder("outside/outside.gltf");
+        const image = Promise.withResolvers<void>();
+        const read = async (name?: string) => {
+          if (name?.endsWith(".png")) await image.promise;
+          return from.read(name);
+        };
+        const start = frames.length;
+        const loading = viewer.load({ name: "outside.gltf", read }, options);
+        await new Promise<void>((done) => {
+          const wait = () => (viewer.info ? done() : requestAnimationFrame(wait));
+          wait();
+        });
+        for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+        image.resolve();
+        await loading;
+        await new Promise(requestAnimationFrame);
+        return frames.slice(start);
+      };
+      const viewer = await createViewer(canvas, { camera });
+      const empty = [...frames];
+      const first = await open(viewer);
+      const own = await open(viewer, { camera: other });
+      viewer.dispose();
+      return { empty, first, own };
+    },
+    [camera, other] as const,
+  );
+  expect(frames.empty.length).toBeGreaterThan(0);
+  for (const f of [...frames.empty, ...frames.first]) expect(f.camera).toEqual(camera);
+  expect(frames.first.filter((f) => f.shown).length).toBeGreaterThan(0);
+  const change = frames.own.findIndex((f) => f.camera.eye[0] !== camera.eye[0]);
+  for (const f of frames.own.slice(0, change)) expect(f.camera).toEqual(camera);
+  for (const f of frames.own.slice(change)) expect(f.camera).toEqual(other);
+});
+
+const side = ({ eye, target }: CameraState) => {
+  const [x = 0, y = 0, z = 0] = eye.map((v, i) => v - (target[i] ?? 0));
+  return { yaw: Math.atan2(x, z), pitch: Math.asin(y / Math.hypot(x, y, z)) };
+};
+
+test("looks at the whole model from a side, and goes on from a camera that was set", async ({
+  page,
+}) => {
+  const seen = await page.evaluate(async () => {
+    const { viewer } = window.page;
+    const far = ({ eye, target }: CameraState) =>
+      Math.hypot(...eye.map((v, i) => v - (target[i] ?? 0)));
+    await viewer.load("chair.glb");
+    const usual = viewer.camera;
+    await viewer.load("chair.glb", { camera: { yaw: -1, pitch: 0.2 } });
+    const side = viewer.camera;
+    const set = { eye: [0, 3, 4], target: [0, 0, 0], fov: 30, near: 0.1, far: 100 };
+    viewer.setCamera(set);
+    viewer.rotate(0.25, 0);
+    const turned = viewer.camera;
+    await viewer.load("chair.glb", { keep: true });
+    return { usual: far(usual), side, far: far(side), turned, kept: viewer.camera };
+  });
+  expect(side(seen.side).yaw).toBeCloseTo(-1);
+  expect(side(seen.side).pitch).toBeCloseTo(0.2);
+  expect(seen.far).toBeCloseTo(seen.usual);
+  expect(side(seen.turned).yaw).toBeCloseTo(0.25);
+  expect(side(seen.turned).pitch).toBeCloseTo(Math.asin(0.6));
+  expect(Math.hypot(...seen.turned.eye)).toBeCloseTo(5);
+  expect(seen.turned.fov).toBe(30);
+  expect(seen.kept).toEqual(seen.turned);
+});
+
+test("the controls keep to their limits, and have other keys", async ({ page }) => {
+  const viewer = await page.evaluateHandle(async () => {
+    const canvas = document.body.appendChild(document.createElement("canvas"));
+    canvas.id = "own";
+    canvas.tabIndex = 0;
+    canvas.style.cssText = "position: fixed; inset: 0; width: 200px; height: 200px";
+    const home = { yaw: -0.5, pitch: 0.25 };
+    const viewer = await window.page.createViewer(canvas, {
+      camera: home,
+      controls: {
+        yaw: [-1, 1],
+        pitch: [0, 1.25],
+        keys: {
+          ArrowLeft: (viewer) => viewer.rotate(0.1, 0),
+          f: false,
+          r: (viewer) => viewer.setCamera(home),
+        },
+      },
+    });
+    await viewer.load("quad.glb");
+    return viewer;
+  });
+  const at = async () => side(await viewer.evaluate((v) => v.camera));
+  const expectAt = async (yaw: number, pitch: number) => {
+    const now = await at();
+    expect(now.yaw).toBeCloseTo(yaw);
+    expect(now.pitch).toBeCloseTo(pitch);
+  };
+  const drag = async (dx: number, dy: number) => {
+    await page.mouse.move(100, 100);
+    await page.mouse.down();
+    await page.mouse.move(100 + dx, 100 + dy);
+    await page.mouse.up();
+  };
+  await expectAt(-0.5, 0.25);
+  await drag(300, 300);
+  await expectAt(-1, 1.25);
+  await drag(-400, -300);
+  await expectAt(1, 0);
+
+  const canvas = page.locator("#own");
+  await canvas.press("f");
+  await expectAt(1, 0);
+  await canvas.press("R");
+  await expectAt(-0.5, 0.25);
+  await canvas.press("ArrowLeft");
+  await expectAt(-0.4, 0.25);
+  await canvas.press("ArrowRight");
+  await expectAt(-0.28, 0.25);
+
+  await viewer.evaluate((v) => {
+    v.setCamera({ yaw: 2, pitch: 0.25 });
+    v.rotate(0.1, 0);
+  });
+  await expectAt(2, 0.25);
+  await viewer.evaluate((v) => v.rotate(-0.1, 0));
+  await expectAt(1.9, 0.25);
+  await viewer.evaluate((v) => v.dispose());
+});
+
+test("the limits can be around the back of the model", async ({ page }) => {
+  const cameras = await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    const viewer = await window.page.createViewer(canvas, {
+      camera: { eye: [0, 0, -4], target: [0, 0, 0], fov: 45, near: 0.1, far: 100 },
+      controls: { yaw: [Math.PI - 0.5, Math.PI + 0.5], pitch: [0, Number.POSITIVE_INFINITY] },
+    });
+    const turn = (yaw: number, pitch = 0) => {
+      viewer.rotate(yaw, pitch);
+      return viewer.camera;
+    };
+    const cameras = [turn(0.4, -1), turn(0.4), turn(-2, 1)];
+    viewer.dispose();
+    return cameras;
+  });
+  const [once, most, least] = cameras.map(side);
+  expect(once?.yaw).toBeCloseTo(0.4 - Math.PI);
+  expect(once?.pitch).toBeCloseTo(0);
+  expect(most?.yaw).toBeCloseTo(0.5 - Math.PI);
+  expect(least?.yaw).toBeCloseTo(Math.PI - 0.5);
+  expect(least?.pitch).toBeCloseTo(1);
 });

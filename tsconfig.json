@@ -19,6 +19,7 @@
     "noEmit": true,
     "paths": {
       "lens3": ["./packages/viewer/src/index.ts"],
+      "lens3/glb": ["./packages/viewer/src/glb.ts"],
       "lens3/edit": ["./packages/viewer/src/edit/index.ts"],
       "lens3/importers/*": ["./packages/viewer/src/importers/*.ts"]
     },

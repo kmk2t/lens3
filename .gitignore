@@ -3,7 +3,7 @@ target/
 dist/
 pkg/
 packages/viewer/LICENSE
-packages/viewer/THIRD_PARTY_NOTICES
+packages/viewer/NOTICE
 .toolchain/
 .artifacts/
 .DS_Store

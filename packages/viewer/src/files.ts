@@ -40,7 +40,8 @@ export type Source =
  * - `empty`     there is nothing to draw in it
  * - `too-large` it takes more memory than a page can have
  * - `missing`   the shape itself is in `files`, which were not found
- * - `part`      the decoder named in `message` could not be loaded; trying again may help
+ * - `part`      the decoder named in `message` could not be loaded; trying again may help, unless it
+ *   is one that `lens3/glb` does not have
  * - `read`      the model itself could not be read
  * - `gpu`       WebGL refused something
  * - `crashed`   the WASM stopped in the middle; no model opens until the page is loaded again

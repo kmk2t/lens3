@@ -3,7 +3,7 @@
 
 import type { WebViewer } from "../../pkg/lens3_web.js";
 import { HOST, type Host } from "../host.ts";
-import type { Viewer } from "../index.ts";
+import type { Viewer } from "../viewer.ts";
 import { Document, type Edits, keyOf, NONE, NOTHING, type Paint, paintOf } from "./document.ts";
 import { EditError } from "./error.ts";
 import { type Look, lookOf, numbers } from "./look.ts";

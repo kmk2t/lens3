@@ -1,7 +1,8 @@
 // Writes THIRD_PARTY_NOTICES: the licenses of the code that ends up in the page and in the Mac app.
 //   node scripts/make-notices.mjs           writes the file
 //   node scripts/make-notices.mjs --check   fails when the file is not what it would write
-//   node scripts/make-notices.mjs --package   writes the one of the package for npm, which has less in it
+//   node scripts/make-notices.mjs --package   writes the one of the package for npm, which has less in it.
+//     It is called NOTICE there: tools that collect the licenses of packages look for that name.
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -108,7 +109,7 @@ const out = `${[
   ),
 ].join("\n\n")}\n`;
 
-const path = join(root, forPackage ? "packages/viewer" : "", "THIRD_PARTY_NOTICES");
+const path = join(root, forPackage ? "packages/viewer/NOTICE" : "THIRD_PARTY_NOTICES");
 if (!process.argv.includes("--check")) {
   writeFileSync(path, out);
   console.log(`${byText.size} licenses for ${new Set(parts.map(([n]) => n)).size} parts`);
