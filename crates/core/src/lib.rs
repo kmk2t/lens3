@@ -1110,3 +1110,4 @@ fn extent(positions: &[f32]) -> (Vec3, Vec3) {
             (a.min(p), b.max(p))
         })
 }
+// Only to measure CI
