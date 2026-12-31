@@ -27,11 +27,15 @@ env:
 # A pull request starts with the caches that cache.yml saved on main. The crates of this repository are compiled
 # again each time, so they are left out of the caches.
 jobs:
+  # On Arm, since wasm-bindgen comes with glibc only there. The one for x64 has musl, whose malloc makes
+  # it take several times as long.
   web:
     name: licenses, types, web tests, build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 12
     env:
+      # There is none for Linux on Arm, and only what is shipped needs its wasm-opt.
+      MISE_DISABLE_TOOLS: aqua:WebAssembly/binaryen
       # Only the tests in the browsers need a WASM that is not slow, and those get the one of the job size.
       CARGO_PROFILE_LIGHT_OPT_LEVEL: "0"
     steps:

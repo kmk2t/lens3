@@ -6,6 +6,7 @@ lockfile_version = 5
 version = "133"
 backend = "aqua:WebAssembly/binaryen"
 specifiers = ["133"]
+unsupported_platforms = ["linux-arm64"]
 
 [tools."aqua:WebAssembly/binaryen"."platforms.linux-x64"]
 checksum = "sha256:2dc9c7813f5375db93d96ead4b78222fcc3e2677bbb832297af4797782a37489"
@@ -35,6 +36,16 @@ url_api = "https://api.github.com/repos/WebAssembly/binaryen/releases/assets/580
 version = "1.4.5"
 backend = "core:bun"
 specifiers = ["1.4.5"]
+
+[tools.bun."platforms.linux-arm64"]
+checksum = "sha256:18656a3bf0ea5641f5796ae4213b75255579a70a0fded2f337933785568cdf84"
+url = "https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-linux-aarch64.zip"
+url_api = "https://api.github.com/repos/oven-sh/bun/releases/assets/766782468"
+
+[tools.bun."platforms.linux-arm64-musl"]
+checksum = "sha256:d655765d3a0c0fdf707e27c7aa1a4f2c84f1bbc1f759db7e6e3d3c5be414396c"
+url = "https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-linux-aarch64-musl.zip"
+url_api = "https://api.github.com/repos/oven-sh/bun/releases/assets/766782668"
 
 [tools.bun."platforms.linux-x64"]
 checksum = "sha256:94559b3b528995a49452f9f2404cec74f2efd7d06e0a000a8cd214b02c3666eb"
@@ -76,6 +87,12 @@ version = "0.2.131"
 backend = "github:wasm-bindgen/wasm-bindgen"
 specifiers = ["0.2.131"]
 
+[tools."github:wasm-bindgen/wasm-bindgen"."platforms.linux-arm64"]
+checksum = "sha256:53f98cf62011e94bf073516921f15e48498a153677959921280a075797ca4709"
+url = "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.131/wasm-bindgen-0.2.131-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/wasm-bindgen/wasm-bindgen/releases/assets/936568875"
+provenance = "github-attestations"
+
 [tools."github:wasm-bindgen/wasm-bindgen"."platforms.linux-x64"]
 checksum = "sha256:98086fb6ceb07d67906c476c7d1ea86fa1a0c6b8ccf5d1023acdaf7088fec862"
 url = "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.131/wasm-bindgen-0.2.131-x86_64-unknown-linux-musl.tar.gz"
@@ -104,6 +121,10 @@ provenance = "github-attestations"
 version = "26.15.1"
 backend = "core:node"
 specifiers = ["26.15.1"]
+
+[tools.node."platforms.linux-arm64"]
+checksum = "sha256:445cbe20f8dd106dabd470c81bcb0f7758684dac81dc2b68dffcb8af6de927b5"
+url = "https://nodejs.org/dist/v26.15.1/node-v26.15.1-linux-arm64.tar.gz"
 
 [tools.node."platforms.linux-x64"]
 checksum = "sha256:1866b4e5a0116e006cdffd40c32980429760613406df18fa5e8900efd0a662cd"
