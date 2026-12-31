@@ -5,7 +5,7 @@ Mac とブラウザで動く、小さな 3D モデルのビューア。ファイ
 [English](README.md)
 
 - **すぐ開く。** 描画は Rust を WebAssembly にしたもので、WebGL2 で描きます。
-- **小さい。** Mac アプリは macOS の WebView を使い、ブラウザを同梱しません。GLB を表示するコードは gzip で 160 KB 未満です。
+- **小さい。** Mac アプリは macOS の WebView を使い、ブラウザを同梱しません。GLB を表示するコードは gzip で 170 KB 未満です。
 - **ファイルを外に送らない。** ページが自分でファイルを開き、どのサーバーとも通信しません。
 - **ほかの部品は要るときだけ読む。** Draco・KTX2・FBX・USD・DAE・3MF・BVH・VOX・3DS・MMD・点群（PCD・XYZ）・OFF・AMF・VRML と X3D・Alembic・Gaussian splat・CAD の各形式の部品と、OBJ・STL・PLY をまとめた部品は、そのファイルを開いたときだけ読み込みます。
 
@@ -88,7 +88,7 @@ glTF の中身:
 - metallic-roughness・unlit・古い specular-glossiness の材質
 - Gaussian splat（`KHR_gaussian_splatting`）。ほかの形と一緒でも表示します
 
-Mac アプリとブラウザの画面では、影は出ません。自分のページに入れたビューアでは[出せます](#ページにビューアを入れる)。金属には明るい空と暗い地面だけが映り、景色の画像やまわりの形は映りません。クリアコート（`KHR_materials_clearcoat`）は描きません。ファイルの中に表示できないものがあるときは、情報の欄に名前を出します。3ds Max・Maya・Cinema 4D・SketchUp・IFC のファイルを開くと、lens3 で開ける形式への書き出し方を案内します。
+Mac アプリとブラウザの画面では、影は出ません。自分のページに入れたビューアでは[出せます](#ページにビューアを入れる)。金属に映るのも、明るい空と暗い地面だけです。自分のページでは、光るパネルの部屋を映せます。どちらも、景色の画像やまわりの形は映りません。クリアコート（`KHR_materials_clearcoat`）は描きません。ファイルの中に表示できないものがあるときは、情報の欄に名前を出します。3ds Max・Maya・Cinema 4D・SketchUp・IFC のファイルを開くと、lens3 で開ける形式への書き出し方を案内します。
 
 ## 使う
 
@@ -284,6 +284,25 @@ viewer.setShadows();
 ```
 
 数値は three.js と同じです。`sky` と `ground` は `HemisphereLight` の 2 つの色で、強さは別々に書きます。太陽は `DirectionalLight` で、`position` を `from` に書きます。太陽は 4 つまでで、影を落とすのは 1 つ目です。影は、モデル自身と、影だけが見える床に落ちます（`floor: false` で床なし）。`strength` は影が太陽の光をどれだけ奪うか、`blur` はやわらかい縁の幅（モデルの大きさに対する割合）です。半分より透けた面・点・線・Gaussian splat は影を落とさず、splat の上にも影は出ません。影を描き直すのは、カメラ以外のものが動いたときだけです。
+
+空と地面だけでは、金属に映るものがほとんどありません。`environment` を書くと、モデルのまわりに、1 色の壁と光るパネルの部屋を置きます。部屋はモデルを全部の向きからやわらかく照らし、モデルに映り込みます。部屋そのものは見えません。
+
+```js
+const viewer = await createViewer(canvas, { environment: {} });
+// あとからも変えられる。自分の部屋も作れる
+viewer.setEnvironment({
+  color: 0x9a9a98,
+  panels: [
+    { at: [0, 6, 0], size: [6, 6], intensity: 3 },
+    { at: [-6, 2, 3], size: [2, 5], color: 0xffe2c0, intensity: 2 },
+  ],
+  intensity: 0.9,
+});
+// 引数なしなら、最初と同じで部屋なし
+viewer.setEnvironment();
+```
+
+`{}` は、たいていのモデルに合う部屋です。部屋の光は空と地面の代わりになり、空と地面は `lights` に書いたときだけ足されます。足した空と地面は金属には映らず、金属に映るのは部屋だけです。太陽はそのままです。パネルは 8 枚までで、どれも [0, 0, 0] を向きます。`at` は真ん中の位置、`size` は幅と高さです。部屋は遠くにあるものとして扱うので、モデルのどこから見ても同じに映り、金属にモデル自身は映らず、部屋の光は影を落としません。`intensity` は three.js の `environmentIntensity` です。部屋を描けない GPU では、空と地面の光で表示します。
 
 白より明るいところは切り捨てるので、日なたの白い面は濃淡が消えます。three.js と同じ明るさの圧縮（tone mapping）で、濃淡を戻せます。
 

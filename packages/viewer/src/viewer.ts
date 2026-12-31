@@ -44,6 +44,8 @@ export interface ViewerOptions {
   background?: number;
   /** What the model is lit by. See `setLights` */
   lights?: Lights;
+  /** None when left out. See `setEnvironment` */
+  environment?: Environment;
   /** None when left out. See `setShadows` */
   shadows?: Shadows;
   /** None when left out. See `setToneMapping` */
@@ -147,15 +149,36 @@ export interface Sun extends Light {
 
 /** What is left out is as without `setLights`. */
 export interface Lights {
-  /** Shines on what looks up. Default: 0xffffff, 2.4 */
+  /** Shines on what looks up. Default: 0xffffff, 2.4, and none when there is an `environment` */
   sky?: Light;
-  /** Shines on what looks down. Default: 0xd8cfc0, 2.4 */
+  /** Shines on what looks down. Default: 0xd8cfc0, 2.4, and none when there is an `environment` */
   ground?: Light;
   /**
    * Up to 4, none with `[]`. The first one throws the shadows. The color and the intensity of each
    * are 0xffffff and 0.8 when they are left out. Default: one from [3, 5, 4]
    */
   suns?: readonly Sun[];
+}
+
+/** A room around the model, far away. What is left out is as in the one that `{}` stands for. */
+export interface Environment {
+  /** Of the walls, 0xRRGGBB. Default: 0xb4b4b4 */
+  color?: number;
+  /** Up to 8, none with `[]`. Default: one above, and three around */
+  panels?: readonly Panel[];
+  /** Multiplies all of its light, like `environmentIntensity` of three.js. Default: 1 */
+  intensity?: number;
+}
+
+/**
+ * A panel that glows. It faces [0, 0, 0], also when the model is somewhere else. The color and the
+ * intensity are 0xffffff and 1 when they are left out.
+ */
+export interface Panel extends Light {
+  /** Its middle. Y is up. */
+  at: readonly [number, number, number];
+  /** Width and height */
+  size: readonly [number, number];
 }
 
 export interface Shadows {
@@ -332,6 +355,7 @@ export class Viewer extends EventTarget {
   #splats: SplatLayer | undefined;
   #background: number | undefined;
   #lights: Lights | undefined;
+  #environment: Environment | undefined;
   #shadows: Shadows | undefined;
   #toneMapping: ToneMapping | undefined;
   /** From the camera to the model where the camera was put last. `zoom` is limited around it. */
@@ -373,6 +397,7 @@ export class Viewer extends EventTarget {
     this.#limits = typeof controls === "object" ? controls : {};
     this.#background = background;
     this.#lights = options.lights;
+    this.#environment = options.environment;
     this.#shadows = options.shadows;
     this.#toneMapping = options.toneMapping;
     let asked: Promise<readonly Importer[]> | undefined;
@@ -669,8 +694,24 @@ export class Viewer extends EventTarget {
   /** Changes what the model is lit by. What is left out gets its default, not what it was before. */
   setLights(lights?: Lights): void {
     this.#lights = lights;
-    this.#run((core) => core.set_lights(numbersOf(lights)));
+    this.#run((core) => core.set_lights(numbersOf(lights, core.has_room())));
     this.requestRender();
+  }
+  /**
+   * Puts a room around the model, which lights it and is mirrored by it, and is not seen itself.
+   * Without an argument, takes it away. With one, the sky and the ground of `lights` shine only when
+   * they are given, and not on metal; the suns and the shadows stay. A GPU that cannot draw it shows
+   * the model as without one.
+   */
+  setEnvironment(environment?: Environment): void {
+    this.#environment = environment;
+    if (this.#lost) return;
+    this.#run((core) => this.#surround(core));
+    this.requestRender();
+  }
+  #surround(core: WebViewer): void {
+    const room = core.set_room(roomNumbers(this.#environment));
+    core.set_lights(numbersOf(this.#lights, room));
   }
   /**
    * Shadows of the first sun, on the model itself and on a floor. Without an argument, removes them.
@@ -804,7 +845,7 @@ export class Viewer extends EventTarget {
     try {
       const core = new WebViewer(this.#gl);
       core.set_background(this.#background);
-      if (this.#lights) core.set_lights(numbersOf(this.#lights));
+      if (this.#lights || this.#environment) this.#surround(core);
       if (this.#shadows) core.set_shadows(shadowNumbers(this.#shadows));
       core.set_tone_mapping(...toneNumbers(this.#toneMapping));
       return core;
@@ -1195,17 +1236,32 @@ function sameSideNear(middle: number, now: number): number {
   return Number.isFinite(middle) ? now + Math.round((middle - now) / turn) * turn : now;
 }
 
-function numbersOf({ sky, ground, suns = [{ from: [3, 5, 4] }] }: Lights = {}): Float32Array {
-  const light = ({ color, intensity }: Light = {}, white = 0xffffff, usual = 0.8) =>
-    [16, 8, 0].map((bit) => {
-      const c = (((color ?? white) >> bit) & 255) / 255;
-      return (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4) * (intensity ?? usual);
-    });
+function linear({ color, intensity }: Light = {}, usual = 1, white = 0xffffff): number[] {
+  return [16, 8, 0].map((bit) => {
+    const c = (((color ?? white) >> bit) & 255) / 255;
+    return (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4) * (intensity ?? usual);
+  });
+}
+function numbersOf(lights: Lights = {}, room = false): Float32Array {
+  const { sky, ground, suns = [{ from: [3, 5, 4] }] } = lights;
   return new Float32Array([
-    ...light(sky, 0xffffff, 2.4),
-    ...light(ground, 0xd8cfc0, 2.4),
-    ...suns.flatMap((sun) => [...light(sun), ...sun.from]),
+    ...linear(sky, sky || !room ? 2.4 : 0),
+    ...linear(ground, ground || !room ? 2.4 : 0, 0xd8cfc0),
+    ...suns.flatMap((sun) => [...linear(sun, 0.8), ...sun.from]),
   ]);
+}
+/** Soft light from above and from the sides, about as bright as the sky and the ground */
+const DEFAULT_PANELS: readonly Panel[] = [
+  { at: [0, 6, 0], size: [5, 5], intensity: 2 },
+  { at: [-6, 2.5, 3], size: [2, 5], intensity: 3 },
+  { at: [6, 2, -2], size: [2, 4], intensity: 2 },
+  { at: [2, 2, 7], size: [3, 1.5], intensity: 3 },
+];
+function roomNumbers(environment?: Environment): Float32Array {
+  if (!environment) return new Float32Array();
+  const { color = 0xb4b4b4, panels = DEFAULT_PANELS, intensity = 1 } = environment;
+  const glowing = panels.flatMap((panel) => [...linear(panel), ...panel.at, ...panel.size]);
+  return new Float32Array([intensity, ...linear({ color }), ...glowing]);
 }
 function shadowNumbers(shadows?: Shadows): Float32Array {
   if (!shadows) return new Float32Array();

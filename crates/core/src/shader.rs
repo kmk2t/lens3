@@ -28,6 +28,8 @@ pub const JOINTS_WIDTH: usize = 1024;
 pub const JOINTS_UNIT: u32 = 5;
 /// The one of the shadows. packages/viewer/src/splats.ts has those in between.
 pub const SHADOW_UNIT: u32 = 9;
+/// The one of the light from around: the last that a fragment shader can use on every GPU
+pub const AROUND_UNIT: u32 = 15;
 /// So many suns can shine at once.
 pub const MAX_SUNS: usize = 4;
 
@@ -111,6 +113,15 @@ uniform vec4 uParams; // metalness, roughness, cutoff, strength of the AO
 uniform vec4 uEmissive; // rgb, strength of the normal map
 uniform vec3 uSky, uGround, uUp, uSun[SUNS], uSunDir[SUNS];
 uniform sampler2D uMap, uMrMap, uNormalMap, uEmissiveMap, uAoMap;
+#ifdef AROUND
+uniform highp samplerCube uAround;
+uniform mat3 uToScene;
+uniform float uAroundLight;
+// The light that a surface as rough as this gets from around. With 1, all that arrives on a matt one
+vec3 lightFrom(vec3 way, float rough) {
+  return textureLod(uAround, uToScene * way, 6.0 * rough * (2.0 - rough)).rgb * uAroundLight;
+}
+#endif
 #ifdef PLACED
 // For every map: two columns of a matrix, then the offset and which coordinates it uses.
 uniform vec4 uTurn[5], uMove[5];
@@ -255,6 +266,9 @@ void main() {
 
   // Light from the sky and the ground
   vec3 irradiance = mix(uGround, uSky, 0.5 * dot(n, uUp) + 0.5) / PI;
+#ifdef AROUND
+  irradiance += lightFrom(n, 1.0);
+#endif
   float ems = 1.0 - ess;
   float singleD = 0.04 * fab.x + fab.y;
   float avgD = 0.04 + 0.96 * 0.047619;
@@ -265,7 +279,14 @@ void main() {
   indirect *= ao;
 #endif
   outLight += indirect;
-#ifdef METAL
+#ifdef AROUND
+  vec3 once = f0 * fab.x + fab.y, avg = f0 + (1.0 - f0) * 0.047619;
+  vec3 mirrored = lightFrom(mix(reflect(-v, n), n, sq(sq(rough))), rough) * once / (1.0 - ems * avg);
+#ifdef AO_MAP
+  mirrored *= sat(pow(nv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao);
+#endif
+  outLight += mirrored;
+#elif defined(METAL)
   // Metals reflect a bright sky, less bright at the horizon, and a dark ground. The rougher, the softer
   // the line between them. (In three.js they are black without an image of a place.)
   float up = dot(reflect(-v, n), uUp), soft = mix(0.1, 2.0, rough * rough);
@@ -331,6 +352,78 @@ flat in vec2 vSlope;
 out vec4 outColor;
 uniform vec4 uColor;
 void main() { outColor = vec4(uColor.rgb, uColor.a * (1.0 - sunlight(vAt, vSlope))); }";
+
+/// One triangle over a side of the cube. The sides are as GL has them, seen from the middle.
+pub const ROOM_VERTEX: &str = "
+uniform int uSide;
+out vec3 vWay;
+void main() {
+  vec2 p = vec2(gl_VertexID % 2, gl_VertexID / 2) * 4.0 - 1.0;
+  gl_Position = vec4(p, 0.0, 1.0);
+  float s = uSide % 2 == 0 ? 1.0 : -1.0;
+  vWay = uSide < 2 ? vec3(s, -p.y, -s * p.x) : uSide < 4 ? vec3(p.x, s, s * p.y) : vec3(s * p.x, -p.y, s);
+}";
+
+pub const ROOM_FRAGMENT: &str = "
+in vec3 vWay;
+out vec4 outColor;
+uniform vec3 uWall;
+uniform vec4 uPanels[16]; // for each its color and half of its width, then its place and half of its height
+vec3 seen(vec3 way) {
+  vec3 color = uWall;
+  float near = 1e9;
+  for (int i = 0; i < 8; i++) {
+    vec4 a = uPanels[i], b = uPanels[i + 8];
+    float far = length(b.xyz);
+    if (far == 0.0) continue;
+    vec3 n = b.xyz / far;
+    vec3 x = abs(n.y) > 0.99999 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), n));
+    float t = far / dot(way, n);
+    vec3 p = way * t;
+    if (t > 0.0 && t < near && abs(dot(p, x)) < a.w && abs(dot(p, cross(n, x))) < b.w) {
+      color = a.rgb;
+      near = t;
+    }
+  }
+  return color;
+}
+void main() {
+  // 16 places in every texel, for smooth edges. More light than this does not fit.
+  vec3 sum = vec3(0.0), x = dFdx(vWay) / 4.0, y = dFdy(vWay) / 4.0;
+  for (int i = 0; i < 16; i++)
+    sum += min(seen(vWay + x * (float(i % 4) - 1.5) + y * (float(i / 4) - 1.5)), 6e4);
+  outColor = vec4(sum / 16.0, 1.0);
+}";
+
+pub const ROOM_BLUR: &str = "
+in vec3 vWay;
+out vec4 outColor;
+uniform highp samplerCube uSource;
+uniform int uLevel;
+void main() {
+  vec3 n = normalize(vWay);
+  if (uLevel == 0) {
+    outColor = textureLod(uSource, n, 0.0);
+    return;
+  }
+  vec3 x = normalize(cross(abs(n.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0), n)), y = cross(n, x);
+  // The other way round than in `lightFrom`
+  float rough = 1.0 - sqrt(max(1.0 - float(uLevel) / 6.0, 0.0)), a2 = rough * rough * rough * rough;
+  vec4 sum = vec4(0.0);
+  for (int i = 0; i < 256; i++) {
+    float u = (float(i) + 0.5) / 256.0, r = float(i) * 2.39996323;
+    float c2 = (1.0 - u) / (1.0 + (a2 - 1.0) * u), c = sqrt(c2);
+    vec3 h = (x * cos(r) + y * sin(r)) * sqrt(max(1.0 - c2, 0.0)) + n * c;
+    // Seen from straight above, as three.js does it too
+    vec3 l = 2.0 * c * h - n;
+    float nl = dot(n, l), k = c2 * (a2 - 1.0) + 1.0;
+    if (nl <= 0.0) continue;
+    // The less likely a way is, the more of the 6 * 256 * 256 texels it stands for.
+    float level = 0.5 * log2(6.0 * 256.0 * k * k / a2) + 0.5;
+    sum += vec4(textureLod(uSource, l, max(level, 0.0)).rgb, 1.0) * nl;
+  }
+  outColor = sum / sum.a;
+}";
 
 /// One triangle over the whole canvas
 pub const OUTLINE_VERTEX: &str = "

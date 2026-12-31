@@ -16,6 +16,9 @@ The first version on npm.
   first file needs it. The CAD formats are not in the package.
 - **Light and shadows.** `lights` and `setLights` set the sky, the ground and up to four suns, with the
   numbers of three.js. `shadows` and `setShadows` turn on soft shadows on the model and on a floor.
+- **A room around the model.** `environment` and `setEnvironment` light the model softly from all sides
+  and give metal something to mirror: a room that is built in, or one with walls and glowing panels of
+  your own. Without them, there is none.
 - **Tone mapping.** `toneMapping` and `setToneMapping` bring what is brighter than white back, with the
   neutral curve and the exposure of three.js. Without them, there is none.
 - **The first frame.** `camera` is an exact place or a side to look from, for every model or for one

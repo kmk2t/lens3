@@ -7,7 +7,7 @@ and check its size, triangles, bones, animations and textures before you put it 
 
 - **Fast to open.** The renderer is Rust compiled to WebAssembly, drawn with WebGL2.
 - **Small.** The Mac app uses the web view of macOS; it does not carry a browser. The code that
-  shows a GLB is less than 160 KB with gzip.
+  shows a GLB is less than 170 KB with gzip.
 - **Private.** The files are never uploaded. The page opens them itself and talks to no server.
 - **More loads on demand.** Draco, KTX2, FBX, USD, DAE, 3MF, BVH, VOX, 3DS, MMD, PCD with XYZ, OFF,
   AMF, VRML with X3D, Alembic, Gaussian splats, every CAD format and the group of OBJ, STL and PLY
@@ -126,11 +126,12 @@ Inside a glTF:
 - Metallic-roughness, unlit and the older specular-glossiness materials
 - Gaussian splats (`KHR_gaussian_splatting`), also together with other shapes
 
-The Mac app and the page show no shadows; the viewer in a page of your own
-[can](#use-the-viewer-in-a-page). Metal reflects only a bright sky and a darker ground, not a picture
-of a place or the shapes around it. A clear coat (`KHR_materials_clearcoat`) is not drawn. A part of a
-file that cannot be shown is named in the panel. For files of 3ds Max, Maya, Cinema 4D, SketchUp and
-for IFC, lens3 says how to export a model that it can open.
+The Mac app and the page show no shadows, and metal in them reflects only a bright sky and a darker
+ground. The viewer in a page of your own [can do both](#use-the-viewer-in-a-page): throw shadows, and
+mirror a room with glowing panels. Metal never shows a picture of a place or the shapes around it. A
+clear coat (`KHR_materials_clearcoat`) is not drawn. A part of a file that cannot be shown is named in
+the panel. For files of 3ds Max, Maya, Cinema 4D, SketchUp and for IFC, lens3 says how to export a model
+that it can open.
 
 ## Use it
 
@@ -385,6 +386,33 @@ shows nothing else (`floor: false` leaves it out). `strength` is how much of the
 `blur` how wide their soft edge is, as a share of the size of the model. What is more than half
 see-through, points, lines and Gaussian splats throw no shadow, and none falls on splats. Shadows are
 drawn anew only when something but the camera moves.
+
+Metal has little to mirror in a sky and a ground. `environment` puts a room around the model, with walls
+in one color and panels that glow. It lights the model softly from all sides and is mirrored by it, and
+is not seen itself:
+
+```js
+const viewer = await createViewer(canvas, { environment: {} });
+// Later as well, and a room of your own
+viewer.setEnvironment({
+  color: 0x9a9a98,
+  panels: [
+    { at: [0, 6, 0], size: [6, 6], intensity: 3 },
+    { at: [-6, 2, 3], size: [2, 5], color: 0xffe2c0, intensity: 2 },
+  ],
+  intensity: 0.9,
+});
+// Without an argument, there is none, as at first.
+viewer.setEnvironment();
+```
+
+`{}` is a room that suits most models. Its light takes the place of the sky and the ground, which then
+shine only when they are written in `lights`, and not on metal, which mirrors the room alone. The suns
+stay as they are. There can be eight panels. Each one faces [0, 0, 0], with its middle `at` a place and
+its width and height as `size`. The room is far away: it looks the same from every place in the model, it
+does not show the model itself in the metal, and its light throws no shadows. `intensity` is
+`environmentIntensity` of three.js. A GPU that cannot draw the room shows the model with the sky and the
+ground.
 
 What is brighter than white is cut off, and a white surface in the sun has no shades left. Tone mapping
 brings it back, as in three.js:

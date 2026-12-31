@@ -2,7 +2,7 @@
 
 A small viewer for 3D models on a canvas. The renderer is Rust compiled to WebAssembly, drawn with
 WebGL2. It has no buttons of its own and no dependencies, and the code that shows a GLB is less than
-160 KB with gzip.
+170 KB with gzip.
 
 It is not on npm yet: the first version is being prepared. Until then, the
 [repository](https://github.com/kmk2t/lens3#use-the-viewer-in-a-page) says how to make the package.
@@ -137,6 +137,33 @@ shows nothing else (`floor: false` leaves it out). `strength` is how much of the
 `blur` how wide their soft edge is, as a share of the size of the model. What is more than half
 see-through, points, lines and Gaussian splats throw no shadow, and none falls on splats. Shadows are
 drawn anew only when something but the camera moves.
+
+Metal has little to mirror in a sky and a ground. `environment` puts a room around the model, with walls
+in one color and panels that glow. It lights the model softly from all sides and is mirrored by it, and
+is not seen itself:
+
+```js
+const viewer = await createViewer(canvas, { environment: {} });
+// Later as well, and a room of your own
+viewer.setEnvironment({
+  color: 0x9a9a98,
+  panels: [
+    { at: [0, 6, 0], size: [6, 6], intensity: 3 },
+    { at: [-6, 2, 3], size: [2, 5], color: 0xffe2c0, intensity: 2 },
+  ],
+  intensity: 0.9,
+});
+// Without an argument, there is none, as at first.
+viewer.setEnvironment();
+```
+
+`{}` is a room that suits most models. Its light takes the place of the sky and the ground, which then
+shine only when they are written in `lights`, and not on metal, which mirrors the room alone. The suns
+stay as they are. There can be eight panels. Each one faces [0, 0, 0], with its middle `at` a place and
+its width and height as `size`. The room is far away: it looks the same from every place in the model, it
+does not show the model itself in the metal, and its light throws no shadows. `intensity` is
+`environmentIntensity` of three.js. A GPU that cannot draw the room shows the model with the sky and the
+ground.
 
 What is brighter than white is cut off, and a white surface in the sun has no shades left. Tone mapping
 brings it back, as in three.js:

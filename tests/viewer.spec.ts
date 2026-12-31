@@ -1,6 +1,14 @@
 // packages/viewer on a page of its own, without packages/app.
 import { expect, type Page, test } from "@playwright/test";
-import type { CameraState, Controls, Lights, Shadows, ToneMapping, Viewer } from "lens3";
+import type {
+  CameraState,
+  Controls,
+  Environment,
+  Lights,
+  Shadows,
+  ToneMapping,
+  Viewer,
+} from "lens3";
 import type { Editor } from "lens3/edit";
 
 const [RED, GREEN, BLUE, WHITE] = ["255,0,0", "0,255,0", "0,0,255", "255,255,255"];
@@ -1095,7 +1103,7 @@ test("comes back after the GPU context was lost", async ({ page }) => {
       context?.restoreContext();
       await restored;
     });
-  // The light, the tone mapping and the shadows come back as well.
+  // The light, the room, the tone mapping and the shadows come back as well.
   await page.evaluate(() => {
     window.page.viewer.setLights({ suns: [{ from: [1, 2, 1] }] });
     window.page.viewer.setToneMapping({ exposure: 1.3 });
@@ -1112,10 +1120,11 @@ test("comes back after the GPU context was lost", async ({ page }) => {
     "splats.ply",
   ].entries()) {
     await page.evaluate(
-      async ([name, shadows]) => {
+      async ([name, shadows, room]) => {
         const { viewer } = window.page;
         await viewer.load(name);
         viewer.setShadows(shadows ? {} : undefined);
+        viewer.setEnvironment(room ? {} : undefined);
         viewer.pause();
         viewer.seek(0.5);
         viewer.setGrid({ size: 4, divisions: 4 });
@@ -1123,7 +1132,7 @@ test("comes back after the GPU context was lost", async ({ page }) => {
         const { eye, target } = viewer.camera;
         if (shadows) viewer.setCamera({ eye, target, fov: 30, near: 0.01, far: 90 });
       },
-      [name, i % 2 > 0] as const,
+      [name, i % 2 > 0, i % 4 > 1] as const,
     );
     const before = await shot();
     await lose();
@@ -1288,6 +1297,151 @@ test("takes the light and the shadows as options too", async ({ page }) => {
     return [shots[0] === shots[1], other.castsShadows];
   }, behind);
   expect(same).toEqual([true, false]);
+});
+
+const PANELS: Environment = {
+  color: 0x000000,
+  panels: [
+    { color: 0xff0000, at: [-6, 0, 0], size: [4, 4], intensity: 2 },
+    { color: 0x00ff00, at: [0, 6, 0], size: [4, 4], intensity: 2 },
+    { color: 0x0000ff, at: [4.2, -4.2, 0], size: [4, 4], intensity: 2 },
+  ],
+};
+
+test("metal mirrors the panels of a room, and the rougher it is, the softer", async ({ page }) => {
+  const [smooth = [], rough = []] = await page.evaluate(async (environment) => {
+    const { viewer, colors } = window.page;
+    await viewer.load("balls.glb");
+    viewer.setEnvironment(environment);
+    viewer.setLights({ suns: [] });
+    return [-2.5, 2.5].map((x) => {
+      viewer.setCamera({ eye: [x, 0, 20], target: [x, 0, 0], fov: 8, near: 0.1, far: 100 });
+      const at = (m: number) => 0.5 + m / (2 * 20 * Math.tan(Math.PI / 45));
+      // Where a ball turns the view to each of the panels, and then to none of them
+      const spots: [number, number][] = [
+        [-0.7, 0],
+        [0, -0.7],
+        [0.5, 0.5],
+        [0, 0],
+      ];
+      return colors(spots.map(([x, y]) => [at(x), at(y)])).map((c) => c.split(",").map(Number));
+    });
+  }, PANELS);
+  for (const [i, color] of smooth.slice(0, 3).entries()) {
+    const others = color.filter((_, k) => k !== i);
+    expect(color[i], "its own color").toBeGreaterThan(150);
+    expect(Math.max(...others), "the other colors").toBeLessThan(60);
+    const soft = rough[i] ?? [];
+    expect(soft.indexOf(Math.max(...soft))).toBe(i);
+    expect(soft[i]).toBeLessThan((color[i] ?? 0) - 50);
+  }
+  expect(Math.max(...(smooth[3] ?? []))).toBeLessThan(30);
+  expect(Math.max(...(rough[3] ?? []))).toBeGreaterThan(Math.max(...(smooth[3] ?? [])) + 20);
+});
+
+test("in a room, only the suns stay, and a sky that is given is added", async ({ page }) => {
+  const shot = (lights?: Lights, shadows?: Shadows) =>
+    page.evaluate(
+      ([lights, shadows]) => {
+        const { viewer } = window.page;
+        viewer.setLights(lights);
+        viewer.setShadows(shadows);
+        return [viewer.toDataURL(), viewer.castsShadows] as const;
+      },
+      [lights, shadows] as const,
+    );
+  await page.evaluate(async () => {
+    await window.page.viewer.load("chair.glb");
+    window.page.viewer.setEnvironment({});
+  });
+  const [alone] = await shot();
+  const none = { intensity: 0 };
+  expect((await shot({ sky: none, ground: none }))[0] === alone).toBe(true);
+  const [shaded, casts] = await shot(undefined, {});
+  expect(casts).toBe(true);
+  const others = [
+    (await shot({ suns: [] }))[0],
+    (await shot({ sky: {} }))[0],
+    (await shot({ ground: {} }))[0],
+    shaded,
+  ];
+  expect(new Set([alone, ...others]).size).toBe(others.length + 1);
+
+  const bright = async (lights: Lights) => {
+    await page.evaluate((lights) => window.page.viewer.setLights(lights), lights);
+    return (await places(page, SEAT))[0] ?? 0;
+  };
+  await page.evaluate(() => window.page.viewer.setShadows());
+  expect(await bright({ sky: { intensity: 1 } })).toBeGreaterThan((await bright({})) + 10);
+});
+
+test("takes the room as an option too, and gives it back", async ({ page }) => {
+  const found = await page.evaluate(async (panels) => {
+    const { viewer, createViewer } = window.page;
+    const size = { width: 300, height: 300 };
+    const canvas = () => document.body.appendChild(document.createElement("canvas"));
+    const shots: Record<string, string> = {};
+    await viewer.load("balls.glb");
+    const plain = viewer.toDataURL(size);
+    const same: boolean[] = [];
+    const rooms = { usual: {}, bright: { intensity: 2 }, bare: { panels: [] }, own: panels };
+    for (const [name, environment] of Object.entries(rooms)) {
+      viewer.setEnvironment(environment);
+      shots[name] = viewer.toDataURL(size);
+      const other = await createViewer(canvas(), { background: 0x808080, environment });
+      await other.load("balls.glb");
+      same.push(other.toDataURL(size) === shots[name]);
+      other.dispose();
+    }
+    viewer.setEnvironment();
+    same.push(viewer.toDataURL(size) === plain);
+    return { same, different: new Set([plain, ...Object.values(shots)]).size };
+  }, PANELS);
+  expect(found).toEqual({ same: [true, true, true, true, true], different: 5 });
+});
+
+test("a room that is changed while the GPU context is lost is there afterwards", async ({
+  page,
+}) => {
+  const [there, before] = await page.evaluate(async () => {
+    const { viewer } = window.page;
+    await viewer.load("balls.glb");
+    viewer.setEnvironment({});
+    const before = viewer.toDataURL();
+    viewer.setEnvironment();
+    const context = viewer.canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context");
+    const event = (name: "lost" | "restored") =>
+      new Promise<void>((resolve) => {
+        viewer.addEventListener(name, () => resolve(), { once: true });
+      });
+    const [lost, restored] = [event("lost"), event("restored")];
+    context?.loseContext();
+    await lost;
+    viewer.setEnvironment({});
+    await new Promise((done) => setTimeout(done, 50));
+    context?.restoreContext();
+    await restored;
+    return [viewer.toDataURL(), before];
+  });
+  expect(there === before).toBe(true);
+});
+
+test("keeps the sky and the ground where the GPU cannot draw a room", async ({ page }) => {
+  await page.addInitScript(() => {
+    WebGL2RenderingContext.prototype.checkFramebufferStatus = () => 0x8cdd;
+  });
+  await page.goto("/");
+  await page.waitForFunction(() => window.page);
+  const same = await page.evaluate(async () => {
+    const { viewer } = window.page;
+    await viewer.load("balls.glb");
+    const plain = viewer.toDataURL();
+    viewer.setEnvironment({});
+    const asked = viewer.toDataURL();
+    viewer.setLights({});
+    return [asked === plain, viewer.toDataURL() === plain];
+  });
+  expect(same).toEqual([true, true]);
 });
 
 /** The colors that three.js makes of light, by its own formulas */
