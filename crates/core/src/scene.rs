@@ -54,9 +54,14 @@ pub struct Material {
     pub cutoff: f32,
     pub double_sided: bool,
     pub unlit: bool,
-    /// Color, metalness and roughness (or specular and glossiness), normal, emissive, occlusion
-    pub maps: [Option<Map>; 5],
+    /// Color, metalness and roughness (or specular and glossiness), normal, emissive, occlusion,
+    /// then of the clear coat its strength, roughness and normal
+    pub maps: [Option<Map>; MAPS],
+    /// The strength of the clear coat, its roughness, and the strength of its normal map
+    pub coat: [f32; 3],
 }
+
+pub const MAPS: usize = 8;
 
 impl Default for Material {
     fn default() -> Self {
@@ -73,7 +78,8 @@ impl Default for Material {
             cutoff: 0.5,
             double_sided: false,
             unlit: false,
-            maps: [None; 5],
+            maps: [None; MAPS],
+            coat: [0.0, 0.0, 1.0],
         }
     }
 }

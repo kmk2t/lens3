@@ -21,6 +21,11 @@ pub const PLACED: u32 = 8192;
 pub const METAL: u32 = 16384;
 /// Only a number, for what is under the pointer and for the line around a part
 pub const ID: u32 = 32768;
+/// A clear layer on top, as of car paint
+pub const COAT: u32 = 1 << 16;
+pub const COAT_MAP: u32 = 1 << 17;
+pub const COAT_ROUGH_MAP: u32 = 1 << 18;
+pub const COAT_NORMAL_MAP: u32 = 1 << 19;
 
 /// The joint matrices are in a texture of this width, 4 texels each.
 pub const JOINTS_WIDTH: usize = 1024;
@@ -33,7 +38,7 @@ pub const AROUND_UNIT: u32 = 15;
 /// So many suns can shine at once.
 pub const MAX_SUNS: usize = 4;
 
-pub const FLAGS: [(u32, &str); 16] = [
+pub const FLAGS: [(u32, &str); 20] = [
     (MAP, "MAP"),
     (MR_MAP, "MR_MAP"),
     (NORMAL_MAP, "NORMAL_MAP"),
@@ -50,6 +55,10 @@ pub const FLAGS: [(u32, &str); 16] = [
     (PLACED, "PLACED"),
     (METAL, "METAL"),
     (ID, "ID"),
+    (COAT, "COAT"),
+    (COAT_MAP, "COAT_MAP"),
+    (COAT_ROUGH_MAP, "COAT_ROUGH_MAP"),
+    (COAT_NORMAL_MAP, "COAT_NORMAL_MAP"),
 ];
 
 pub const HEADER: &str = "#version 300 es\nprecision highp float;\n";
@@ -113,6 +122,10 @@ uniform vec4 uParams; // metalness, roughness, cutoff, strength of the AO
 uniform vec4 uEmissive; // rgb, strength of the normal map
 uniform vec3 uSky, uGround, uUp, uSun[SUNS], uSunDir[SUNS];
 uniform sampler2D uMap, uMrMap, uNormalMap, uEmissiveMap, uAoMap;
+#ifdef COAT
+uniform vec3 uCoat; // strength, roughness, strength of the normal map
+uniform sampler2D uCoatMap, uCoatRoughMap, uCoatNormalMap;
+#endif
 #ifdef AROUND
 uniform highp samplerCube uAround;
 uniform mat3 uToScene;
@@ -124,7 +137,7 @@ vec3 lightFrom(vec3 way, float rough) {
 #endif
 #ifdef PLACED
 // For every map: two columns of a matrix, then the offset and which coordinates it uses.
-uniform vec4 uTurn[5], uMove[5];
+uniform vec4 uTurn[8], uMove[8];
 vec2 place(int i) {
   vec4 t = uTurn[i], m = uMove[i];
   return mat2(t.xy, t.zw) * (m.z > 0.5 ? vUv1 : vUv) + m.xy;
@@ -169,6 +182,39 @@ vec2 dfg(float rough, float nv) {
   float a = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
   return vec2(-1.04, 1.04) * a + r.zw;
 }
+// How sharp a sun is mirrored: the visibility and the distribution of GGX
+vec2 ggx(float nl, float nv, float nh, float rough) {
+  float a2 = sq(sq(rough));
+  return vec2(0.5 / max(nl * sqrt(a2 + (1.0 - a2) * nv * nv) + nv * sqrt(a2 + (1.0 - a2) * nl * nl), 1e-6),
+    a2 / (PI * sq(nh * nh * (a2 - 1.0) + 1.0)));
+}
+#if defined(NORMAL_MAP) || defined(COAT_NORMAL_MAP)
+// The normal as a map bends it. The tangents come from screen-space derivatives (TANGENT of glTF is
+// not read).
+vec3 bent(vec3 n, sampler2D map, vec2 st, float strength) {
+  vec3 q0 = dFdx(-vView), q1 = dFdy(-vView);
+  vec2 st0 = dFdx(st), st1 = dFdy(st);
+  vec3 q1p = cross(q1, n), q0p = cross(n, q0);
+  vec3 T = q1p * st0.x + q0p * st1.x, B = q1p * st0.y + q0p * st1.y;
+  float det = max(dot(T, T), dot(B, B));
+  float k = det == 0.0 ? 0.0 : inversesqrt(det);
+#ifdef DOUBLE_SIDED
+  if (!gl_FrontFacing) k = -k;
+#endif
+  vec3 m = texture(map, st).xyz * 2.0 - 1.0;
+  // Green points up in glTF and the images are stored from the top, so B is flipped.
+  m.xy *= vec2(strength, -strength);
+  return normalize(mat3(T * k, B * k, n) * m);
+}
+#endif
+#ifndef AROUND
+// Without a room, what mirrors shows a bright sky, less bright at the horizon, and a dark ground. The
+// rougher, the softer the line between them. (In three.js it is black without an image of a place.)
+vec3 skyAndGround(vec3 way, float rough) {
+  float up = dot(way, uUp), soft = mix(0.1, 2.0, rough * rough);
+  return mix(uGround * 0.22, uSky * mix(0.62, 1.1, sat(up)), smoothstep(-soft, soft, up)) / PI;
+}
+#endif
 void main() {
   vec4 color = uColor;
 #ifdef MAP
@@ -215,22 +261,22 @@ void main() {
   vec3 at = (uShadow * vec4(-vView, 1.0)).xyz, across = mat3(uShadow) * n;
 #endif
   vec3 dn = max(abs(dFdx(n)), abs(dFdy(n)));
-#ifdef NORMAL_MAP
-  // The tangents come from screen-space derivatives (TANGENT of glTF is not read).
-  vec3 q0 = dFdx(-vView), q1 = dFdy(-vView);
-  vec2 st = UV(2);
-  vec2 st0 = dFdx(st), st1 = dFdy(st);
-  vec3 q1p = cross(q1, n), q0p = cross(n, q0);
-  vec3 T = q1p * st0.x + q0p * st1.x, B = q1p * st0.y + q0p * st1.y;
-  float det = max(dot(T, T), dot(B, B));
-  float k = det == 0.0 ? 0.0 : inversesqrt(det);
-#ifdef DOUBLE_SIDED
-  if (!gl_FrontFacing) k = -k;
+#ifdef COAT
+  float coat = uCoat.x, coatRough = uCoat.y;
+  vec3 cn = n;
+#ifdef COAT_MAP
+  coat *= texture(uCoatMap, UV(5)).r;
 #endif
-  vec3 m = texture(uNormalMap, st).xyz * 2.0 - 1.0;
-  // Green points up in glTF and the images are stored from the top, so B is flipped.
-  m.xy *= vec2(uEmissive.w, -uEmissive.w);
-  n = normalize(mat3(T * k, B * k, n) * m);
+#ifdef COAT_ROUGH_MAP
+  coatRough *= texture(uCoatRoughMap, UV(6)).g;
+#endif
+#ifdef COAT_NORMAL_MAP
+  cn = bent(n, uCoatNormalMap, UV(7), uCoat.z);
+#endif
+  coatRough = min(max(coatRough, 0.045) + max(max(dn.x, dn.y), dn.z), 1.0);
+#endif
+#ifdef NORMAL_MAP
+  n = bent(n, uNormalMap, UV(2), uEmissive.w);
 #endif
   rough = min(max(rough, 0.045) + max(max(dn.x, dn.y), dn.z), 1.0);
 
@@ -249,19 +295,33 @@ void main() {
 
   // The suns (directional lights)
   vec3 outLight = vec3(0.0);
-  float a2 = sq(sq(rough));
+#ifdef COAT
+  float cv = sat(dot(cn, v));
+  vec3 gloss = vec3(0.0);
+#endif
   for (int i = 0; i < SUNS; i++) {
     vec3 l = uSunDir[i], h = normalize(l + v);
     float nl = sat(dot(n, l)), nh = sat(dot(n, h)), vh = sat(dot(v, h));
-    float V = 0.5 / max(nl * sqrt(a2 + (1.0 - a2) * nv * nv) + nv * sqrt(a2 + (1.0 - a2) * nl * nl), 1e-6);
-    float D = a2 / (PI * sq(nh * nh * (a2 - 1.0) + 1.0));
+    vec2 vd = ggx(nl, nv, nh, rough);
     vec3 light = nl * uSun[i];
-#ifdef SHADOW
-    if (i == 0 && nl > 0.0)
-      light *= 1.0 - uStrength * (1.0 - sunlight(at, across.xy / max(-across.z, 0.1 * length(across))));
+    float cl = 0.0;
+#ifdef COAT
+    cl = sat(dot(cn, l));
 #endif
-    outLight += light * schlick(f0, vh) * V * D * (1.0 + f0 * (1.0 / ess - 1.0));
+    vec3 onCoat = cl * uSun[i];
+#ifdef SHADOW
+    if (i == 0 && max(nl, cl) > 0.0) {
+      float sunny = 1.0 - uStrength * (1.0 - sunlight(at, across.xy / max(-across.z, 0.1 * length(across))));
+      light *= sunny;
+      onCoat *= sunny;
+    }
+#endif
+    outLight += light * schlick(f0, vh) * vd.x * vd.y * (1.0 + f0 * (1.0 / ess - 1.0));
     outLight += light * diffuse / PI * (1.0 - schlick(vec3(0.04), vh));
+#ifdef COAT
+    vec2 cvd = ggx(cl, cv, sat(dot(cn, h)), coatRough);
+    gloss += onCoat * schlick(vec3(0.04), vh) * cvd.x * cvd.y;
+#endif
   }
 
   // Light from the sky and the ground
@@ -287,10 +347,7 @@ void main() {
 #endif
   outLight += mirrored;
 #elif defined(METAL)
-  // Metals reflect a bright sky, less bright at the horizon, and a dark ground. The rougher, the softer
-  // the line between them. (In three.js they are black without an image of a place.)
-  float up = dot(reflect(-v, n), uUp), soft = mix(0.1, 2.0, rough * rough);
-  vec3 around = mix(uGround * 0.22, uSky * mix(0.62, 1.1, sat(up)), smoothstep(-soft, soft, up)) / PI;
+  vec3 around = skyAndGround(reflect(-v, n), rough);
 #ifdef AO_MAP
   around *= ao;
 #endif
@@ -301,7 +358,23 @@ void main() {
 #ifdef EMISSIVE_MAP
   emissive *= texture(uEmissiveMap, UV(3)).rgb;
 #endif
-  outColor = vec4(shown(outLight + emissive), color.a);
+  outLight += emissive;
+#ifdef COAT
+  // What the coat mirrors lies on top, and takes its share from what is under it.
+  vec2 cab = dfg(coatRough, cv);
+  vec3 way = reflect(-v, cn);
+#ifdef AROUND
+  vec3 seen = lightFrom(mix(way, cn, sq(sq(coatRough))), coatRough);
+#else
+  vec3 seen = skyAndGround(way, coatRough);
+#endif
+  seen *= 0.04 * cab.x + cab.y;
+#ifdef AO_MAP
+  seen *= ao;
+#endif
+  outLight = outLight * (1.0 - coat * schlick(vec3(0.04), cv)) + coat * (gloss + seen);
+#endif
+  outColor = vec4(shown(outLight), color.a);
 #endif
 }";
 

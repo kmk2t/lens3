@@ -132,6 +132,7 @@ struct Shader {
     params: Location,
     emissive: Location,
     specular: Location,
+    coat: Location,
     turn: Location,
     moved: Location,
     first_joint: Location,
@@ -162,7 +163,7 @@ struct Mesh {
     mode: Mode,
     flags: u32,
     /// Indices into `textures`, in the order from MAP to AO_MAP
-    maps: [Option<usize>; 5],
+    maps: [Option<usize>; MAPS],
     material: Material,
     /// The box around it, without bones and morph targets
     extent: (Vec3, Vec3),
@@ -251,20 +252,25 @@ pub struct Viewer {
 impl Shader {
     /// Where the maps are on the surface, for `PLACED`. The program has to be in use.
     fn place_maps(&self, gl: &Gl, k: &Material) {
-        let mut placed = [[0f32; 4]; 10];
+        let mut placed = [[0f32; 4]; 2 * MAPS];
         for (n, map) in k.maps.iter().enumerate() {
             if let Some(map) = map {
                 let set = if map.second_uv { 1.0 } else { 0.0 };
                 placed[n] = map.matrix;
-                placed[n + 5] = [map.offset[0], map.offset[1], set, 0.0];
+                placed[n + MAPS] = [map.offset[0], map.offset[1], set, 0.0];
             }
         }
-        let (turn, moved) = placed.as_flattened().split_at(20);
+        let (turn, moved) = placed.as_flattened().split_at(4 * MAPS);
         unsafe {
             gl.uniform_4_f32_slice(self.turn.as_ref(), turn);
             gl.uniform_4_f32_slice(self.moved.as_ref(), moved);
         }
     }
+}
+
+/// The texture unit of a map. Those of the joints, the splats and the shadows are after the first five.
+fn unit_of(map: usize) -> u32 {
+    map as u32 + if map < 5 { 0 } else { 5 }
 }
 
 fn gl_mode(mode: Mode) -> u32 {
@@ -546,7 +552,10 @@ impl Viewer {
 
     fn add_mesh(&mut self, g: &Geometry, material: Material) -> Res<()> {
         let mut flags = 0;
-        let mut maps = [None; 5];
+        let mut maps = [None; MAPS];
+        let flat = g.normals.is_empty();
+        let unlit = material.unlit || flat && g.mode != Mode::Triangles;
+        let coated = material.coat[0] > 0.0 && !unlit;
         // What a map is before its image arrives: nothing changes, and normals point straight up.
         let (white, up) = ([255; 4], [128, 128, 255, 255]);
         for (i, (flag, srgb, blank)) in [
@@ -555,11 +564,16 @@ impl Viewer {
             (NORMAL_MAP, false, up),
             (EMISSIVE_MAP, true, white),
             (AO_MAP, false, white),
+            (COAT_MAP, false, white),
+            (COAT_ROUGH_MAP, false, white),
+            (COAT_NORMAL_MAP, false, up),
         ]
         .into_iter()
         .enumerate()
         {
-            let Some(map) = material.maps[i] else {
+            // The maps of a coat that is not there stay away.
+            let wanted = coated || !matches!(flag, COAT_MAP | COAT_ROUGH_MAP | COAT_NORMAL_MAP);
+            let Some(map) = material.maps[i].filter(|_| wanted) else {
                 continue;
             };
             let uvs = if map.second_uv { &g.uvs1 } else { &g.uvs };
@@ -572,8 +586,6 @@ impl Viewer {
                 flags |= PLACED;
             }
         }
-        let flat = g.normals.is_empty();
-        let unlit = material.unlit || flat && g.mode != Mode::Triangles;
         let metal = match material.specular {
             Some(s) => s.iter().any(|&s| s > 0.04),
             None => material.metalness > 0.0,
@@ -584,6 +596,7 @@ impl Viewer {
             (flat && g.mode == Mode::Triangles, FLAT),
             (unlit, UNLIT),
             (metal && !unlit, METAL),
+            (coated, COAT),
             (material.alpha == Alpha::Mask, MASK),
             (material.alpha == Alpha::Blend, BLEND),
             (material.specular.is_some(), SPECULAR),
@@ -962,11 +975,19 @@ impl Viewer {
         let program = compile(gl, &defines, VERTEX, &[SUNLIGHT, FRAGMENT].concat())?;
         unsafe {
             gl.use_program(Some(program));
-            for (i, name) in ["uMap", "uMrMap", "uNormalMap", "uEmissiveMap", "uAoMap"]
-                .iter()
-                .enumerate()
-            {
-                gl.uniform_1_i32(gl.get_uniform_location(program, name).as_ref(), i as i32);
+            let maps = [
+                "uMap",
+                "uMrMap",
+                "uNormalMap",
+                "uEmissiveMap",
+                "uAoMap",
+                "uCoatMap",
+                "uCoatRoughMap",
+                "uCoatNormalMap",
+            ];
+            for (i, name) in maps.into_iter().enumerate() {
+                let at = gl.get_uniform_location(program, name);
+                gl.uniform_1_i32(at.as_ref(), unit_of(i) as i32);
             }
             let at = |name| gl.get_uniform_location(program, name);
             gl.uniform_1_i32(at("uJoints").as_ref(), JOINTS_UNIT as i32);
@@ -981,6 +1002,7 @@ impl Viewer {
                 params: at("uParams"),
                 emissive: at("uEmissive"),
                 specular: at("uSpecular"),
+                coat: at("uCoat"),
                 turn: at("uTurn"),
                 moved: at("uMove"),
                 first_joint: at("uFirstJoint"),
@@ -1179,13 +1201,16 @@ impl Viewer {
                 let e = k.emissive;
                 gl.uniform_4_f32_slice(s.emissive.as_ref(), &[e[0], e[1], e[2], k.normal_scale]);
                 gl.uniform_3_f32_slice(s.specular.as_ref(), &k.specular.unwrap_or_default());
+                if flags & COAT != 0 {
+                    gl.uniform_3_f32_slice(s.coat.as_ref(), &k.coat);
+                }
                 if flags & PLACED != 0 {
                     s.place_maps(gl, k);
                 }
                 let mut bound = false;
                 for (unit, t) in m.maps.iter().enumerate() {
                     if let Some(t) = t {
-                        gl.active_texture(glow::TEXTURE0 + unit as u32);
+                        gl.active_texture(glow::TEXTURE0 + unit_of(unit));
                         gl.bind_texture(glow::TEXTURE_2D, Some(self.textures[*t].texture));
                         bound = true;
                     }

@@ -179,10 +179,12 @@ viewer.setToneMapping({ type: "linear", exposure: 1.5 });
 for everything with a material, also when that takes no light. The background, the grid, the shadow on
 the floor and Gaussian splats stay as they are.
 
-## What is not drawn
+## Materials
 
-A clear coat (`KHR_materials_clearcoat`) is not supported: such a material is drawn without it. What a
-file has and the viewer does not show is in `info.ignored`.
+A file is shown as it says, without any option: metallic-roughness, unlit and the older
+specular-glossiness materials, and a clear coat (`KHR_materials_clearcoat`), as of car paint, with its
+maps and its own normal map. A clear coat mirrors the suns, and the room or else the sky and the
+ground. What a file has and the viewer does not show is in `info.ignored`.
 
 ## Edit a model
 

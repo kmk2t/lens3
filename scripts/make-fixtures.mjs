@@ -394,15 +394,15 @@ function outside() {
   save("outside/images/four colors.png", image);
 }
 
-/** Three balls of bare grey metal with a radius of 1 m, side by side: smooth, half rough and rough */
-function balls() {
-  const m = new Model();
+/** A sphere with a radius of 1 m. `u` goes around from the front to the right, `v` from the top down. */
+function sphere(m) {
   const [across, down] = [48, 24];
-  const [points, faces] = [[], []];
+  const [points, uvs, faces] = [[], [], []];
   for (let j = 0; j <= down; j++) {
     for (let i = 0; i <= across; i++) {
       const [a, b] = [(i / across) * Math.PI * 2, (j / down) * Math.PI];
       points.push(Math.sin(b) * Math.sin(a), Math.cos(b), Math.sin(b) * Math.cos(a));
+      uvs.push(i / across, j / down);
       if (i === across || j === down) continue;
       const k = j * (across + 1) + i;
       if (j > 0) faces.push(k, k + across + 1, k + 1);
@@ -415,6 +415,13 @@ function balls() {
     NORMAL: m.numbers(positions, "VEC3"),
   };
   const indices = m.numbers(new Uint16Array(faces), "SCALAR");
+  return { attributes, indices, uvs: () => m.numbers(f32(...uvs), "VEC2") };
+}
+
+/** Three balls of bare grey metal with a radius of 1 m, side by side: smooth, half rough and rough */
+function balls() {
+  const m = new Model();
+  const { attributes, indices } = sphere(m);
   const kinds = [0.2, 0.5, 1];
   return m.glb({
     scenes: [{ nodes: kinds.map((_, i) => i) }],
@@ -428,6 +435,55 @@ function balls() {
         roughnessFactor,
       },
     })),
+  });
+}
+
+/**
+ * Balls with a clear coat, side by side. All are black and matt under it, except the last, which is
+ * smooth red metal. The maps are read from one channel; the other channels say the opposite.
+ */
+function coat() {
+  const m = new Model();
+  const ball = sphere(m);
+  const attributes = { ...ball.attributes, TEXCOORD_0: ball.uvs() };
+  const maps = [
+    // Strength in red: on the upper half
+    png(SIZE, (_, v) => (v < 0.5 ? [1, 0, 0] : [0, 1, 1])),
+    // Roughness in green: rough on the lower half
+    png(SIZE, (_, v) => (v < 0.5 ? [1, 0, 1] : [0, 1, 0])),
+    // A normal that leans up
+    png(SIZE, () => [0.5, 0.75, 0.933]),
+  ];
+  const black = { baseColorFactor: [0, 0, 0, 1], metallicFactor: 0, roughnessFactor: 1 };
+  const red = { baseColorFactor: [1, 0, 0, 1], metallicFactor: 1, roughnessFactor: 0 };
+  const coated = (name, more, pbrMetallicRoughness = black) => ({
+    name,
+    pbrMetallicRoughness,
+    extensions: {
+      KHR_materials_clearcoat: { clearcoatFactor: 1, clearcoatRoughnessFactor: 0, ...more },
+    },
+  });
+  const materials = [
+    coated("gloss"),
+    coated("satin", { clearcoatRoughnessFactor: 0.6 }),
+    coated("off", { clearcoatFactor: 0 }),
+    coated("strength map", { clearcoatTexture: { index: 0 } }),
+    coated("roughness map", {
+      clearcoatRoughnessFactor: 0.8,
+      clearcoatRoughnessTexture: { index: 1 },
+    }),
+    coated("normal map", { clearcoatNormalTexture: { index: 2 } }, red),
+  ];
+  return m.glb({
+    extensionsUsed: ["KHR_materials_clearcoat"],
+    scenes: [{ nodes: materials.map((_, i) => i) }],
+    nodes: materials.map((_, mesh) => ({ mesh, translation: [(mesh - 2.5) * 2.5, 0, 0] })),
+    meshes: materials.map((_, material) => ({
+      primitives: [{ attributes, indices: ball.indices, material }],
+    })),
+    materials,
+    textures: maps.map((_, source) => ({ source })),
+    images: maps.map((map, i) => embed(m, map, "image/png", `coat ${i}`)),
   });
 }
 
@@ -695,6 +751,7 @@ save("sparse.glb", sparse());
 save("data.gltf", dataUris());
 outside();
 save("balls.glb", balls());
+save("coat.glb", coat());
 save("bones.glb", bones());
 save("moves.glb", moves());
 save("chair.glb", chair());

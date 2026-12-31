@@ -14,6 +14,8 @@ The first version on npm.
   `lens3/importers/*`: FBX, USD, DAE, OBJ, STL, PLY, 3MF, 3DS, BVH, VOX, PMX, PMD, PCD, XYZ, OFF, AMF,
   VRML, X3D, Alembic, and Gaussian splats as PLY, SPLAT and SPZ. Each importer is fetched when the
   first file needs it. The CAD formats are not in the package.
+- **Materials.** Metallic-roughness, unlit, the older specular-glossiness, and a clear coat
+  (`KHR_materials_clearcoat`), as of car paint.
 - **Light and shadows.** `lights` and `setLights` set the sky, the ground and up to four suns, with the
   numbers of three.js. `shadows` and `setShadows` turn on soft shadows on the model and on a floor.
 - **A room around the model.** `environment` and `setEnvironment` light the model softly from all sides

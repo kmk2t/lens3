@@ -1444,6 +1444,134 @@ test("keeps the sky and the ground where the GPU cannot draw a room", async ({ p
   expect(same).toEqual([true, true]);
 });
 
+/**
+ * Loads coat.glb. `without` takes something out of one of its materials first: the whole clear coat,
+ * or only its normal map.
+ */
+const loadCoat = (page: Page, without?: { material: number; only?: "clearcoatNormalTexture" }) =>
+  page.evaluate(async (without) => {
+    const file = new Uint8Array(await (await fetch("coat.glb")).arrayBuffer());
+    const jsonLength = new DataView(file.buffer).getUint32(12, true);
+    const json = JSON.parse(new TextDecoder().decode(file.subarray(20, 20 + jsonLength)));
+    if (without) {
+      const material = json.materials[without.material];
+      if (without.only) delete material.extensions.KHR_materials_clearcoat[without.only];
+      else delete material.extensions;
+    }
+    const text = new TextEncoder().encode(JSON.stringify(json));
+    const padded = text.length + (-text.length & 3);
+    const rest = file.subarray(20 + jsonLength);
+    const glb = new Uint8Array(20 + padded + rest.length).fill(32, 20, 20 + padded);
+    glb.set(file.subarray(0, 20));
+    glb.set(text, 20);
+    glb.set(rest, 20 + padded);
+    new DataView(glb.buffer).setUint32(8, glb.length, true);
+    new DataView(glb.buffer).setUint32(12, padded, true);
+    return window.page.viewer.load(glb, { name: "coat.glb" });
+  }, without);
+
+/** Looks at one ball of coat.glb from the front. Spots are in meters from its middle, y down. */
+const onBall = (page: Page, ball: number, spots: [number, number][]) =>
+  page.evaluate(
+    ([ball, spots]) => {
+      const { viewer, colors } = window.page;
+      const x = (ball - 2.5) * 2.5;
+      viewer.setCamera({ eye: [x, 0, 20], target: [x, 0, 0], fov: 8, near: 0.1, far: 100 });
+      const at = (m: number) => 0.5 + m / (2 * 20 * Math.tan(Math.PI / 45));
+      return {
+        colors: colors(spots.map(([x, y]) => [at(x), at(y)])).map((c) => c.split(",").map(Number)),
+        shot: viewer.toDataURL(),
+      };
+    },
+    [ball, spots] as const,
+  );
+
+const [GLOSS, SATIN, OFF, STRENGTH_MAP, ROUGHNESS_MAP, NORMAL_MAP] = [0, 1, 2, 3, 4, 5];
+// Where a ball turns the view to the red, the green and the blue panel, and then to none of them
+const MIRRORED: [number, number][] = [
+  [-0.7, 0],
+  [0, -0.7],
+  [0.5, 0.5],
+  [0, 0],
+];
+const BRIGHT_PANELS: Environment = {
+  ...PANELS,
+  panels: PANELS.panels?.map((p) => ({ ...p, intensity: 8 })),
+};
+const inBrightRoom = (page: Page) =>
+  page.evaluate((environment) => {
+    window.page.viewer.setEnvironment(environment);
+    window.page.viewer.setLights({ suns: [] });
+  }, BRIGHT_PANELS);
+
+test("a clear coat mirrors the room sharply, and a coat of strength 0 is none", async ({
+  page,
+}) => {
+  const info = await loadCoat(page);
+  expect(info.ignored).toEqual([]);
+  await inBrightRoom(page);
+  const gloss = (await onBall(page, GLOSS, MIRRORED)).colors;
+  const satin = (await onBall(page, SATIN, MIRRORED)).colors;
+  for (const i of [0, 1, 2]) {
+    const color = gloss[i] ?? [];
+    expect(color[i], "its own color").toBeGreaterThan(100);
+    expect(Math.max(...color.filter((_, k) => k !== i)), "the other colors").toBeLessThan(40);
+    expect(satin[i]?.[i], "softer on a rougher coat").toBeLessThan((color[i] ?? 0) - 30);
+  }
+  expect(Math.max(...(gloss[3] ?? []))).toBeLessThan(40);
+
+  const off = (await onBall(page, OFF, MIRRORED)).shot;
+  await loadCoat(page, { material: OFF });
+  expect((await onBall(page, OFF, MIRRORED)).shot === off).toBe(true);
+});
+
+test("the maps of a clear coat work where they say, and its normal map only on the coat", async ({
+  page,
+}) => {
+  await loadCoat(page);
+  await inBrightRoom(page);
+  const gloss = (await onBall(page, GLOSS, MIRRORED)).colors;
+  const [, above = [], below = []] = (await onBall(page, STRENGTH_MAP, MIRRORED)).colors;
+  expect(above[1]).toBeGreaterThan(100);
+  expect(below[2]).toBeLessThan(30);
+  const [, sharp = [], soft = []] = (await onBall(page, ROUGHNESS_MAP, MIRRORED)).colors;
+  expect(sharp[1]).toBeGreaterThan((gloss[1]?.[1] ?? 255) - 20);
+  expect(soft[2]).toBeLessThan((gloss[2]?.[2] ?? 0) - 40);
+
+  // The coat leans up, so the panel above is mirrored further down on it. The metal under it, which
+  // mirrors only red, stays as it is.
+  const spots: [number, number][] = [
+    [-0.7, 0],
+    [0, -0.7],
+    [0, -0.26],
+  ];
+  const leaning = (await onBall(page, NORMAL_MAP, spots)).colors;
+  await loadCoat(page, { material: NORMAL_MAP, only: "clearcoatNormalTexture" });
+  const flat = (await onBall(page, NORMAL_MAP, spots)).colors;
+  expect(Math.abs((leaning[0]?.[0] ?? 0) - (flat[0]?.[0] ?? 99))).toBeLessThan(8);
+  expect(flat[1]?.[1]).toBeGreaterThan(100);
+  // The metal still mirrors a little of the green panel there, at a flat angle.
+  expect(leaning[1]?.[1]).toBeLessThan((flat[1]?.[1] ?? 0) - 60);
+  expect(flat[2]?.[1]).toBeLessThan(30);
+  expect(leaning[2]?.[1]).toBeGreaterThan(100);
+});
+
+test("a clear coat shows the point of a sun also without a room", async ({ page }) => {
+  // Where a ball mirrors a sun that shines from [3, 5, 4]
+  const spot: [number, number][] = [[0.24, -0.4]];
+  const lit = async () => {
+    await page.evaluate(() => {
+      window.page.viewer.setLights({ suns: [{ intensity: 3, from: [3, 5, 4] }] });
+    });
+    return (await onBall(page, SATIN, spot)).colors[0]?.[1] ?? 0;
+  };
+  await loadCoat(page);
+  const coated = await lit();
+  await loadCoat(page, { material: SATIN });
+  expect(coated).toBeGreaterThan((await lit()) + 30);
+});
+
+
 /** The colors that three.js makes of light, by its own formulas */
 function toned(light: number[], { type = "neutral", exposure = 1 }: ToneMapping): number[] {
   let c = light.map((v) => v * exposure);
