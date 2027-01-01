@@ -420,6 +420,8 @@ macro_rules! importer {
         /// converts them. `read` gets the names as the model has them, seen from where `main` is
         /// seen from (`tex/a.png`, `mat/../a.png`), and gives `None` for a file that is not there.
         ///
+        /// Built for anything but `wasm32`, this crate does not depend on `wasm-bindgen`.
+        ///
         /// ```
         #[doc = concat!("use ", env!("CARGO_CRATE_NAME"), "::{Code, convert_with};")]
         /// // Here there is no file at all, not even the model "a".

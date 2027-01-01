@@ -236,9 +236,8 @@ What a save keeps:
 
 Every crate in [`importers`](importers) turns its formats into a GLB, with no browser and no window.
 The crates are not on crates.io, so take them from this repository, such as the one for OBJ, STL and
-PLY:
-
-The [reference of the crates](https://kmk2t.github.io/miru3d/rust/), with examples, is what is on `main`.
+PLY. The [reference of the crates](https://kmk2t.github.io/miru3d/rust/), with examples, is what is on
+`main`:
 
 ```toml
 [dependencies]

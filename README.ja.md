@@ -171,9 +171,7 @@ open target/miru3d.app
 
 ## Rust から使う
 
-[`importers`](importers) のクレートは、それぞれの形式を GLB に変えます。ブラウザも窓も要りません。クレートは crates.io には無いので、このリポジトリから取ります。OBJ・STL・PLY のクレートの例です。
-
-例つきの[クレートの資料](https://kmk2t.github.io/miru3d/rust/)（英語）は、`main` の内容です。
+[`importers`](importers) のクレートは、それぞれの形式を GLB に変えます。ブラウザも窓も要りません。クレートは crates.io には無いので、このリポジトリから取ります。OBJ・STL・PLY のクレートの例です。例つきの[クレートの資料](https://kmk2t.github.io/miru3d/rust/)（英語）は、`main` の内容です。
 
 ```toml
 [dependencies]
