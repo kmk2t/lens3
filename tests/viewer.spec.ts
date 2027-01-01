@@ -8,8 +8,8 @@ import type {
   Shadows,
   ToneMapping,
   Viewer,
-} from "lens3";
-import type { Editor } from "lens3/edit";
+} from "miru3d";
+import type { Editor } from "miru3d/edit";
 
 const [RED, GREEN, BLUE, WHITE] = ["255,0,0", "0,255,0", "0,0,255", "255,255,255"];
 const GREY = "128,128,128";
@@ -157,13 +157,13 @@ for (const [name, importer, format] of [
         return { info, colors: colors([[0.02, 0.5], ...spots]), animations: viewer.animations };
       }, name);
     const glb = await load("tube.glb");
-    expect(asked.filter((u) => u.includes("lens3_import"))).toEqual([]);
+    expect(asked.filter((u) => u.includes("miru3d_import"))).toEqual([]);
     expect(asked.filter((u) => u.includes(".worker"))).toEqual([]);
 
     const own = await load(name);
-    const wasm = asked.filter((u) => u.includes("lens3_import"));
+    const wasm = asked.filter((u) => u.includes("miru3d_import"));
     expect(wasm).toHaveLength(1);
-    expect(wasm[0]).toContain(`lens3_import_${importer}_bg`);
+    expect(wasm[0]).toContain(`miru3d_import_${importer}_bg`);
     expect(asked.filter((u) => u.includes(`${importer}.worker`))).toHaveLength(1);
 
     const bones = ["fbx", "usd", "dae"].includes(importer);
@@ -202,7 +202,7 @@ test("shows the bones of a BVH as lines, and loads the importer once", async ({ 
   const asked: string[] = [];
   page.context().on("request", (r) => asked.push(r.url()));
   await page.evaluate(() => window.page.viewer.load("tube.glb"));
-  expect(asked.filter((u) => /lens3_import|\.worker/.test(u))).toEqual([]);
+  expect(asked.filter((u) => /miru3d_import|\.worker/.test(u))).toEqual([]);
   const { info, changed } = await page.evaluate(async () => {
     const { viewer } = window.page;
     const info = await viewer.load("tube.bvh", { autoplay: false });
@@ -212,9 +212,9 @@ test("shows the bones of a BVH as lines, and loads the importer once", async ({ 
   });
   expect(info).toMatchObject({ format: "BVH", unit: false, bones: 2, lines: 2, triangles: 0 });
   expect(changed).toBe(true);
-  const wasm = asked.filter((u) => u.includes("lens3_import"));
+  const wasm = asked.filter((u) => u.includes("miru3d_import"));
   expect(wasm).toHaveLength(1);
-  expect(wasm[0]).toContain("lens3_import_bvh_bg");
+  expect(wasm[0]).toContain("miru3d_import_bvh_bg");
 });
 
 for (const [name, importer, expected] of [
@@ -233,7 +233,7 @@ for (const [name, importer, expected] of [
     const asked: string[] = [];
     page.context().on("request", (r) => asked.push(r.url()));
     await page.evaluate(() => window.page.viewer.load("tube.glb"));
-    expect(asked.filter((u) => /lens3_import|\.worker/.test(u))).toEqual([]);
+    expect(asked.filter((u) => /miru3d_import|\.worker/.test(u))).toEqual([]);
     const { info, seen } = await page.evaluate(async (name) => {
       const { viewer, colors } = window.page;
       const info = await viewer.load(name);
@@ -243,9 +243,9 @@ for (const [name, importer, expected] of [
     }, name);
     expect(info).toMatchObject({ missing: [], ...expected });
     expect(new Set(seen).size).toBeGreaterThan(4);
-    const wasm = asked.filter((u) => u.includes("lens3_import"));
+    const wasm = asked.filter((u) => u.includes("miru3d_import"));
     expect(wasm).toHaveLength(1);
-    expect(wasm[0]).toContain(`lens3_import_${importer}_bg`);
+    expect(wasm[0]).toContain(`miru3d_import_${importer}_bg`);
     expect(asked.filter((u) => u.includes(`${importer}.worker`))).toHaveLength(1);
   });
 }
@@ -256,7 +256,7 @@ test("shows an Alembic as it starts, and loads the importer once", async ({ page
   const info = await page.evaluate(() => window.page.viewer.load("tube.abc"));
   expect(info).toMatchObject({ format: "Alembic", unit: false, triangles: 116, bones: 0 });
   expect(info).toMatchObject({ ignored: ["animations"], missing: [] });
-  expect(asked.filter((u) => u.includes("lens3_import"))).toHaveLength(1);
+  expect(asked.filter((u) => u.includes("miru3d_import"))).toHaveLength(1);
   expect(asked.filter((u) => u.includes("abc.worker"))).toHaveLength(1);
 });
 
@@ -301,8 +301,8 @@ for (const [name, format, importer, most] of [
     expect(asked.filter((u) => /splat|\.worker/.test(u))).toEqual([]);
     const info = await load(name);
     const count = (what: RegExp) => asked.filter((u) => what.test(u)).length;
-    expect(count(/lens3_import_splat_bg/)).toBe(importer ? 1 : 0);
-    expect(count(/lens3_import/)).toBe(importer ? 1 : 0);
+    expect(count(/miru3d_import_splat_bg/)).toBe(importer ? 1 : 0);
+    expect(count(/miru3d_import/)).toBe(importer ? 1 : 0);
     expect(count(/splats\.worker/)).toBe(1);
     expect(info).toMatchObject({
       ...{ format, unit: !importer, splats: 7 },
@@ -405,7 +405,7 @@ test("puts a 3MF together with its colors", async ({ page }) => {
 });
 
 test("stops an importer, and the later model wins", async ({ page }) => {
-  await page.context().route(/lens3_import_fbx/, () => {});
+  await page.context().route(/miru3d_import_fbx/, () => {});
   const results = await page.evaluate(async () => {
     const { viewer, code } = window.page;
     const stop = new AbortController();

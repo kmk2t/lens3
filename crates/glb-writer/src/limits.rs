@@ -8,7 +8,7 @@
 /// trust: whatever each format allows. `Limits::untrusted()` is for files from others.
 ///
 /// ```
-/// # use lens3_glb_writer::Limits;
+/// # use miru3d_glb_writer::Limits;
 /// let mut limits = Limits::untrusted();
 /// limits.files = 20;
 /// ```

@@ -1,8 +1,8 @@
 //! An FBX as the older programs write it: Phong materials, and a mesh with a transform of its own
 //! that three nodes share.
 
-use lens3_core::scene::Scene;
-use lens3_import_fbx::convert;
+use miru3d_core::scene::Scene;
+use miru3d_import_fbx::convert;
 
 const HEAD: &str = r#"; FBX 7.4.0 project file
 FBXHeaderExtension:  {
@@ -75,7 +75,7 @@ fn scene() -> (Scene, Vec<&'static str>) {
     text += "}\n";
     let files = [("a.fbx".to_owned(), text.into_bytes())].into();
     let done = convert("a.fbx", &files).unwrap();
-    let loader = lens3_core::gltf::Loader::new(done.glb).unwrap();
+    let loader = miru3d_core::gltf::Loader::new(done.glb).unwrap();
     (loader.finish().unwrap(), done.skipped)
 }
 

@@ -1,7 +1,7 @@
-import type { WebViewer } from "../pkg/lens3_web.js";
+import type { WebViewer } from "../pkg/miru3d_web.js";
 import type { Kept } from "./files.ts";
 
-/** What `lens3/edit` needs of a viewer, for the one model that is shown. Not for pages. */
+/** What `miru3d/edit` needs of a viewer, for the one model that is shown. Not for pages. */
 export interface Host {
   /** Calls the renderer, a new one after the GPU context was lost. Ends the viewer if it crashes. */
   run<T>(work: (core: WebViewer) => T): T;

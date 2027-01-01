@@ -4,7 +4,7 @@ mod lzf;
 mod pcd;
 mod xyz;
 
-use lens3_glb_writer::{
+use miru3d_glb_writer::{
     Glb, Material, Node, Primitive, Shape, extension, importer, most, to_linear,
 };
 

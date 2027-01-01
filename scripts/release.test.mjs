@@ -24,7 +24,7 @@ function script(job, name) {
 
 test("the version in the repository is 0.0.0, since the tag has the one of a release", () => {
   assert.equal(JSON.parse(read("packages/viewer/package.json")).version, "0.0.0");
-  assert.match(read("bun.lock"), /"name": "lens3",\n\s+"version": "0\.0\.0",/);
+  assert.match(read("bun.lock"), /"name": "miru3d",\n\s+"version": "0\.0\.0",/);
 });
 
 test("both workflows start only by workflow_dispatch", () => {
@@ -78,7 +78,7 @@ describe("the steps", () => {
         RUNNER_TEMP: folder,
         GITHUB_OUTPUT: join(folder, "output"),
         GITHUB_STEP_SUMMARY: join(folder, "summary"),
-        GITHUB_REPOSITORY: "kmk2t/lens3",
+        GITHUB_REPOSITORY: "kmk2t/miru3d",
         GITHUB_SHA: sha,
         ...env,
       },
@@ -126,6 +126,6 @@ describe("the notes of a release", () => {
   });
 
   test("are there for the first version", () => {
-    assert.match(sectionOrUnreleased(read("CHANGELOG.md"), "0.0.1"), /lens3\/glb/);
+    assert.match(sectionOrUnreleased(read("CHANGELOG.md"), "0.0.1"), /miru3d\/glb/);
   });
 });

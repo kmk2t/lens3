@@ -1,6 +1,6 @@
 //! Reads the chunks of a 3DS file. Each has a number, its length, and often other chunks inside.
 
-use lens3_glb_writer::{Bytes, Failure, cross, room, to_linear};
+use miru3d_glb_writer::{Bytes, Failure, cross, room, to_linear};
 
 #[derive(Default)]
 pub struct Map {

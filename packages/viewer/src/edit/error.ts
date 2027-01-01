@@ -9,7 +9,7 @@
  */
 export type EditErrorCode = "no-model" | "splats" | "read" | "broken" | "no-parts" | "too-large";
 
-/** What `lens3/edit` throws */
+/** What `miru3d/edit` throws */
 export class EditError extends Error {
   readonly code: EditErrorCode;
   constructor(code: EditErrorCode, message: string) {

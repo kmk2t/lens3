@@ -72,7 +72,7 @@ export class Model {
 
   #json(json, buffer) {
     return {
-      asset: { version: "2.0", generator: "lens3 scripts" },
+      asset: { version: "2.0", generator: "miru3d scripts" },
       scene: 0,
       ...json,
       accessors: this.accessors,

@@ -38,11 +38,11 @@ export type Source =
  * - `version`   glTF, but not 2.0
  * - `broken`    the contents do not hold together
  * - `empty`     there is nothing to draw in it
- * - `too-large` it takes more memory than a page can have, or the image is larger than lens3 or the GPU
+ * - `too-large` it takes more memory than a page can have, or the image is larger than miru3d or the GPU
  *   takes
  * - `missing`   the shape itself is in `files`, which were not found
  * - `part`      the decoder named in `message`, or what reads images, could not be loaded; trying again may help, unless it
- *   is one that `lens3/glb` does not have
+ *   is one that `miru3d/glb` does not have
  * - `read`      the model or the image itself could not be read
  * - `gpu`       WebGL refused something
  * - `crashed`   the WASM stopped in the middle; no model opens until the page is loaded again

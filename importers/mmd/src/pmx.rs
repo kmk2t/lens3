@@ -1,7 +1,7 @@
 //! The newer format
 
 use crate::{Bone, Model, Paint, Vertex};
-use lens3_glb_writer::{Bytes, Failure, charge};
+use miru3d_glb_writer::{Bytes, Failure, charge};
 
 struct Reader<'a> {
     b: Bytes<'a>,

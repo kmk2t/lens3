@@ -1,4 +1,4 @@
-// Makes the models for trying lens3 by hand, in .artifacts/models:  node scripts/make-models.mjs
+// Makes the models for trying miru3d by hand, in .artifacts/models:  node scripts/make-models.mjs
 //   knot.glb      a bumpy knot with a texture
 //   large.glb     the same knot with a million triangles, about 30 MB
 //   crate/        crate.obj, crate.mtl and textures/crate.png
@@ -85,7 +85,7 @@ function surface(nu, nv, f, image) {
     : { baseColorFactor: [0.35, 0.5, 0.8, 1], metallicFactor: 0, roughnessFactor: 0.45 };
   const attributes = { POSITION: 0, NORMAL: 1, TEXCOORD_0: 2 };
   const json = {
-    asset: { version: "2.0", generator: "lens3 make-models" },
+    asset: { version: "2.0", generator: "miru3d make-models" },
     scene: 0,
     scenes: [{ nodes: [0] }],
     nodes: [{ mesh: 0 }],

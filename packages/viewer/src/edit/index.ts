@@ -1,7 +1,7 @@
 // Moves, paints and deletes the parts of the model that a viewer shows, takes that back, and saves
 // it as a GLB. Like the viewer, it has no buttons and no sentences.
 
-import type { WebViewer } from "../../pkg/lens3_web.js";
+import type { WebViewer } from "../../pkg/miru3d_web.js";
 import { HOST, type Host } from "../host.ts";
 import type { Viewer } from "../viewer.ts";
 import { Document, type Edits, keyOf, NONE, NOTHING, type Paint, paintOf } from "./document.ts";

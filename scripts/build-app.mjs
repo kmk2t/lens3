@@ -1,4 +1,4 @@
-// Puts target/lens3.app together from the built page:  node scripts/build-app.mjs [--probe]
+// Puts target/miru3d.app together from the built page:  node scripts/build-app.mjs [--probe]
 // It is signed only for this machine. Signing and notarizing for others are not done here.
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -14,16 +14,16 @@ const probe = process.argv.includes("--probe");
 const options = probe ? ["--features", "probe"] : ["--release"];
 run(
   "cargo",
-  ["build", "-q", "--locked", "-p", "lens3-desktop", ...options],
+  ["build", "-q", "--locked", "-p", "miru3d-desktop", ...options],
   probe ? undefined : releaseEnv,
 );
 
-const app = join(root, "target/lens3.app");
+const app = join(root, "target/miru3d.app");
 rmSync(app, { recursive: true, force: true });
 mkdirSync(join(app, "Contents/MacOS"), { recursive: true });
 cpSync(
-  join(root, `target/${probe ? "debug" : "release"}/lens3`),
-  join(app, "Contents/MacOS/lens3"),
+  join(root, `target/${probe ? "debug" : "release"}/miru3d`),
+  join(app, "Contents/MacOS/miru3d"),
 );
 cpSync(join(root, "apps/desktop/Info.plist"), join(app, "Contents/Info.plist"));
 cpSync(join(root, "packages/app/dist"), join(app, "Contents/Resources/app"), { recursive: true });

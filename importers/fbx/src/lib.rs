@@ -7,7 +7,7 @@ mod libc;
 mod material;
 mod mesh;
 
-use lens3_glb_writer::{Channel, Glb, Node, charge, importer, most, room};
+use miru3d_glb_writer::{Channel, Glb, Node, charge, importer, most, room};
 use std::collections::HashMap;
 use ufbx::{ElementType, ErrorType, Scene};
 

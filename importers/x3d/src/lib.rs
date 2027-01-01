@@ -7,11 +7,11 @@ mod vrml;
 mod xml;
 
 use glam::{Mat4, Quat, Vec3};
-use lens3_glb_writer::{
+use miru3d_glb_writer::{
     Corner, Corners, Glb, Material, Node, Primitive, Texture, beside, check, importer, most, room,
     to_linear,
 };
-use lens3_uri as uri;
+use miru3d_uri as uri;
 use motion::Placed;
 use shape::{Lists, Solid, Strokes};
 use std::collections::HashMap;
@@ -32,10 +32,10 @@ pub fn convert(main: &str, files: &Files) -> Result<Converted, Failure> {
     let bytes = files
         .get(main)
         .ok_or_else(|| Failure::read("the model is missing"))?;
-    let text = lens3_packed_text::text(bytes, &["x3d", "x3dv", "wrl"])?;
+    let text = miru3d_packed_text::text(bytes, &["x3d", "x3dv", "wrl"])?;
     let doc;
     let tree = if text.trim_start().starts_with('<') {
-        doc = lens3_packed_text::xml(&text)?;
+        doc = miru3d_packed_text::xml(&text)?;
         xml::read(&doc)?
     } else {
         vrml::read(&text)?

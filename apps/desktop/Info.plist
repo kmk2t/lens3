@@ -3,11 +3,11 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleIdentifier</key>
-  <string>io.github.kmk2t.lens3</string>
+  <string>io.github.kmk2t.miru3d</string>
   <key>CFBundleName</key>
-  <string>lens3</string>
+  <string>miru3d</string>
   <key>CFBundleExecutable</key>
-  <string>lens3</string>
+  <string>miru3d</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
@@ -39,7 +39,7 @@
       <array>
         <string>org.khronos.glb</string>
         <string>org.khronos.gltf</string>
-        <string>io.github.kmk2t.lens3.vrm</string>
+        <string>io.github.kmk2t.miru3d.vrm</string>
         <string>public.geometry-definition-format</string>
         <string>public.standard-tesselated-geometry-format</string>
         <string>public.polygon-file-format</string>
@@ -47,19 +47,19 @@
         <string>com.pixar.universal-scene-description</string>
         <string>com.pixar.universal-scene-description-mobile</string>
         <string>org.khronos.collada.digital-asset-exchange</string>
-        <string>io.github.kmk2t.lens3.3mf</string>
-        <string>io.github.kmk2t.lens3.bvh</string>
-        <string>io.github.kmk2t.lens3.vox</string>
-        <string>io.github.kmk2t.lens3.3ds</string>
-        <string>io.github.kmk2t.lens3.pmx</string>
+        <string>io.github.kmk2t.miru3d.3mf</string>
+        <string>io.github.kmk2t.miru3d.bvh</string>
+        <string>io.github.kmk2t.miru3d.vox</string>
+        <string>io.github.kmk2t.miru3d.3ds</string>
+        <string>io.github.kmk2t.miru3d.pmx</string>
         <string>org.blenderfoundation.blender.file</string>
-        <string>io.github.kmk2t.lens3.points</string>
-        <string>io.github.kmk2t.lens3.splat</string>
-        <string>io.github.kmk2t.lens3.off</string>
-        <string>io.github.kmk2t.lens3.amf</string>
-        <string>io.github.kmk2t.lens3.vrml</string>
-        <string>io.github.kmk2t.lens3.x3d</string>
-        <string>io.github.kmk2t.lens3.alembic</string>
+        <string>io.github.kmk2t.miru3d.points</string>
+        <string>io.github.kmk2t.miru3d.splat</string>
+        <string>io.github.kmk2t.miru3d.off</string>
+        <string>io.github.kmk2t.miru3d.amf</string>
+        <string>io.github.kmk2t.miru3d.vrml</string>
+        <string>io.github.kmk2t.miru3d.x3d</string>
+        <string>io.github.kmk2t.miru3d.alembic</string>
       </array>
     </dict>
   </array>
@@ -108,7 +108,7 @@
     </dict>
     <dict>
       <key>UTTypeIdentifier</key>
-      <string>io.github.kmk2t.lens3.vrm</string>
+      <string>io.github.kmk2t.miru3d.vrm</string>
       <key>UTTypeDescription</key>
       <string>VRM avatar</string>
       <key>UTTypeConformsTo</key>
@@ -126,7 +126,7 @@
     </dict>
     <dict>
       <key>UTTypeIdentifier</key>
-      <string>io.github.kmk2t.lens3.3mf</string>
+      <string>io.github.kmk2t.miru3d.3mf</string>
       <key>UTTypeDescription</key>
       <string>3MF model</string>
       <key>UTTypeConformsTo</key>
@@ -144,7 +144,7 @@
     </dict>
     <dict>
       <key>UTTypeIdentifier</key>
-      <string>io.github.kmk2t.lens3.bvh</string>
+      <string>io.github.kmk2t.miru3d.bvh</string>
       <key>UTTypeDescription</key>
       <string>BVH motion</string>
       <key>UTTypeConformsTo</key>
@@ -162,7 +162,7 @@
     </dict>
     <dict>
       <key>UTTypeIdentifier</key>
-      <string>io.github.kmk2t.lens3.vox</string>
+      <string>io.github.kmk2t.miru3d.vox</string>
       <key>UTTypeDescription</key>
       <string>MagicaVoxel model</string>
       <key>UTTypeConformsTo</key>
@@ -180,7 +180,7 @@
     </dict>
     <dict>
       <key>UTTypeIdentifier</key>
-      <string>io.github.kmk2t.lens3.3ds</string>
+      <string>io.github.kmk2t.miru3d.3ds</string>
       <key>UTTypeDescription</key>
       <string>3D Studio scene</string>
       <key>UTTypeConformsTo</key>
@@ -198,7 +198,7 @@
     </dict>
     <dict>
       <key>UTTypeIdentifier</key>
-      <string>io.github.kmk2t.lens3.pmx</string>
+      <string>io.github.kmk2t.miru3d.pmx</string>
       <key>UTTypeDescription</key>
       <string>MikuMikuDance model</string>
       <key>UTTypeConformsTo</key>
@@ -235,7 +235,7 @@
     </dict>
     <dict>
       <key>UTTypeIdentifier</key>
-      <string>io.github.kmk2t.lens3.points</string>
+      <string>io.github.kmk2t.miru3d.points</string>
       <key>UTTypeDescription</key>
       <string>Point cloud</string>
       <key>UTTypeConformsTo</key>
@@ -254,7 +254,7 @@
     </dict>
     <dict>
       <key>UTTypeIdentifier</key>
-      <string>io.github.kmk2t.lens3.splat</string>
+      <string>io.github.kmk2t.miru3d.splat</string>
       <key>UTTypeDescription</key>
       <string>Gaussian splats</string>
       <key>UTTypeConformsTo</key>
@@ -273,7 +273,7 @@
     </dict>
     <dict>
       <key>UTTypeIdentifier</key>
-      <string>io.github.kmk2t.lens3.off</string>
+      <string>io.github.kmk2t.miru3d.off</string>
       <key>UTTypeDescription</key>
       <string>OFF model</string>
       <key>UTTypeConformsTo</key>
@@ -291,7 +291,7 @@
     </dict>
     <dict>
       <key>UTTypeIdentifier</key>
-      <string>io.github.kmk2t.lens3.amf</string>
+      <string>io.github.kmk2t.miru3d.amf</string>
       <key>UTTypeDescription</key>
       <string>AMF model</string>
       <key>UTTypeConformsTo</key>
@@ -309,7 +309,7 @@
     </dict>
     <dict>
       <key>UTTypeIdentifier</key>
-      <string>io.github.kmk2t.lens3.vrml</string>
+      <string>io.github.kmk2t.miru3d.vrml</string>
       <key>UTTypeDescription</key>
       <string>VRML model</string>
       <key>UTTypeConformsTo</key>
@@ -329,7 +329,7 @@
     </dict>
     <dict>
       <key>UTTypeIdentifier</key>
-      <string>io.github.kmk2t.lens3.x3d</string>
+      <string>io.github.kmk2t.miru3d.x3d</string>
       <key>UTTypeDescription</key>
       <string>X3D model</string>
       <key>UTTypeConformsTo</key>
@@ -350,7 +350,7 @@
     </dict>
     <dict>
       <key>UTTypeIdentifier</key>
-      <string>io.github.kmk2t.lens3.alembic</string>
+      <string>io.github.kmk2t.miru3d.alembic</string>
       <key>UTTypeDescription</key>
       <string>Alembic model</string>
       <key>UTTypeConformsTo</key>

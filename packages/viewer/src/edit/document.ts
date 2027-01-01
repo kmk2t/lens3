@@ -1,5 +1,5 @@
 // The file that is saved is the file that was opened, with only the edited places changed. What
-// lens3 does not know (extensions, extras, more scenes) goes through as it is.
+// miru3d does not know (extensions, extras, more scenes) goes through as it is.
 import type { Kept } from "../files.ts";
 import { imageType } from "../image-type.ts";
 import { compact, isKnown, used } from "./compact.ts";

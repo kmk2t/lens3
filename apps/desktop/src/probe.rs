@@ -1,5 +1,5 @@
 //! Drives the app from a script, to check the real app without a hand on the mouse. Only in builds
-//! with the `probe` feature, and only when `LENS3_PROBE` names a folder with a FIFO called `in`.
+//! with the `probe` feature, and only when `MIRU3D_PROBE` names a folder with a FIFO called `in`.
 //! What happens is written to the file `out` next to it. Commands, one per line:
 //!
 //! - `js <code>`            runs the body of an async function in the page and writes its result
@@ -19,7 +19,7 @@
 //!   as a TIFF
 //! - `snapshot <file>`      saves what the web view shows as a TIFF, also while the screen is locked
 //!
-//! With `LENS3_PROBE_TIMER` set, the page draws on a timer: WebKit stops `requestAnimationFrame`
+//! With `MIRU3D_PROBE_TIMER` set, the page draws on a timer: WebKit stops `requestAnimationFrame`
 //! while the window cannot be seen, for example when the screen is locked.
 
 use crate::Message;
@@ -42,7 +42,7 @@ use std::path::PathBuf;
 use tao::event_loop::EventLoopProxy;
 
 pub fn folder() -> Option<PathBuf> {
-    std::env::var_os("LENS3_PROBE").map(PathBuf::from)
+    std::env::var_os("MIRU3D_PROBE").map(PathBuf::from)
 }
 
 pub fn log(line: &str) {
@@ -145,7 +145,7 @@ fn web_view(window: &NSWindow) -> Option<Retained<WKWebView>> {
 
 /// Called before the page is loaded.
 pub fn prepare(config: &WKWebViewConfiguration, mtm: MainThreadMarker) {
-    if std::env::var_os("LENS3_PROBE_TIMER").is_none() {
+    if std::env::var_os("MIRU3D_PROBE_TIMER").is_none() {
         return;
     }
     let code = "window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 16);\

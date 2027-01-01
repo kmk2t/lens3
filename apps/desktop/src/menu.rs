@@ -34,9 +34,9 @@ struct Words {
 }
 
 const EN: Words = Words {
-    hide: "Hide lens3",
+    hide: "Hide miru3d",
     hide_others: "Hide Others",
-    quit: "Quit lens3",
+    quit: "Quit miru3d",
     file: "File",
     open: "Open…",
     close: "Close Window",
@@ -50,9 +50,9 @@ const EN: Words = Words {
     uses: ["Use", "Don’t use"],
 };
 const JA: Words = Words {
-    hide: "lens3を隠す",
+    hide: "miru3dを隠す",
     hide_others: "ほかを隠す",
-    quit: "lens3を終了",
+    quit: "miru3dを終了",
     file: "ファイル",
     open: "開く…",
     close: "ウインドウを閉じる",
@@ -117,7 +117,7 @@ pub fn install(proxy: EventLoopProxy<Message>, mtm: MainThreadMarker) -> Retaine
     let open = item(words.open, sel!(openDocument:), "o");
     unsafe { open.setTarget(Some(&target)) };
     menu(
-        "lens3",
+        "miru3d",
         &[
             item(words.hide, sel!(hide:), "h"),
             others,

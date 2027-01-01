@@ -1,6 +1,6 @@
 use crate::material::{Materials, textured};
 use crate::vec3;
-use lens3_glb_writer::{Glb, Primitive, Target, over, room, to_linear};
+use miru3d_glb_writer::{Glb, Primitive, Target, over, room, to_linear};
 use std::collections::HashMap;
 use ufbx::{BlendChannel, Matrix, Mesh, MeshPart, Vec3};
 

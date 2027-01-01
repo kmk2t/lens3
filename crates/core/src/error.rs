@@ -1,6 +1,6 @@
 use std::fmt;
 
-/// Why a model cannot be shown. `code` is one of `lens3_core::codes`, and the page has a sentence
+/// Why a model cannot be shown. `code` is one of `miru3d_core::codes`, and the page has a sentence
 /// for each; `detail` is for the reader who wants to know more, and is in English. It is shown as
 /// `code: detail`.
 #[derive(Debug, Clone, PartialEq)]

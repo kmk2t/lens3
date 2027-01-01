@@ -18,10 +18,10 @@
     "skipLibCheck": true,
     "noEmit": true,
     "paths": {
-      "lens3": ["./packages/viewer/src/index.ts"],
-      "lens3/glb": ["./packages/viewer/src/glb.ts"],
-      "lens3/edit": ["./packages/viewer/src/edit/index.ts"],
-      "lens3/importers/*": ["./packages/viewer/src/importers/*.ts"]
+      "miru3d": ["./packages/viewer/src/index.ts"],
+      "miru3d/glb": ["./packages/viewer/src/glb.ts"],
+      "miru3d/edit": ["./packages/viewer/src/edit/index.ts"],
+      "miru3d/importers/*": ["./packages/viewer/src/importers/*.ts"]
     },
     "types": ["node", "vite/client"]
   },

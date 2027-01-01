@@ -1,6 +1,6 @@
 //! The nodes of a file, however it is written. Values stay text until something asks for them.
 
-use lens3_glb_writer::{Failure, room};
+use miru3d_glb_writer::{Failure, room};
 use std::collections::HashMap;
 use std::str::FromStr;
 

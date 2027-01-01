@@ -33,7 +33,7 @@ impl Saving {
         let folder = to.parent().ok_or(ErrorKind::InvalidInput)?;
         // Not made from the name, which may already be as long as a name can be.
         let path = (0..1000)
-            .map(|n| folder.join(format!(".lens3-{}-{n}", std::process::id())))
+            .map(|n| folder.join(format!(".miru3d-{}-{n}", std::process::id())))
             .find(|p| !p.exists())
             .ok_or(ErrorKind::AlreadyExists)?;
         let file = File::create_new(&path)?;
@@ -72,7 +72,7 @@ mod tests {
     use std::os::unix::fs::{PermissionsExt, symlink};
 
     fn folder(test: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("lens3-{test}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("miru3d-{test}-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         dir
     }

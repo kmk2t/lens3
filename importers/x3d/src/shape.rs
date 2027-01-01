@@ -2,7 +2,7 @@
 
 use crate::tree::{Id, Item, Tree};
 use glam::{Mat3, Quat, Vec2, Vec3};
-use lens3_glb_writer::{Failure, Shape, most, poly, room, smooth, to_linear};
+use miru3d_glb_writer::{Failure, Shape, most, poly, room, smooth, to_linear};
 use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
 use std::ops::Range;

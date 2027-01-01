@@ -2,7 +2,7 @@
 
 mod read;
 
-use lens3_glb_writer::{
+use miru3d_glb_writer::{
     Corner, Corners, Glb, Material, Node, Texture, beside, check, importer, smooth,
 };
 use read::Paint;

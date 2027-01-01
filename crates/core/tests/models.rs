@@ -1,9 +1,9 @@
 //! Opens the models in fixtures/ (scripts/make-fixtures.mjs says what is in them) without a GPU.
 
 use glam::{Mat4, Vec3};
-use lens3_core::gltf::Loader;
-use lens3_core::scene::{Animation, Material, Mode, Scene};
-use lens3_core::{Error, scene::Pose};
+use miru3d_core::gltf::Loader;
+use miru3d_core::scene::{Animation, Material, Mode, Scene};
+use miru3d_core::{Error, scene::Pose};
 use std::path::PathBuf;
 
 fn read(name: &str) -> Vec<u8> {
@@ -17,7 +17,7 @@ fn open(file: Vec<u8>) -> Result<Scene, Error> {
         let ids = loader.draco()[job].attributes.iter();
         let ids: Vec<u32> = ids.flat_map(|(_, id, n)| [*id, *n as u32]).collect();
         let data = loader.draco_data(job)?.to_vec();
-        if let Ok(mut d) = lens3_draco::decode(&data, &ids) {
+        if let Ok(mut d) = miru3d_draco::decode(&data, &ids) {
             loader.provide_draco(job, d.take_indices(), d.points(), d.take_values())?;
         }
     }

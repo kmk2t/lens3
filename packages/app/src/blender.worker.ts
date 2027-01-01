@@ -1,6 +1,6 @@
 // Stands in for an importer in the Mac app, which has Blender turn the file into a GLB. Ending this
 // worker ends the request, and with it Blender.
-import type { FromWorker, ToWorker } from "lens3";
+import type { FromWorker, ToWorker } from "miru3d";
 import { elsewhere } from "./files.ts";
 
 async function convert(name: string): Promise<FromWorker> {

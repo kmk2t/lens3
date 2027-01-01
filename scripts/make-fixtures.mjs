@@ -653,7 +653,7 @@ function chair(plain = false) {
   return m.glb({
     extensionsUsed: ["EXAMPLE_note"],
     extensions: { EXAMPLE_note },
-    extras: { shop: "lens3" },
+    extras: { shop: "miru3d" },
     scenes: [
       { name: "shown", nodes: [0] },
       { name: "other", nodes: [12] },

@@ -188,7 +188,7 @@ impl Server {
             let packed = || inside(&self.page, &self.page, &format!("{path}.gz"));
             let packed = found.is_none().then(packed).flatten();
             let body = packed.and_then(|p| fs::read(p).ok());
-            if let Some(body) = body.and_then(|b| lens3_packed_text::gunzip(&b).ok()) {
+            if let Some(body) = body.and_then(|b| miru3d_packed_text::gunzip(&b).ok()) {
                 return Reply {
                     status: 200,
                     mime: mime(Path::new(path)),
@@ -533,7 +533,7 @@ mod tests {
 
     /// secret.png, page/index.html, models/{a.obj, tex/Wood.PNG, out.png -> ../secret.png}
     fn sample(test: &str) -> (PathBuf, Server) {
-        let dir = std::env::temp_dir().join(format!("lens3-{test}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("miru3d-{test}-{}", std::process::id()));
         fs::create_dir_all(dir.join("page")).unwrap();
         fs::create_dir_all(dir.join("models/tex")).unwrap();
         for (name, body) in [

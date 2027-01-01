@@ -1,5 +1,5 @@
 use crate::{allocator, failure, mesh, quat, vec3};
-use lens3_glb_writer::{Channel, Curve, Failure, Node, Path, room};
+use miru3d_glb_writer::{Channel, Curve, Failure, Node, Path, room};
 use ufbx::{AnimStack, BakedAnim, BakedVec3, Scene};
 
 /// The keys of one animation. FBX has curves of many kinds, on layers and on angles; ufbx gives

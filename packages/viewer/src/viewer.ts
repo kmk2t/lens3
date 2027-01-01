@@ -1,7 +1,7 @@
 // A 3D viewer for a canvas. The work is done in Rust (crates/core); this file reads the files,
 // decodes the images, keeps the time of the animation, and rebuilds everything after the GPU
 // context was lost. It has no buttons and no sentences: those are up to the page.
-import init, { Loader, type Model, WebViewer } from "../pkg/lens3_web.js";
+import init, { Loader, type Model, WebViewer } from "../pkg/miru3d_web.js";
 import { type Controls, listen } from "./controls.ts";
 import { convert, type Importer, type Importers } from "./convert.ts";
 import type { Decoder } from "./decoder.ts";
@@ -56,10 +56,10 @@ export interface ViewerOptions {
   toneMapping?: ToneMapping;
   /**
    * What reads the formats besides glTF: `[fbx, mesh]`, each the default export of
-   * `lens3/importers/…`, or the default export of `lens3/importers/all`. When two read the same
+   * `miru3d/importers/…`, or the default export of `miru3d/importers/all`. When two read the same
    * format, the later one does. A function is called when the first model needs an importer, so
    * that a page that mostly shows glTF does not load the list before:
-   * `() => import("lens3/importers/all").then((m) => m.default)`
+   * `() => import("miru3d/importers/all").then((m) => m.default)`
    */
   importers?: Importers;
   /** Where the .wasm file is. Default: next to this file */
@@ -586,7 +586,7 @@ export class Viewer extends EventTarget {
     }
   }
 
-  /** For `lens3/edit` only */
+  /** For `miru3d/edit` only */
   get [HOST](): Host | undefined {
     return this.#host;
   }
@@ -1339,7 +1339,7 @@ function toneNumbers(tone?: ToneMapping): [curve: number, exposure: number] {
 }
 
 function lacks(what: string): never {
-  throw new ViewerError("part", `${what}: lens3 can show this, and lens3/glb cannot`);
+  throw new ViewerError("part", `${what}: miru3d can show this, and miru3d/glb cannot`);
 }
 
 /** Gives a decoder to `work`, and closes it afterwards or when the signal says so. */

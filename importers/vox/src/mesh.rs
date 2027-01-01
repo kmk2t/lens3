@@ -1,7 +1,7 @@
 //! The surface of a model of voxels.
 
 use crate::scene::Model;
-use lens3_glb_writer::{Failure, room, to_linear};
+use miru3d_glb_writer::{Failure, room, to_linear};
 
 /// The sides with one material
 #[derive(Default)]

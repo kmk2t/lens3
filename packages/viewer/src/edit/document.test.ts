@@ -80,7 +80,7 @@ test("changes only the nodes that were moved", async () => {
   expect(after.json.nodes[lamp].matrix[12]).toBeCloseTo(-0.2);
   for (const i of [seat, lamp]) after.json.nodes[i] = before.json.nodes[i];
   expect(after.json).toEqual(before.json);
-  expect(after.json.extras).toEqual({ shop: "lens3" });
+  expect(after.json.extras).toEqual({ shop: "miru3d" });
   expect(Buffer.compare(after.bin, before.bin)).toBe(0);
 });
 

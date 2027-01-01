@@ -1,5 +1,5 @@
 [package]
-name = "lens3-import-mesh"
+name = "miru3d-import-mesh"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,7 +9,7 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-lens3-glb-writer = { path = "../../crates/glb-writer" }
+miru3d-glb-writer = { path = "../../crates/glb-writer" }
 ply-rs-bw = "4.0.1"
 tobj = { version = "4.0.5", default-features = false }
 
@@ -17,4 +17,4 @@ tobj = { version = "4.0.5", default-features = false }
 wasm-bindgen.workspace = true
 
 [dev-dependencies]
-lens3-core = { path = "../../crates/core" }
+miru3d-core = { path = "../../crates/core" }

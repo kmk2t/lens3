@@ -1,7 +1,7 @@
 //! Turns OFF, the text format of Geomview, into GLB.
 
-use lens3_glb_writer::poly::triangulate;
-use lens3_glb_writer::{
+use miru3d_glb_writer::poly::triangulate;
+use miru3d_glb_writer::{
     Corner, Corners, Glb, Material, Node, Primitive, Shape, importer, room, to_linear,
 };
 

@@ -2,7 +2,7 @@ use baozi_core::{
     AnimationChannel, AnimationClip, AnimationInterpolation, AnimationTarget, AnimationValues,
     EulerBakeConfig, Scene, lower_bezier_to_cubic_spline, lower_euler_rotation_channel,
 };
-use lens3_glb_writer::{Channel, Curve, Failure, Path, charge};
+use miru3d_glb_writer::{Channel, Curve, Failure, Path, charge};
 use std::collections::{BTreeMap, HashMap};
 
 /// The channels of one animation, which starts at 0. `shown` has the nodes of every instance of a

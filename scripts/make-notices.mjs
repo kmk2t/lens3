@@ -56,13 +56,13 @@ const without = [];
 const both = [
   ...linked(
     "wasm32-unknown-unknown",
-    ...["lens3-web", "lens3-draco"],
+    ...["miru3d-web", "miru3d-draco"],
     ...crates
       .values()
       .map((p) => p.name)
-      .filter((n) => n.startsWith("lens3-import-")),
+      .filter((n) => n.startsWith("miru3d-import-")),
   ),
-  ...(forPackage ? [] : linked("aarch64-apple-darwin", "lens3-desktop")),
+  ...(forPackage ? [] : linked("aarch64-apple-darwin", "miru3d-desktop")),
 ];
 for (const p of new Set(both)) {
   const name = `${p.name} ${p.version} (${p.license.replaceAll("/", " OR ")})`;
@@ -101,7 +101,7 @@ const byText = new Map();
 for (const [name, text] of parts) byText.set(text, [...(byText.get(text) ?? []), name]);
 const line = "=".repeat(80);
 const out = `${[
-  "lens3 contains code of these projects. Each list of names is followed by its license.",
+  "miru3d contains code of these projects. Each list of names is followed by its license.",
   ...[...byText].map(
     ([text, names]) => `${line}\n${[...new Set(names)].sort().join("\n")}\n${line}\n\n${text}`,
   ),

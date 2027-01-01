@@ -1,5 +1,5 @@
-use lens3_glb_writer::poly::triangulate;
-use lens3_glb_writer::{
+use miru3d_glb_writer::poly::triangulate;
+use miru3d_glb_writer::{
     Code, Converted, Failure, Glb, Material, Node, Primitive, Shape, Texture, beside, room,
     to_linear,
 };

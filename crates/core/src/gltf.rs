@@ -8,7 +8,7 @@ use crate::json::Json;
 use crate::scene::*;
 use crate::{meshopt, uri};
 use glam::{Mat4, Quat, Vec3};
-use lens3_splats::{self as splats, Splat, Splats};
+use miru3d_splats::{self as splats, Splat, Splats};
 use std::cell::Cell;
 use std::ops::Range;
 

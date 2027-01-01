@@ -1,5 +1,5 @@
 [package]
-name = "lens3-import-dae"
+name = "miru3d-import-dae"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,8 +10,8 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 baozi-format-collada.workspace = true
-lens3-glb-writer = { path = "../../crates/glb-writer" }
-lens3-scene-writer = { path = "../../crates/scene-writer" }
+miru3d-glb-writer = { path = "../../crates/glb-writer" }
+miru3d-scene-writer = { path = "../../crates/scene-writer" }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen.workspace = true

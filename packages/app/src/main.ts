@@ -8,7 +8,7 @@ import {
   modelFiles,
   ViewerError,
   withFiles,
-} from "lens3";
+} from "miru3d";
 import type { Editing } from "./edit.ts";
 import { fromDesktop, type Opened } from "./files.ts";
 import { dimensions, fileSize, floor } from "./measure.ts";
@@ -56,14 +56,14 @@ let editing: Editing | undefined;
 
 const keep = (name: string, value: string) => {
   try {
-    localStorage.setItem(`lens3:${name}`, value);
+    localStorage.setItem(`miru3d:${name}`, value);
   } catch {
     // The page works without it.
   }
 };
 const kept = (name: string): string | null => {
   try {
-    return localStorage.getItem(`lens3:${name}`);
+    return localStorage.getItem(`miru3d:${name}`);
   } catch {
     return null;
   }
@@ -109,7 +109,7 @@ let told = true;
 /** Marks changes that are not saved, and has them asked about before the page is closed. */
 function showChanges(): void {
   const unsaved = editing?.unsaved ?? false;
-  if (shown) document.title = `${unsaved ? "● " : ""}${shown.name} – lens3`;
+  if (shown) document.title = `${unsaved ? "● " : ""}${shown.name} – miru3d`;
   for (const e of document.querySelectorAll<HTMLElement>(".unsaved")) e.hidden = !unsaved;
   if (unsaved && saved) {
     saved = undefined;
@@ -565,7 +565,7 @@ const startBlender = () =>
 const blender = { formats: ["blend" as const], start: startBlender };
 // Not with the page: a glTF needs none of them.
 const importers = async () => {
-  const { default: all } = await import("lens3/importers/all");
+  const { default: all } = await import("miru3d/importers/all");
   return desktop ? [...all, blender] : all;
 };
 const viewer = await createViewer(canvas, { importers, environment: {} }).catch((e: unknown) => {
@@ -575,7 +575,7 @@ const viewer = await createViewer(canvas, { importers, environment: {} }).catch(
 });
 
 async function save(): Promise<void> {
-  const name = `${(shown?.name ?? "lens3").replace(/\.[^.]+$/, "")}.png`;
+  const name = `${(shown?.name ?? "miru3d").replace(/\.[^.]+$/, "")}.png`;
   await write(await viewer.toBlob(), name, true);
 }
 const say = (text: string) => {
@@ -810,16 +810,16 @@ if (desktop) {
   get('[data-do="folder"]', HTMLElement).hidden = true;
   get("#private", HTMLElement).hidden = true;
   // The app keeps the file until the page asks: at launch it arrives before the page is ready.
-  addEventListener("lens3:open", () => void fromDesktop().then((f) => open(f)));
+  addEventListener("miru3d:open", () => void fromDesktop().then((f) => open(f)));
   const again = () => void open(files, waiting.length === 0);
-  addEventListener("lens3:more", again);
-  addEventListener("lens3:changed", () => {
+  addEventListener("miru3d:more", again);
+  addEventListener("miru3d:changed", () => {
     if (busy || !editing?.unsaved || files !== shown?.files) return again();
     changed = true;
     showNotes();
   });
   // The window was closed, and the answer was to save.
-  addEventListener("lens3:close", async () => {
+  addEventListener("miru3d:close", async () => {
     if (problem?.stuck || !editing?.unsaved || (await editing.leave("save"))) void fetch("/quit");
   });
   await open(await fromDesktop());

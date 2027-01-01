@@ -1,7 +1,7 @@
 //! Formats of text, which may be packed as a zip or with gzip, and XML.
 
-use lens3_glb_writer::{Bytes, Failure, charge, extension, most, room, unpacked};
 use miniz_oxide::inflate::{TINFLStatus, decompress_to_vec_with_limit};
+use miru3d_glb_writer::{Bytes, Failure, charge, extension, most, room, unpacked};
 use roxmltree::{Document, Error, ParsingOptions};
 use std::borrow::Cow;
 
@@ -157,8 +157,8 @@ fn unzip(bytes: &[u8], extensions: &[&str]) -> Result<Vec<u8>, Failure> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lens3_glb_writer::Code;
     use miniz_oxide::deflate::compress_to_vec;
+    use miru3d_glb_writer::Code;
 
     fn zip(name: &str, method: u16, data: &[u8]) -> Vec<u8> {
         let size = (data.len() as u32).to_le_bytes();

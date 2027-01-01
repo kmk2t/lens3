@@ -16,7 +16,7 @@ const start = async (cmd, args) => {
 };
 const ask = (args) => execFileSync("rustc", args, { cwd: root, encoding: "utf8" });
 const target = "wasm32-unknown-unknown";
-const modules = ["lens3-web", "lens3-draco", ...importers.map((n) => `lens3-import-${n}`)];
+const modules = ["miru3d-web", "miru3d-draco", ...importers.map((n) => `miru3d-import-${n}`)];
 const out = "packages/viewer/pkg";
 
 // ufbx is C. The `ar` of macOS cannot index WASM, so the one that comes with Rust does. There is no

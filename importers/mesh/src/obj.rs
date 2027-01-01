@@ -1,5 +1,5 @@
-use lens3_glb_writer::poly::triangulate;
-use lens3_glb_writer::{
+use miru3d_glb_writer::poly::triangulate;
+use miru3d_glb_writer::{
     Converted, Failure, Files, Glb, Material, Node, Primitive, Texture, beside, charge, to_linear,
 };
 use std::borrow::Cow;
@@ -23,7 +23,7 @@ pub fn convert(name: &str, bytes: &[u8], files: &Files) -> Result<Converted, Fai
     #[cfg(not(target_arch = "wasm32"))]
     let needed = std::cell::Cell::new(needs(bytes));
     #[cfg(not(target_arch = "wasm32"))]
-    lens3_glb_writer::room(needed.get(), 1)?;
+    miru3d_glb_writer::room(needed.get(), 1)?;
     let text = tidy(bytes)?;
     let options = tobj::LoadOptions {
         single_index: true,
@@ -40,8 +40,8 @@ pub fn convert(name: &str, bytes: &[u8], files: &Files) -> Result<Converted, Fai
         #[cfg(not(target_arch = "wasm32"))]
         {
             needed.set(needed.get().saturating_add(needs(bytes)));
-            if lens3_glb_writer::room(needed.get(), 1).is_err() {
-                lens3_glb_writer::over("the materials of the OBJ need too much memory");
+            if miru3d_glb_writer::room(needed.get(), 1).is_err() {
+                miru3d_glb_writer::over("the materials of the OBJ need too much memory");
                 return Err(tobj::LoadError::GenericFailure);
             }
         }

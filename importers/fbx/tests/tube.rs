@@ -1,9 +1,9 @@
 //! Opens the same tube (scripts/make-tube.py) in every format, and compares it with its GLB.
 
 use glam::{Mat4, Vec3};
-use lens3_core::gltf::Loader;
-use lens3_core::scene::Scene;
-use lens3_glb_writer::{Code, Converted, Failure, Files, extension};
+use miru3d_core::gltf::Loader;
+use miru3d_core::scene::Scene;
+use miru3d_glb_writer::{Code, Converted, Failure, Files, extension};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
@@ -18,20 +18,20 @@ fn convert(name: &str, bytes: Vec<u8>) -> Result<Converted, Failure> {
         files.insert("tube.mtl".into(), read("tube.mtl"));
     }
     let convert = match &extension(name)[..] {
-        "fbx" => lens3_import_fbx::convert,
-        "usda" | "usdc" | "usdz" => lens3_import_usd::convert,
-        "dae" => lens3_import_dae::convert,
-        "3mf" => lens3_import_3mf::convert,
-        "bvh" => lens3_import_bvh::convert,
-        "vox" => lens3_import_vox::convert,
-        "3ds" => lens3_import_3ds::convert,
-        "pmx" | "pmd" => lens3_import_mmd::convert,
-        "pcd" | "xyz" => lens3_import_points::convert,
-        "off" => lens3_import_off::convert,
-        "amf" => lens3_import_amf::convert,
-        "abc" => lens3_import_abc::convert,
-        "x3d" | "x3dv" | "wrl" => lens3_import_x3d::convert,
-        _ => lens3_import_mesh::convert,
+        "fbx" => miru3d_import_fbx::convert,
+        "usda" | "usdc" | "usdz" => miru3d_import_usd::convert,
+        "dae" => miru3d_import_dae::convert,
+        "3mf" => miru3d_import_3mf::convert,
+        "bvh" => miru3d_import_bvh::convert,
+        "vox" => miru3d_import_vox::convert,
+        "3ds" => miru3d_import_3ds::convert,
+        "pmx" | "pmd" => miru3d_import_mmd::convert,
+        "pcd" | "xyz" => miru3d_import_points::convert,
+        "off" => miru3d_import_off::convert,
+        "amf" => miru3d_import_amf::convert,
+        "abc" => miru3d_import_abc::convert,
+        "x3d" | "x3dv" | "wrl" => miru3d_import_x3d::convert,
+        _ => miru3d_import_mesh::convert,
     };
     convert(name, &files)
 }
@@ -166,14 +166,14 @@ def Xform "B" ( references = @parts/a tube.usda@</root> )
     uniform token[] xformOpOrder = ["xformOp:translate"]
 }
 "##;
-    let deps = lens3_import_usd::deps("main.usda", main);
+    let deps = miru3d_import_usd::deps("main.usda", main);
     assert_eq!(deps, ["parts/a tube.usda"]);
-    assert!(lens3_import_usd::deps(&deps[0], &read("tube.usda")).is_empty());
+    assert!(miru3d_import_usd::deps(&deps[0], &read("tube.usda")).is_empty());
     let mut files = Files::from([("main.usda".into(), main.to_vec())]);
     // Without the other layer there is nothing, or a reason.
-    let _ = lens3_import_usd::convert("main.usda", &files);
+    let _ = miru3d_import_usd::convert("main.usda", &files);
     files.insert(deps[0].clone(), read("tube.usda"));
-    let s = open(lens3_import_usd::convert("main.usda", &files).unwrap().glb);
+    let s = open(miru3d_import_usd::convert("main.usda", &files).unwrap().glb);
     assert_eq!(s.counts(), [0, 0, 2 * 116]);
     assert_eq!(s.images[0].file, "parts/tube.png");
 }
@@ -191,7 +191,7 @@ fn a_dae_may_have_weights_without_a_name() {
     let made = |text: String| {
         let image = ("tube.png".into(), read("tube.png"));
         let files = Files::from([("tube.dae".into(), text.into_bytes()), image]);
-        let done = lens3_import_dae::convert("tube.dae", &files).unwrap();
+        let done = miru3d_import_dae::convert("tube.dae", &files).unwrap();
         assert!(done.skipped.is_empty(), "{:?}", done.skipped);
         done.glb
     };
@@ -213,7 +213,7 @@ def Mesh "Box"
 "#
         );
         let files = Files::from([("a.usda".into(), text.into_bytes())]);
-        let done = lens3_import_usd::convert("a.usda", &files).unwrap();
+        let done = miru3d_import_usd::convert("a.usda", &files).unwrap();
         assert_eq!(done.skipped.contains(&"subdivision"), scheme != "none");
         let s = open(done.glb);
         assert_eq!(s.counts(), [0, 0, 12]);
@@ -235,7 +235,7 @@ fn a_3mf_is_put_together_with_its_colors() {
     assert!((max - min).min_element() > 0.0099, "{min} {max}");
     let clear: Vec<_> = s.materials.iter().filter(|m| m.color[3] < 1.0).collect();
     assert_eq!(clear.len(), 1);
-    let red = |m: &lens3_core::scene::Material| m.color[0] > 0.9 && m.color[1] < 0.1;
+    let red = |m: &miru3d_core::scene::Material| m.color[0] > 0.9 && m.color[1] < 0.1;
     assert!(s.materials.iter().any(red));
     assert!(s.primitives.iter().any(|p| !p.geometry.colors.is_empty()));
 }
@@ -813,7 +813,7 @@ fn a_broken_x3d_never_panics() {
 fn a_broken_vrml_never_panics() {
     never_panics("tube.wrl", &REASONS, 500);
     // Without the packing, which finds most of what is broken
-    let text = lens3_packed_text::text(&read("tube.wrl"), &[])
+    let text = miru3d_packed_text::text(&read("tube.wrl"), &[])
         .unwrap()
         .into_owned();
     never_panic_as("tube.wrl", text.into(), &REASONS, 1500);

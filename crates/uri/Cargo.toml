@@ -1,5 +1,5 @@
 [package]
-name = "lens3-uri"
+name = "miru3d-uri"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

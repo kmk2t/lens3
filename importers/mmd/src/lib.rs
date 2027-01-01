@@ -4,7 +4,7 @@ mod pmd;
 mod pmx;
 mod text;
 
-use lens3_glb_writer::{
+use miru3d_glb_writer::{
     Glb, Material, Node, Primitive, Texture, beside, check, extension, importer, room, to_linear,
     unit,
 };

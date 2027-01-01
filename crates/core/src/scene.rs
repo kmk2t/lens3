@@ -1,7 +1,7 @@
 //! A model in memory: shapes, materials, nodes, skins and animations, and the pose they give at a time.
 
 use glam::{BVec3, Mat4, Quat, Vec3};
-use lens3_splats::Splats;
+use miru3d_splats::Splats;
 use std::ops::Range;
 
 #[derive(Clone, Copy, PartialEq, Debug)]

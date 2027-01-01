@@ -1,5 +1,5 @@
 // The part of the panel with numbers: where the selected parts are, and how large.
-import { type Editor, sub, type Vec } from "lens3/edit";
+import { type Editor, sub, type Vec } from "miru3d/edit";
 import type { AllWords } from "./edit-text.ts";
 
 /** What fits in 32 bits with room for some calculation */

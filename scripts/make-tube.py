@@ -1,4 +1,4 @@
-"""Makes fixtures/tube.*: one model in every format that lens3 opens, to compare them.
+"""Makes fixtures/tube.*: one model in every format that miru3d opens, to compare them.
 
   blender --background --factory-startup --python-exit-code 1 --python scripts/make-tube.py
 
@@ -19,7 +19,7 @@ from tube_shape import shares, tube, wide
 
 OUT = Path(__file__).parent.parent / "fixtures"
 # Exporters write the folder into the file. This one says nothing about the computer.
-TEMP = Path("/tmp/lens3-tube")
+TEMP = Path("/tmp/miru3d-tube")
 TEMP.mkdir()
 FPS = 24
 

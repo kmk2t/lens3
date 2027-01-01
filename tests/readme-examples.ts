@@ -5,11 +5,11 @@ import {
   type Viewer,
   ViewerError,
   withFiles,
-} from "lens3";
-import { EditError, startEditor } from "lens3/edit";
-import all from "lens3/importers/all";
-import fbx from "lens3/importers/fbx";
-import mesh from "lens3/importers/mesh";
+} from "miru3d";
+import { EditError, startEditor } from "miru3d/edit";
+import all from "miru3d/importers/all";
+import fbx from "miru3d/importers/fbx";
+import mesh from "miru3d/importers/mesh";
 
 declare const canvas: HTMLCanvasElement;
 declare const input: HTMLInputElement;

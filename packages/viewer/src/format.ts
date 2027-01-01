@@ -22,7 +22,7 @@ export type Importable =
   | "vrml"
   | "x3d"
   | "abc";
-/** Formats that are known, and that lens3 will not open */
+/** Formats that are known, and that miru3d will not open */
 export type Closed = "max" | "maya" | "c4d" | "ifc" | "blend" | "skp";
 export type Format = "gltf" | Importable | Closed;
 

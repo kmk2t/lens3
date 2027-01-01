@@ -31,7 +31,7 @@ for (const name of ["model.glb", "draco.glb", "ktx2.glb"]) {
   });
 }
 
-test("lens3/glb shows a GLB, and says which part it does not have", async ({ page }) => {
+test("miru3d/glb shows a GLB, and says which part it does not have", async ({ page }) => {
   await page.goto("/glb/");
   await page.waitForFunction(() => window.viewer);
   const opened = await page.evaluate(async () => {

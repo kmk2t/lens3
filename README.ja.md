@@ -1,4 +1,4 @@
-# lens3
+# miru3d
 
 Mac とブラウザで動く、小さな 3D モデルのビューア。ファイルを開いて全部の向きから見て、ゲームに入れる前に、大きさ・三角形の数・骨・動き・テクスチャを確かめられます。
 
@@ -70,7 +70,7 @@ glTF の中身:
 - ガラス（`KHR_materials_transmission`）と、その厚みと色（`KHR_materials_volume`）、屈折率（`KHR_materials_ior`）、強さと厚みの絵。ガラス越しに、別のガラス・半透明の面・Gaussian splat は見えません
 - Gaussian splat（`KHR_gaussian_splatting`）。ほかの形と一緒でも表示します
 
-Mac アプリとブラウザの画面は、モデルをビューアの[組み込みの部屋](#ページにビューアを入れる)で照らすので、金属には部屋の壁と光るパネルが映ります。影は出ません。自分のページに入れたビューアでは、影を出せて、自分で作った部屋や景色の画像も映せます。どちらも、金属・ガラス・クリアコートにまわりの形は映りません。ファイルの中に表示できないものがあるときは、情報の欄に名前を出します。3ds Max・Maya・Cinema 4D・SketchUp・IFC のファイルを開くと、lens3 で開ける形式への書き出し方を案内します。
+Mac アプリとブラウザの画面は、モデルをビューアの[組み込みの部屋](#ページにビューアを入れる)で照らすので、金属には部屋の壁と光るパネルが映ります。影は出ません。自分のページに入れたビューアでは、影を出せて、自分で作った部屋や景色の画像も映せます。どちらも、金属・ガラス・クリアコートにまわりの形は映りません。ファイルの中に表示できないものがあるときは、情報の欄に名前を出します。3ds Max・Maya・Cinema 4D・SketchUp・IFC のファイルを開くと、miru3d で開ける形式への書き出し方を案内します。
 
 ## 使う
 
@@ -79,13 +79,13 @@ Xcode のコマンドラインツールの入った Mac と [mise](https://mise.
 ```sh
 mise install
 mise exec -- bun install
-mise exec -- bun run app      # target/lens3.app を作る
+mise exec -- bun run app      # target/miru3d.app を作る
 mise exec -- bun run models   # .artifacts/models に見本のモデルを作る
 
-open -a "$PWD/target/lens3.app" .artifacts/models/crate/crate.obj
+open -a "$PWD/target/miru3d.app" .artifacts/models/crate/crate.obj
 ```
 
-ファイルやフォルダを窓に落とす、⌘O で選ぶ、Finder の「このアプリケーションで開く」から開くこともできます。既定のアプリは変えません（VRM のようにほかに開けるアプリが無い形式だけは、macOS が lens3 を選びます）。アプリは約 7 MB です。署名は、組み立てた Mac の中だけで使えるものです。
+ファイルやフォルダを窓に落とす、⌘O で選ぶ、Finder の「このアプリケーションで開く」から開くこともできます。既定のアプリは変えません（VRM のようにほかに開けるアプリが無い形式だけは、macOS が miru3d を選びます）。アプリは約 7 MB です。署名は、組み立てた Mac の中だけで使えるものです。
 
 開いているファイルに同じ名前で書き出すと、Mac アプリは向き・動き・再生の位置を保ったまま新しい版に替えます。
 
@@ -123,23 +123,23 @@ open -a "$PWD/target/lens3.app" .artifacts/models/crate/crate.obj
 
 保存で残るもの:
 
-- **GLB・glTF・VRM を開いたとき:** 直していないものは、lens3 が表示しないものも含めて全部残ります。画像と動きもそのままです。VRM は VRM のまま保存します。別の場所で名前だけで見つけた画像のうち、モデルのどこでも使っていないものだけは、GLB に入れません。
-- **ほかの形式を開いたとき:** lens3 が表示しているものが残ります。ライトなど、GLB に入らないものは欄に名前を出します。
+- **GLB・glTF・VRM を開いたとき:** 直していないものは、miru3d が表示しないものも含めて全部残ります。画像と動きもそのままです。VRM は VRM のまま保存します。別の場所で名前だけで見つけた画像のうち、モデルのどこでも使っていないものだけは、GLB に入れません。
+- **ほかの形式を開いたとき:** miru3d が表示しているものが残ります。ライトなど、GLB に入らないものは欄に名前を出します。
 - もとのファイルの中の作者名・パスなども、そのまま残ります。人に渡す前に確かめてください。
 - GLB の単位はメートルです。STL のように単位の無い形式では、もとの数字の単位を 1 回だけ聞きます。
 
 ## ページにビューアを入れる
 
-ビューアは、npm のパッケージ [`lens3`](https://www.npmjs.com/package/lens3) として、アプリなしで使えます。
+ビューアは、npm のパッケージ [`miru3d`](https://www.npmjs.com/package/miru3d) として、アプリなしで使えます。
 
 ```sh
-npm install lens3
+npm install miru3d
 ```
 
 バージョンごとの変更は [CHANGELOG.md](CHANGELOG.md)（英語）にあります。
 
 ```js
-import { createViewer } from "lens3";
+import { createViewer } from "miru3d";
 
 const viewer = await createViewer(document.querySelector("canvas"));
 const info = await viewer.load("model.glb");
@@ -149,26 +149,26 @@ console.log(info.triangles, viewer.animations);
 そのままで開けるのは glTF です。ほかの形式は、変換の部品を渡します。部品は形式ごとに別の Worker と WebAssembly で、その形式のファイルを開くまで何も読み込みません。
 
 ```js
-import fbx from "lens3/importers/fbx";
-import mesh from "lens3/importers/mesh"; // OBJ・STL・PLY
+import fbx from "miru3d/importers/fbx";
+import mesh from "miru3d/importers/mesh"; // OBJ・STL・PLY
 
 const viewer = await createViewer(canvas, { importers: [mesh, fbx] });
 ```
 
-`lens3/importers/all` は全部の一覧です。ほかの部品は `3ds`・`3mf`・`abc`・`amf`・`bvh`・`dae`・`mmd`（PMX・PMD）・`off`・`points`（PCD・XYZ）・`splat`（SPLAT・SPZ・スプラットの PLY）・`usd`・`vox`・`x3d`（VRML・X3D）です。ほとんど glTF だけを見せるページは、一覧を最初の読み込みから外せます。`importers: () => import("lens3/importers/all").then((m) => m.default)` と書くと、変換の部品が要るモデルを初めて開くときに呼ばれます。
+`miru3d/importers/all` は全部の一覧です。ほかの部品は `3ds`・`3mf`・`abc`・`amf`・`bvh`・`dae`・`mmd`（PMX・PMD）・`off`・`points`（PCD・XYZ）・`splat`（SPLAT・SPZ・スプラットの PLY）・`usd`・`vox`・`x3d`（VRML・X3D）です。ほとんど glTF だけを見せるページは、一覧を最初の読み込みから外せます。`importers: () => import("miru3d/importers/all").then((m) => m.default)` と書くと、変換の部品が要るモデルを初めて開くときに呼ばれます。
 
-ふつうの GLB と glTF だけを見せるページは、ビューアを `lens3/glb` から読み込めます。使い方は同じで、Draco と KTX2 の展開の部品と Gaussian splat だけがありません。組み立ての道具が、これらのファイル（700 KB 以上）をページと一緒に出力しなくなります。
+ふつうの GLB と glTF だけを見せるページは、ビューアを `miru3d/glb` から読み込めます。使い方は同じで、Draco と KTX2 の展開の部品と Gaussian splat だけがありません。組み立ての道具が、これらのファイル（700 KB 以上）をページと一緒に出力しなくなります。
 
 ```js
-import { createViewer } from "lens3/glb";
+import { createViewer } from "miru3d/glb";
 ```
 
-これらが要るモデルを `lens3/glb` で開くと、コードが `part` の `ViewerError` になります。`lens3` では、要るモデルを開いたときにだけ読み込みます。
+これらが要るモデルを `miru3d/glb` で開くと、コードが `part` の `ViewerError` になります。`miru3d` では、要るモデルを開いたときにだけ読み込みます。
 
 `load` には、URL、ファイルの中身、または使う人が選んだ・落としたファイルを渡します。ファイルがいくつかあるときは、その中のモデルを開き、ほかのファイルはモデルが書いている名前で探します。
 
 ```js
-import { filesFromDrop, modelFiles, withFiles } from "lens3";
+import { filesFromDrop, modelFiles, withFiles } from "miru3d";
 
 input.onchange = () => input.files.length && viewer.load(input.files);
 canvas.ondrop = async (e) => {
@@ -190,7 +190,7 @@ await viewer.load(bytes, { name: "scan.xyz" });
 失敗には種類のコードが付くので、ページの言葉で伝えられます。
 
 ```js
-import { ViewerError } from "lens3";
+import { ViewerError } from "miru3d";
 
 try {
   const info = await viewer.load(url, { signal });
@@ -292,7 +292,7 @@ viewer.setEnvironment();
 
 `{}` は、たいていのモデルに合う部屋です。部屋の光は空と地面の代わりになり、空と地面は `lights` に書いたときだけ足されます。足した空と地面は金属には映らず、金属に映るのは部屋だけです。太陽はそのままです。パネルは 8 枚までで、どれも [0, 0, 0] を向きます。`at` は真ん中の位置、`size` は幅と高さです。部屋は遠くにあるものとして扱うので、モデルのどこから見ても同じに映り、金属にモデル自身は映らず、部屋の光は影を落としません。`intensity` は three.js の `environmentIntensity` です。部屋を描けない GPU では、空と地面の光で表示します。
 
-部屋の代わりに、ページが持つ画像も置けます。まわり全体を写した Radiance 形式のファイル（`.hdr`。圧縮あり・なし）で、three.js の正距円筒（equirectangular）のテクスチャと同じ向きに貼ります。lens3 は画像を 1 枚も同梱しません。画像を読む部品は、画像を渡したときだけ読み込みます。
+部屋の代わりに、ページが持つ画像も置けます。まわり全体を写した Radiance 形式のファイル（`.hdr`。圧縮あり・なし）で、three.js の正距円筒（equirectangular）のテクスチャと同じ向きに貼ります。miru3d は画像を 1 枚も同梱しません。画像を読む部品は、画像を渡したときだけ読み込みます。
 
 ```js
 // URL・Blob・ファイルの中身
@@ -331,11 +331,11 @@ protocol.registerSchemesAsPrivileged([
 
 パッケージの `NOTICE` には、ほかの人のコードのライセンスが入っています。アプリを配るときに、`LICENSE` と一緒に入れてください。
 
-`lens3/edit` は、ビューアが表示しているモデルを直します。ビューアと同じで、ボタンは付いていません。次の例では、クリックした部品が 90° 回ります。
+`miru3d/edit` は、ビューアが表示しているモデルを直します。ビューアと同じで、ボタンは付いていません。次の例では、クリックした部品が 90° 回ります。
 
 ```js
-import { createViewer } from "lens3";
-import { startEditor } from "lens3/edit";
+import { createViewer } from "miru3d";
+import { startEditor } from "miru3d/edit";
 
 const canvas = document.querySelector("canvas");
 const viewer = await createViewer(canvas);
@@ -361,7 +361,7 @@ document.querySelector("#save").onclick = () => {
 クレートは crates.io にはまだありません。`importers` のクレートは、それぞれの形式を GLB に変えます。ブラウザも窓も要りません。
 
 ```rust
-use lens3_import_mesh::{Code, convert_file};
+use miru3d_import_mesh::{Code, convert_file};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     match convert_file("models/crate.obj") {
@@ -381,7 +381,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 `convert_file` は、ファイルが求めるだけのメモリを使います。小さなファイルでも、数 GB を使わせることができます。受け取ったファイルなど、自分で作っていないものには上限を付けてください。
 
 ```rust
-use lens3_import_mesh::{Limits, convert_file_within};
+use miru3d_import_mesh::{Limits, convert_file_within};
 
 let mut limits = Limits::untrusted(); // 256 ファイル、128 MiB、展開後 256 MiB、メモリはおよそ 1 GiB
 limits.files = 20;
@@ -397,7 +397,7 @@ let done = convert_file_within("upload-1/crate.obj", &limits)?;
 
 ### 描く
 
-`lens3-core` は glTF を読み、[glow](https://crates.io/crates/glow) で描きます。`gltf::Loader` がファイルから `Scene` を作り、`Viewer` が描きます。失敗の `Error` の `code` は `lens3_core::codes` のどれかです。ブラウザでの使い方は `crates/web` にあります。
+`miru3d-core` は glTF を読み、[glow](https://crates.io/crates/glow) で描きます。`gltf::Loader` がファイルから `Scene` を作り、`Viewer` が描きます。失敗の `Error` の `code` は `miru3d_core::codes` のどれかです。ブラウザでの使い方は `crates/web` にあります。
 
 ## 構成
 

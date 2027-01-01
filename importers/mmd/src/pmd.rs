@@ -1,7 +1,7 @@
 //! The older format. All texts have a fixed length and are in Shift-JIS.
 
 use crate::{Bone, Model, Paint, Vertex, text::shift_jis};
-use lens3_glb_writer::{Bytes, Failure, extension};
+use miru3d_glb_writer::{Bytes, Failure, extension};
 
 pub fn read(bytes: &[u8]) -> Result<Model, Failure> {
     let mut b = Bytes::new(bytes);

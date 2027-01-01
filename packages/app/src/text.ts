@@ -1,5 +1,5 @@
 // Every sentence of the page, in both languages. A key that only one of them has is a type error.
-import type { Closed, ErrorCode, Skipped } from "lens3";
+import type { Closed, ErrorCode, Skipped } from "miru3d";
 
 export type Language = "en" | "ja";
 
@@ -7,7 +7,7 @@ export type Language = "en" | "ja";
 export type Unit = "mm" | "cm" | "m" | "inch";
 
 /** Whether this is the page in the Mac app */
-export const desktop = globalThis.location?.protocol === "lens3:";
+export const desktop = globalThis.location?.protocol === "miru3d:";
 
 /** The ones that are named on the first screen before the list is asked for */
 const KNOWN = ["GLB", "glTF", "FBX", "OBJ", "STL"];
@@ -224,7 +224,7 @@ const en: Words = {
     part: "The decoder for this model could not be loaded.",
     read: "This file cannot be read.",
     gpu: "The GPU could not show this model.",
-    crashed: "lens3 stopped on this file. Reload to open another file.",
+    crashed: "miru3d stopped on this file. Reload to open another file.",
   },
   closed: {
     max: "3ds Max files cannot be opened. Export the model from 3ds Max as FBX or GLB.",
@@ -232,7 +232,7 @@ const en: Words = {
     c4d: "Cinema 4D files cannot be opened. Export the model from Cinema 4D as FBX or GLB.",
     ifc: "IFC files cannot be opened. Export the model as GLB or FBX from the app that made it.",
     blend:
-      "Blender files cannot be opened in a browser. In Blender, choose File > Export > glTF 2.0 (.glb/.gltf), and open that file. The Mac app of lens3 opens them when Blender is installed.",
+      "Blender files cannot be opened in a browser. In Blender, choose File > Export > glTF 2.0 (.glb/.gltf), and open that file. The Mac app of miru3d opens them when Blender is installed.",
     skp: "SketchUp files cannot be opened. Export the model from SketchUp as GLB or DAE.",
   },
   otherBlender: "Only Blender can read this file, and you chose not to use it.",
@@ -362,7 +362,7 @@ const ja: Words = {
     read: "ファイルを読めません。",
     gpu: "GPU でこのモデルを表示できませんでした。",
     crashed:
-      "このファイルで lens3 が止まりました。別のファイルを開くには、読み込み直してください。",
+      "このファイルで miru3d が止まりました。別のファイルを開くには、読み込み直してください。",
   },
   closed: {
     max: "3ds Max のファイルは開けません。3ds Max から FBX か GLB で書き出してください。",
@@ -370,7 +370,7 @@ const ja: Words = {
     c4d: "Cinema 4D のファイルは開けません。Cinema 4D から FBX か GLB で書き出してください。",
     ifc: "IFC は開けません。作ったソフトから GLB か FBX で書き出してください。",
     blend:
-      "Blender のファイルはブラウザでは開けません。Blender で「ファイル」>「エクスポート」>「glTF 2.0 (.glb/.gltf)」を選んで書き出し、そのファイルを開いてください。lens3 の Mac アプリなら、Blender が入っていれば開けます。",
+      "Blender のファイルはブラウザでは開けません。Blender で「ファイル」>「エクスポート」>「glTF 2.0 (.glb/.gltf)」を選んで書き出し、そのファイルを開いてください。miru3d の Mac アプリなら、Blender が入っていれば開けます。",
     skp: "SketchUp のファイルは開けません。SketchUp から GLB か DAE で書き出してください。",
   },
   otherBlender: "このファイルを読めるのは Blender だけですが、使わないことにしました。",

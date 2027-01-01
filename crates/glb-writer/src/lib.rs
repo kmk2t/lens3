@@ -9,8 +9,8 @@ pub mod poly;
 pub use bytes::Bytes;
 pub use corners::{Corner, Corners, cross, smooth, unit};
 pub use import::*;
-use lens3_splats::{EXTENSION, Splats, WIDTH};
 pub use limits::*;
+use miru3d_splats::{EXTENSION, Splats, WIDTH};
 
 /// An image on a surface
 #[derive(Clone, Debug, PartialEq)]
@@ -387,7 +387,7 @@ impl Glb {
         let nodes: Vec<String> = self.nodes.iter().map(node_json).collect();
         let mut json = [
             format!(
-                r#"{{"asset":{{"version":"2.0","generator":"lens3"}},"scene":0,"scenes":[{{"nodes":[{}]}}]"#,
+                r#"{{"asset":{{"version":"2.0","generator":"miru3d"}},"scene":0,"scenes":[{{"nodes":[{}]}}]"#,
                 list(&roots)
             ),
             part("nodes", &nodes),

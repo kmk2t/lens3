@@ -1,7 +1,7 @@
 //! Takes the nodes of an X3D from its XML.
 
 use crate::tree::{DEPTH, Id, Item, Tree};
-use lens3_glb_writer::Failure;
+use miru3d_glb_writer::Failure;
 use roxmltree::{Document, Node};
 
 pub fn read<'a>(doc: &'a Document<'a>) -> Result<Tree<'a>, Failure> {
