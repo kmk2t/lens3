@@ -1,0 +1,653 @@
+/* What every page of the site has: the colors, the text, the buttons, the bar and the menu */
+:root {
+  color-scheme: light dark;
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  --page: light-dark(#f5f8f8, #0e181c);
+  --ink: light-dark(#0e262e, #e8f0f0);
+  --muted: light-dark(#47606a, #a2b5bb);
+  --line: light-dark(#cbd8db, #2b3f46);
+  --soft: light-dark(#e6eeef, #1a292f);
+  --link: light-dark(#0a5d73, #8ed0e0);
+  --brass: #ecb950;
+  --brass-down: #dca63a;
+  --on-brass: #1b2214;
+  --lacquer: #0b2b37;
+  --on-lacquer: #e6f1f2;
+  --stage: radial-gradient(
+    circle at 50% 56%,
+    light-dark(#f6f9f9, #577079),
+    light-dark(#cad7da, #17252b) 78%
+  );
+  --glass: light-dark(rgb(250 252 252 / 82%), rgb(15 26 31 / 78%));
+  --bad: light-dark(#8c1d12, #ffc0b6);
+  --bad-page: light-dark(#fdeae6, #43211c);
+  --code: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --bar: 3.25rem;
+  /* Goes a little too far and comes back, for what was pressed or chosen */
+  --spring: cubic-bezier(0.3, 1.5, 0.5, 1);
+  font:
+    1rem / 1.65 system-ui,
+    "Hiragino Sans",
+    "Noto Sans JP",
+    sans-serif;
+  accent-color: var(--link);
+  scroll-padding-block-start: calc(var(--bar) + 1rem);
+}
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+::view-transition-group(*) {
+  animation-duration: 0.2s;
+}
+.site-bar {
+  view-transition-name: site-bar;
+}
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+/* biome-ignore-start lint/complexity/noImportantStyles: `hidden` wins over the display of a class. */
+[hidden] {
+  display: none !important;
+}
+/* biome-ignore-end lint/complexity/noImportantStyles: as above */
+.hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  overflow-wrap: break-word;
+}
+:lang(ja) {
+  line-break: strict;
+  word-break: auto-phrase;
+}
+a {
+  color: var(--link);
+  text-underline-offset: 0.2em;
+}
+p {
+  margin: 0.75rem 0;
+  text-wrap: pretty;
+}
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.25rem);
+  letter-spacing: -0.02em;
+  &:lang(ja) {
+    letter-spacing: 0;
+  }
+}
+code {
+  font-family: var(--code);
+  font-size: 0.9em;
+}
+:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+.skip {
+  position: fixed;
+  inset: 0.5rem auto auto 0.5rem;
+  z-index: 9;
+  padding: 0.5rem 1rem;
+  border-radius: 0.625rem;
+  background: var(--page);
+  &:not(:focus) {
+    translate: 0 -200%;
+  }
+}
+
+/* Buttons and what else is pressed */
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-block-size: 2.75rem;
+  padding: 0.25rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--page);
+  color: inherit;
+  font: inherit;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+  &:hover:not(:disabled) {
+    border-color: var(--link);
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  &[aria-pressed="true"] {
+    border-color: var(--link);
+    background: var(--soft);
+    box-shadow: inset 0 0 0 1px var(--link);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      scale 0.3s var(--spring),
+      background-color 0.15s,
+      border-color 0.15s;
+    &:active:not(:disabled) {
+      scale: 0.96;
+      transition-duration: 0.08s;
+    }
+  }
+}
+.main {
+  border-color: transparent;
+  background: var(--brass);
+  color: var(--on-brass);
+  font-weight: 650;
+  &:hover:not(:disabled) {
+    border-color: transparent;
+    background: var(--brass-down);
+  }
+}
+.icon {
+  flex: none;
+  inline-size: 2.75rem;
+  padding: 0;
+  & svg {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+  }
+}
+.round {
+  border-radius: 50%;
+  & svg {
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    fill: currentcolor;
+  }
+  &:not(.playing) .is-pause,
+  &.playing .is-play {
+    display: none;
+  }
+}
+input[type="range"] {
+  flex: 1;
+  min-inline-size: 0;
+  block-size: 2.75rem;
+  margin: 0;
+  cursor: pointer;
+}
+fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+legend {
+  padding: 0 0 0.375rem;
+  font-weight: 650;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+/* One of several: radio buttons whose mark slides to the chosen one */
+.segments {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: auto;
+  gap: 0.125rem;
+  padding: 0.25rem;
+  border-radius: 0.875rem;
+  background: light-dark(rgb(14 60 74 / 8%), rgb(220 240 245 / 9%));
+  isolation: isolate;
+  anchor-scope: --chosen;
+  & label {
+    display: grid;
+    place-items: center;
+    min-block-size: 2.5rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.625rem;
+    font-size: 0.875rem;
+    line-height: 1.3;
+    text-align: center;
+    cursor: pointer;
+  }
+  & label:has(:checked) {
+    background: light-dark(#fff, #33474f);
+    box-shadow: 0 1px 4px rgb(0 20 28 / 20%);
+    font-weight: 650;
+  }
+  & label:has(:focus-visible) {
+    outline: 2px solid var(--link);
+  }
+  & input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  @supports (anchor-scope: --chosen) {
+    & label:has(:checked) {
+      background: none;
+      box-shadow: none;
+      anchor-name: --chosen;
+    }
+    &::before {
+      content: "";
+      position: absolute;
+      inset: anchor(--chosen top) anchor(--chosen right) anchor(--chosen bottom)
+        anchor(--chosen left);
+      z-index: -1;
+      border-radius: 0.625rem;
+      background: light-dark(#fff, #33474f);
+      box-shadow: 0 1px 4px rgb(0 20 28 / 20%);
+      @media (prefers-reduced-motion: no-preference) {
+        transition: inset 0.28s cubic-bezier(0.3, 1.2, 0.5, 1);
+      }
+    }
+  }
+  @media (forced-colors: active) {
+    & label:has(:checked) {
+      outline: 2px solid Highlight;
+    }
+  }
+}
+.switch,
+.slider {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.875rem;
+  min-block-size: 2.75rem;
+}
+.switch {
+  font-weight: 650;
+  cursor: pointer;
+  & input {
+    flex: none;
+    appearance: none;
+    inline-size: 3rem;
+    block-size: 1.75rem;
+    margin: 0;
+    padding: 0.1875rem;
+    border-radius: 1rem;
+    background: light-dark(#7c9098, #5d727a);
+    cursor: pointer;
+    transition: background-color 0.2s;
+    &::before {
+      content: "";
+      display: block;
+      inline-size: 1.375rem;
+      block-size: 1.375rem;
+      border-radius: 50%;
+      background: #fff;
+      @media (prefers-reduced-motion: no-preference) {
+        transition: translate 0.25s var(--spring);
+      }
+    }
+    &:checked {
+      background: light-dark(#0a5d73, #3b92a8);
+    }
+    &:checked::before {
+      translate: 1.25rem;
+    }
+    @media (forced-colors: active) {
+      border: 1px solid ButtonText;
+      &::before {
+        background: ButtonText;
+      }
+      &:checked {
+        background: Highlight;
+      }
+    }
+  }
+}
+.slider output {
+  min-inline-size: 2ch;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Code: on the lacquer in both themes */
+.code,
+.install {
+  border-radius: 0.875rem;
+  background: var(--lacquer);
+  color: var(--on-lacquer);
+  color-scheme: dark;
+  & button {
+    border-color: #2f5665;
+    background: #16404f;
+    font-size: 0.875rem;
+  }
+  & :focus-visible {
+    outline-color: #8ed0e0;
+  }
+}
+.install {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.375rem 0.375rem 0.375rem 1rem;
+  & code {
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  & button {
+    min-block-size: 2.5rem;
+    border-radius: 0.625rem;
+  }
+}
+.code {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  min-inline-size: 0;
+  & pre {
+    margin: 0;
+    padding: 1rem;
+    border-radius: inherit;
+    overflow: auto;
+    font: 0.8125rem / 1.7 var(--code);
+    tab-size: 2;
+  }
+  & code {
+    display: block;
+    inline-size: max-content;
+    min-inline-size: 100%;
+    font: inherit;
+    word-break: normal;
+  }
+}
+.code > [data-copy] {
+  min-block-size: 2.25rem;
+  margin: 0.5rem 0.5rem 0.5rem 0;
+  padding-inline: 0.75rem;
+  border-radius: 0.5rem;
+}
+.hljs-comment {
+  color: #9db6bd;
+}
+.hljs-keyword,
+.hljs-literal,
+.hljs-tag,
+.hljs-name {
+  color: #8ed0e0;
+}
+.hljs-string,
+.hljs-regexp {
+  color: #f2cb76;
+}
+.hljs-number {
+  color: #ffab91;
+}
+.hljs-attr,
+.hljs-attribute {
+  color: #c9dde1;
+}
+.hljs-title,
+.hljs-built_in {
+  color: #b9e3a8;
+}
+
+/* The way to the page before and the one after */
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  & a {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-block-size: 3rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    color: inherit;
+    font-weight: 600;
+    text-decoration: none;
+    &:hover {
+      border-color: var(--link);
+    }
+  }
+  & [rel="prev"]::before {
+    content: "←" / "";
+  }
+  & [rel="next"] {
+    margin-inline-start: auto;
+    &::after {
+      content: "→" / "";
+    }
+  }
+}
+
+/* The bar */
+.site-bar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  block-size: var(--bar);
+  padding-inline: max(clamp(0.75rem, 2vw, 1.25rem), env(safe-area-inset-left))
+    max(clamp(0.375rem, 1.4vw, 1rem), env(safe-area-inset-right));
+  border-block-end: 1px solid var(--line);
+  background: var(--page);
+  & > nav:not([popover]) {
+    display: flex;
+    gap: 0.125rem;
+  }
+  & > button,
+  & > a:not(.site-name),
+  & > nav:not([popover]) > a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: 2.75rem;
+    padding: 0 0.75rem;
+    border: 0;
+    border-radius: 0.75rem;
+    background: none;
+    color: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    &:hover {
+      background: color-mix(in srgb, currentcolor 8%, transparent);
+    }
+    &.icon {
+      inline-size: 2.75rem;
+      padding: 0;
+    }
+  }
+  & > nav:not([popover]) > a[aria-current] {
+    background: color-mix(in srgb, currentcolor 10%, transparent);
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.35em;
+  }
+  & .rule {
+    inline-size: 1px;
+    block-size: 1.25rem;
+    margin-inline: 0.25rem;
+    background: color-mix(in srgb, currentcolor 22%, transparent);
+  }
+  @media (max-width: 30rem) {
+    & > nav:not([popover]) > a.wide {
+      display: none;
+    }
+  }
+}
+.site-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2.75rem;
+  margin-inline-end: auto;
+  color: inherit;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  & svg {
+    inline-size: 1.625rem;
+  }
+  & ellipse {
+    fill: none;
+    stroke: var(--brass-down);
+    stroke-width: 2;
+  }
+  & circle {
+    fill: light-dark(var(--lacquer), #3f8ba0);
+  }
+}
+/* The button of the theme has both names, and shows the one that it does now. */
+.to-light {
+  display: none;
+}
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  & .to-light {
+    display: inline;
+  }
+  & .to-dark {
+    display: none;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  :root:has(> head > meta[name="color-scheme"][content="light dark"]) {
+    & .to-light {
+      display: inline;
+    }
+    & .to-dark {
+      display: none;
+    }
+  }
+}
+
+/* What opens over the page: the menu from the side, and sheets from below */
+.site-menu,
+.sheet[popover] {
+  position: fixed;
+  border: 0;
+  background: var(--page);
+  color: inherit;
+  box-shadow: 0 0 48px rgb(0 20 28 / 24%);
+  overscroll-behavior: contain;
+  &:popover-open::backdrop {
+    background: rgb(4 18 24 / 32%);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    translate: var(--away);
+    transition:
+      translate 0.28s cubic-bezier(0.2, 0.9, 0.3, 1),
+      display 0.28s,
+      overlay 0.28s;
+    transition-behavior: allow-discrete;
+    &:popover-open {
+      translate: 0 0;
+      @starting-style {
+        translate: var(--away);
+      }
+    }
+    &::backdrop {
+      opacity: 0;
+      transition:
+        opacity 0.28s,
+        display 0.28s,
+        overlay 0.28s;
+      transition-behavior: allow-discrete;
+    }
+    &:popover-open::backdrop {
+      opacity: 1;
+      @starting-style {
+        opacity: 0;
+      }
+    }
+  }
+}
+.site-menu {
+  --away: 100% 0;
+  inset: 0 0 0 auto;
+  inline-size: min(22rem, 100dvw - 3rem);
+  block-size: 100dvh;
+  max-block-size: none;
+  margin: 0;
+  padding: 0.25rem max(0.75rem, env(safe-area-inset-right)) 2rem 0.75rem;
+  overflow: auto;
+  & > button {
+    position: sticky;
+    inset-block-start: 0.25rem;
+    z-index: 1;
+    display: flex;
+    margin-inline-start: auto;
+    border: 0;
+  }
+  & > ul:first-of-type {
+    margin-block-start: -2.75rem;
+    padding-inline-end: 3rem;
+  }
+}
+.site-menu,
+.toc {
+  & h2 {
+    margin: 1rem 0 0.25rem 0.75rem;
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+  & ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  & a {
+    display: flex;
+    align-items: center;
+    min-block-size: 2.5rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 0.625rem;
+    color: inherit;
+    font-size: 0.9375rem;
+    line-height: 1.4;
+    text-decoration: none;
+    &:hover {
+      background: var(--soft);
+    }
+    &[aria-current] {
+      background: var(--soft);
+      box-shadow: inset 3px 0 0 var(--link);
+      font-weight: 650;
+    }
+  }
+}

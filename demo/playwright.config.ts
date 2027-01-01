@@ -7,7 +7,8 @@ export default defineConfig({
   outputDir: "../.artifacts/demo-tests",
   workers: 2,
   fullyParallel: true,
-  timeout: 30_000,
+  // The first page of a browser may need half of it, before its first model is there.
+  timeout: 60_000,
   use: { baseURL: `http://localhost:${port}/miru3d/`, locale: "en-US" },
   projects: [
     {

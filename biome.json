@@ -18,7 +18,11 @@
       }
     },
     {
-      "includes": ["demo/index.html"],
+      "includes": ["demo/**/*.css"],
+      "linter": { "rules": { "style": { "noDescendingSpecificity": "off" } } }
+    },
+    {
+      "includes": ["demo/**/*.html"],
       "linter": {
         "rules": {
           "a11y": {
