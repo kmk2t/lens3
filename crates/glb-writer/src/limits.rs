@@ -3,6 +3,7 @@
 //! The limits are kept for the thread while a model is converted, so that neither `convert` nor the
 //! parts that it is made of have to pass them on. In WASM there are none: the page has its own, and
 //! what is here turns into constants there.
+#![warn(missing_docs)]
 
 /// How much a model may take before it fails as `too-large`. The default is for files that you
 /// trust: whatever each format allows. `Limits::untrusted()` is for files from others.
@@ -111,6 +112,7 @@ mod native {
         }
     }
 
+    /// The limits of the conversion that runs on this thread, or the default outside of one
     pub fn limits() -> Limits {
         ask(|now| now.limits, Limits::default())
     }
@@ -207,18 +209,22 @@ mod native {
 mod wasm {
     use crate::Failure;
 
+    /// `most`, as there are no limits in WASM: the page has its own
     #[inline(always)]
     pub fn most(most: usize, _each: usize) -> usize {
         most
     }
+    /// Never fails in WASM
     #[inline(always)]
     pub fn room(_count: usize, _each: usize) -> Result<(), Failure> {
         Ok(())
     }
+    /// `most`, as there are no limits in WASM
     #[inline(always)]
     pub fn unpacked(most: usize) -> usize {
         most
     }
+    /// Never fails in WASM
     #[inline(always)]
     pub fn charge(_bytes: usize) -> Result<(), Failure> {
         Ok(())
@@ -231,8 +237,10 @@ mod wasm {
     pub(crate) fn write(_bytes: usize) -> bool {
         true
     }
+    /// Does nothing in WASM
     #[inline(always)]
     pub fn over(_why: &str) {}
+    /// Never fails in WASM
     #[inline(always)]
     pub fn check() -> Result<(), Failure> {
         Ok(())

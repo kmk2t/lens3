@@ -1,4 +1,20 @@
 //! Turns captures of real places as Gaussian splats into GLB: PLY, SPLAT and SPZ.
+//!
+//! [`convert_file`] converts a file and what it refers to. [`convert_with`] takes the files from
+//! anywhere else, and for files from others there are [`convert_file_within`] and
+//! [`convert_within`], with [`Limits`].
+//!
+//! ```
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! # let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/splats.spz");
+//! // `path` is a splat PLY, SPLAT or SPZ file.
+//! let done = miru3d_import_splat::convert_file(path)?;
+//! assert!(done.glb.starts_with(b"glTF"));
+//! println!("{}: {} bytes of GLB", done.format, done.glb.len());
+//! # Ok(())
+//! # }
+//! ```
+#![warn(missing_docs)]
 
 mod ply;
 mod splat;
@@ -40,6 +56,7 @@ fn degree_of(coefficients: usize) -> usize {
     all.iter().rposition(|n| *n <= coefficients).unwrap_or(0)
 }
 
+/// Turns the model `main` into a GLB. `files` has it and what [`deps`] named, by their names.
 pub fn convert(main: &str, files: &Files) -> Result<Converted, Failure> {
     let bytes = files
         .get(main)

@@ -30,7 +30,8 @@ env:
 #
 #   changed files                                                      jobs, besides changes, quick and check
 #   -----------------------------------------------------------------  --------------------------------------
-#   *.md in the root folder, LICENSE                                   none
+#   README*.md in the root folder, whose Rust examples are compiled    test
+#   other *.md in the root folder, LICENSE                             none
 #   packages/, tests/, bench/, package.json, bun.lock, bunfig.toml,    web
 #     tsconfig.json, playwright.config.ts, THIRD_PARTY_NOTICES
 #   demo/docs/                                                         web, demo
@@ -126,6 +127,10 @@ jobs:
         with:
           cargo-cache: clippy
       - run: mise exec -- cargo clippy -q --locked --workspace --exclude miru3d-desktop --all-targets --all-features -- -D warnings
+      # A warning of rustdoc, such as a link that leads nowhere, fails it. It uses what clippy built.
+      - run: mise exec -- cargo doc -q --no-deps --locked --workspace --exclude miru3d-desktop --all-features
+        env:
+          RUSTDOCFLAGS: -D warnings
       - if: steps.setup.outputs.cargo-cache-hit != 'true'
         run: mise exec -- cargo clean --workspace
 
@@ -185,6 +190,9 @@ jobs:
           cargo-cache: desktop
       - run: mise exec -- cargo clippy -q --locked -p miru3d-desktop --all-targets --all-features -- -D warnings
       - run: mise exec -- cargo test -q --locked -p miru3d-desktop --all-features
+      - run: mise exec -- cargo doc -q --no-deps --locked -p miru3d-desktop --all-features
+        env:
+          RUSTDOCFLAGS: -D warnings
       - if: steps.setup.outputs.cargo-cache-hit != 'true'
         run: mise exec -- cargo clean --workspace
 

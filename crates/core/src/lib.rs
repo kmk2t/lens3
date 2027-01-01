@@ -1,4 +1,30 @@
 //! The core of the viewer: reads glTF and draws it with WebGL2.
+//!
+//! [`gltf::Loader`] makes a [`scene::Scene`] of the files of a model, and [`Viewer`] draws it. What
+//! goes wrong is an [`Error`] with one of [`codes`].
+//!
+//! ```
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! # let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/tube.glb");
+//! use miru3d_core::gltf::Loader;
+//!
+//! // `path` is a .glb, .gltf or .vrm file.
+//! let scene = Loader::new(std::fs::read(path)?)?.finish()?;
+//! let [points, lines, triangles] = scene.counts();
+//! assert!(triangles > 0 && points == 0 && lines == 0);
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! A file that cannot be read says why:
+//!
+//! ```
+//! use miru3d_core::{codes, gltf::Loader};
+//!
+//! let error = Loader::new(b"not a model".to_vec()).err().unwrap();
+//! assert_eq!(error.code, codes::FORMAT);
+//! ```
+#![warn(missing_docs)]
 
 mod around;
 mod edit;
@@ -6,6 +32,7 @@ mod error;
 mod glass;
 pub mod gltf;
 mod json;
+/// The decoder for the meshopt compression of glTF
 pub mod meshopt;
 pub mod scene;
 mod shader;
@@ -40,6 +67,7 @@ type Texture = <Gl as HasContext>::Texture;
 type Buffer = <Gl as HasContext>::Buffer;
 type Vao = <Gl as HasContext>::VertexArray;
 
+/// A channel of an sRGB color, from 0 to 1, as a linear one
 pub fn to_linear(c: f32) -> f32 {
     if c <= 0.04045 {
         c / 12.92
@@ -61,6 +89,7 @@ pub fn hex(c: u32) -> Vec3 {
 /// Light that comes from one direction
 #[derive(Clone, Copy)]
 pub struct Sun {
+    /// Linear, and it can be brighter than 1
     pub color: Vec3,
     /// Any point in the direction of it, seen from the origin
     pub from: Vec3,
@@ -69,7 +98,9 @@ pub struct Sun {
 /// The colors are linear, and can be brighter than 1.
 #[derive(Clone)]
 pub struct Lights {
+    /// The light from above, linear
     pub sky: Vec3,
+    /// The light from below, linear
     pub ground: Vec3,
     /// Up to 4. The first one throws the shadows.
     pub suns: Vec<Sun>,
@@ -100,7 +131,9 @@ pub enum Curve {
 /// For everything with a material. The background, the grid and the splats are colors already.
 #[derive(Clone, Copy)]
 pub struct ToneMapping {
+    /// How bright becomes which color
     pub curve: Curve,
+    /// The light is multiplied by this before the curve.
     pub exposure: f32,
 }
 
@@ -115,13 +148,18 @@ struct Variant {
     tone: u8,
 }
 
+/// Where the model is seen from, as [`Viewer`] places it
 #[derive(Clone, Copy)]
 pub struct Camera {
+    /// Where the camera is
     pub eye: Vec3,
+    /// The point that it looks at
     pub target: Vec3,
     /// Vertical field of view, in degrees
     pub fov: f32,
+    /// What is closer than this is not drawn.
     pub near: f32,
+    /// What is farther than this is not drawn.
     pub far: f32,
 }
 
@@ -221,6 +259,25 @@ pub struct View {
     pub target: Vec3,
 }
 
+/// Draws a [`Scene`] with WebGL2 through [`glow`], and moves the camera around it.
+///
+/// Give it a model with [`Viewer::show`], then call [`Viewer::render`] for every frame. Call
+/// [`Viewer::dispose`] before it is dropped.
+///
+/// ```
+/// use miru3d_core::{Res, Viewer, glow, scene::Scene};
+///
+/// /// `gl` is a WebGL2 context, or one of OpenGL ES 3.
+/// fn draw(gl: glow::Context, scene: Scene) -> Res<()> {
+///     let mut viewer = Viewer::new(gl)?;
+///     viewer.resize(800, 600);
+///     viewer.show(scene)?;
+///     viewer.rotate(0.5, 0.0);
+///     viewer.render(false)?;
+///     viewer.dispose();
+///     Ok(())
+/// }
+/// ```
 pub struct Viewer {
     gl: Gl,
     size: (i32, i32),
@@ -242,13 +299,17 @@ pub struct Viewer {
     /// The box that the camera looks at
     view: (Vec3, Vec3),
     orbit: (f32, f32, f32),
+    /// The color behind the model, in sRGB. `None` leaves it transparent.
     pub background: Option<Vec3>,
     lights: Lights,
     tone_mapping: Option<ToneMapping>,
+    /// The camera as it is now. It is placed again by the methods that move it.
     pub camera: Camera,
     /// How many points, lines and triangles there are
     pub counts: [usize; 3],
+    /// How many splats the model has
     pub splat_count: usize,
+    /// How many draw calls the last [`Viewer::render`] made
     pub draw_calls: usize,
     told: Told,
     marks: edit::Marks,
@@ -370,6 +431,7 @@ fn upload(gl: &Gl, attributes: &[(u32, i32, &[f32])], indices: &[u32]) -> Res<(V
 }
 
 impl Viewer {
+    /// A viewer that draws with `gl`, with nothing to show yet
     pub fn new(gl: Gl) -> Res<Viewer> {
         let floor = compile(&gl, "", FLOOR_VERTEX, FLOOR_FRAGMENT)?;
         Ok(Viewer {
@@ -411,14 +473,17 @@ impl Viewer {
         })
     }
 
+    /// The context that it draws with
     pub fn gl(&self) -> &Gl {
         &self.gl
     }
 
+    /// The size of the canvas in pixels
     pub fn size(&self) -> (i32, i32) {
         self.size
     }
 
+    /// Tells the size of the canvas in pixels. The viewport follows at the next [`Viewer::render`].
     pub fn resize(&mut self, width: u32, height: u32) {
         self.size = (width.max(1) as i32, height.max(1) as i32);
     }
@@ -740,6 +805,7 @@ impl Viewer {
         Ok(())
     }
 
+    /// The model that is shown. The shapes themselves are on the GPU and no longer in it.
     pub fn scene(&self) -> &Scene {
         &self.scene
     }
@@ -778,6 +844,7 @@ impl Viewer {
         self.move_joints()
     }
 
+    /// Where everything is now, after [`Viewer::animate`]
     pub fn pose_now(&self) -> &Pose {
         &self.pose
     }
@@ -842,10 +909,12 @@ impl Viewer {
         }
     }
 
+    /// The box around the model, as `(min, max)`
     pub fn bounds(&self) -> (Vec3, Vec3) {
         self.bounds
     }
 
+    /// Where the camera is, to put it back with [`Viewer::set_view`]
     pub fn view(&self) -> View {
         let (yaw, pitch, distance) = self.orbit;
         let target = self.camera.target;
@@ -857,6 +926,7 @@ impl Viewer {
         }
     }
 
+    /// Puts the camera where [`Viewer::view`] found it.
     pub fn set_view(&mut self, view: View) {
         self.orbit = (view.yaw, view.pitch, view.distance);
         self.camera.target = view.target;

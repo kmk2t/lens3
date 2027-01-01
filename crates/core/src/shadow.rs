@@ -14,12 +14,14 @@ const BORDER: f32 = 4.0;
 /// A lower sun would throw them too far over the floor.
 const LOWEST_SUN: f32 = 0.02;
 
+/// Shadows of the first sun, on the model and on a floor. Set them with `Viewer::set_shadows`.
 #[derive(Clone, Copy)]
 pub struct Shadows {
     /// How much of the sun they take away on the model, from 0 to 1
     pub strength: f32,
     /// How wide the soft edge is, as a share of the size of the model
     pub blur: f32,
+    /// What the shadow falls on below the model
     pub floor: Option<Floor>,
 }
 
@@ -28,6 +30,7 @@ pub struct Shadows {
 pub struct Floor {
     /// Its height. Without one, it is under the model.
     pub y: Option<f32>,
+    /// From 0 to 1
     pub opacity: f32,
     /// Of the shadow, in sRGB
     pub color: Vec3,

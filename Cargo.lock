@@ -1280,6 +1280,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "miru3d-readme"
+version = "0.0.0"
+dependencies = [
+ "miru3d-import-mesh",
+]
+
+[[package]]
 name = "miru3d-scene-writer"
 version = "0.0.0"
 dependencies = [

@@ -14,7 +14,9 @@ pub const MAX_PANELS: usize = 8;
 /// It glows, and faces the middle of the room.
 #[derive(Clone, Copy)]
 pub struct Panel {
+    /// Linear, and it can be brighter than 1
     pub color: Vec3,
+    /// The middle of the panel, seen from the middle of the room
     pub at: Vec3,
     /// Width and height
     pub size: [f32; 2],
@@ -24,16 +26,21 @@ pub struct Panel {
 pub struct Room {
     /// Of the walls, which are far away
     pub color: Vec3,
+    /// The panels that glow, up to 8 of them
     pub panels: Vec<Panel>,
+    /// How strongly the room lights and mirrors. 1 is as it is.
     pub intensity: f32,
 }
 
 /// An image of all around, as a Radiance file stores it
 pub struct Picture<'a> {
+    /// In pixels
     pub width: u32,
+    /// In pixels
     pub height: u32,
     /// 4 bytes for every pixel, from the top: the last one is an exponent for all three
     pub rgbe: &'a [u8],
+    /// How strongly the image lights and mirrors. 1 is as it is.
     pub intensity: f32,
 }
 
@@ -181,6 +188,7 @@ impl Viewer {
         self.has_room()
     }
 
+    /// Whether a room or a picture is around the model
     pub fn has_room(&self) -> bool {
         self.around.cube.is_some()
     }

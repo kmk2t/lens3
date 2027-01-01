@@ -1,4 +1,5 @@
 //! What every importer has in common: two functions, `deps` and `convert`, and the door to JS.
+#![warn(missing_docs)]
 
 use crate::Limits;
 use std::collections::BTreeMap;
@@ -30,6 +31,12 @@ pub enum Code {
 }
 
 impl Code {
+    /// The word for the kind, such as `too-large`. It starts the text of a [`Failure`].
+    ///
+    /// ```
+    /// # use miru3d_glb_writer::Code;
+    /// assert_eq!(Code::TooLarge.as_str(), "too-large");
+    /// ```
     pub fn as_str(self) -> &'static str {
         match self {
             Code::Truncated => "truncated",
@@ -49,36 +56,47 @@ impl Code {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Failure {
+    /// The kind of failure, to act on
     pub code: Code,
+    /// What exactly went wrong, in English
     pub detail: String,
 }
 
 impl Failure {
+    /// A failure of the kind `code`
     pub fn new(code: Code, detail: impl Into<String>) -> Failure {
         let detail = detail.into();
         Failure { code, detail }
     }
+    /// A failure as [`Code::Truncated`]
     pub fn truncated(detail: impl Into<String>) -> Failure {
         Failure::new(Code::Truncated, detail)
     }
+    /// A failure as [`Code::Format`]
     pub fn format(detail: impl Into<String>) -> Failure {
         Failure::new(Code::Format, detail)
     }
+    /// A failure as [`Code::Version`]
     pub fn version(detail: impl Into<String>) -> Failure {
         Failure::new(Code::Version, detail)
     }
+    /// A failure as [`Code::Broken`]
     pub fn broken(detail: impl Into<String>) -> Failure {
         Failure::new(Code::Broken, detail)
     }
+    /// A failure as [`Code::Empty`]
     pub fn empty(detail: impl Into<String>) -> Failure {
         Failure::new(Code::Empty, detail)
     }
+    /// A failure as [`Code::TooLarge`]
     pub fn too_large(detail: impl Into<String>) -> Failure {
         Failure::new(Code::TooLarge, detail)
     }
+    /// A failure as [`Code::Missing`]. `file` is the name of the file that was not given.
     pub fn missing(file: impl Into<String>) -> Failure {
         Failure::new(Code::Missing, file)
     }
+    /// A failure as [`Code::Read`]
     pub fn read(detail: impl Into<String>) -> Failure {
         Failure::new(Code::Read, detail)
     }
@@ -92,6 +110,7 @@ impl fmt::Display for Failure {
 
 impl std::error::Error for Failure {}
 
+/// What an importer made of a model
 #[derive(Default, Debug)]
 pub struct Converted {
     /// Images that are not packed in the model are named in it, by the path from the model. They
@@ -119,6 +138,7 @@ pub fn beside(from: &str, file: &str) -> String {
     }
 }
 
+/// What follows the last `.` of `name`, in lower case. Empty when there is none.
 pub fn extension(name: &str) -> String {
     name.rsplit_once('.')
         .map_or(String::new(), |(_, e)| e.to_ascii_lowercase())
@@ -389,6 +409,7 @@ fn open_plain(path: &std::path::Path) -> std::io::Result<(std::fs::File, u64)> {
 #[macro_export]
 macro_rules! importer {
     ($deps:path, $convert:path) => {
+        #[doc(inline)]
         pub use $crate::{Code, Converted, Failure, Files, Limits};
 
         #[cfg(target_arch = "wasm32")]
@@ -398,6 +419,13 @@ macro_rules! importer {
         /// Reads the model and, as long as `deps` names more, the files that it refers to, and
         /// converts them. `read` gets the names as the model has them, seen from where `main` is
         /// seen from (`tex/a.png`, `mat/../a.png`), and gives `None` for a file that is not there.
+        ///
+        /// ```
+        #[doc = concat!("use ", env!("CARGO_CRATE_NAME"), "::{Code, convert_with};")]
+        /// // Here there is no file at all, not even the model "a".
+        /// let missing = convert_with("a", |_name| None);
+        /// assert_eq!(missing.unwrap_err().code, Code::Read);
+        /// ```
         pub fn convert_with(
             main: &str,
             read: impl FnMut(&str) -> Option<Vec<u8>>,
@@ -408,6 +436,14 @@ macro_rules! importer {
         /// `convert_with` for files from others: it fails as `Code::TooLarge` before it takes
         /// more than `limits` allow. `open` gives something to read from, such as a `File`, and
         /// no more is taken from it than there is room for.
+        ///
+        /// ```
+        #[doc = concat!("use ", env!("CARGO_CRATE_NAME"), "::{Code, Limits, convert_within};")]
+        /// let mut limits = Limits::untrusted();
+        /// limits.files = 0;
+        /// let large = convert_within("a", &limits, |_name| Some(std::io::empty()));
+        /// assert_eq!(large.unwrap_err().code, Code::TooLarge);
+        /// ```
         #[cfg(not(target_arch = "wasm32"))]
         pub fn convert_within<R: std::io::Read>(
             main: &str,
@@ -426,6 +462,12 @@ macro_rules! importer {
         /// If the importer panics, that is a `Code::Broken` failure, unless it was built with
         /// `panic = "abort"`. The first call puts a panic hook in front of the one that is there,
         /// so that such a panic is not printed. All others are.
+        ///
+        /// ```
+        #[doc = concat!("use ", env!("CARGO_CRATE_NAME"), "::{Code, convert_file};")]
+        /// let missing = convert_file("no/such/model");
+        /// assert_eq!(missing.unwrap_err().code, Code::Read);
+        /// ```
         #[cfg(not(target_arch = "wasm32"))]
         pub fn convert_file(path: impl AsRef<std::path::Path>) -> Result<Converted, Failure> {
             $crate::convert_file($deps, $convert, path.as_ref(), &Limits::default())
@@ -434,6 +476,12 @@ macro_rules! importer {
         /// `convert_file` for files from others: it fails as `Code::TooLarge` before it takes
         /// more than `limits` allow. With `Limits::untrusted()`, a `path` that is a link out of
         /// its folder fails too.
+        ///
+        /// ```
+        #[doc = concat!("use ", env!("CARGO_CRATE_NAME"), "::{Code, Limits, convert_file_within};")]
+        /// let missing = convert_file_within("no/such/model", &Limits::untrusted());
+        /// assert_eq!(missing.unwrap_err().code, Code::Read);
+        /// ```
         #[cfg(not(target_arch = "wasm32"))]
         pub fn convert_file_within(
             path: impl AsRef<std::path::Path>,
@@ -461,10 +509,12 @@ macro_rules! importer {
         #[cfg(target_arch = "wasm32")]
         #[wasm_bindgen::prelude::wasm_bindgen]
         impl Import {
+            /// Nothing to convert yet
             #[wasm_bindgen(constructor)]
             pub fn new() -> Import {
                 Import::default()
             }
+            /// Adds a file under the name that `deps` gave it.
             pub fn add(&mut self, name: String, bytes: Vec<u8>) {
                 self.files.insert(name, bytes);
             }
@@ -477,12 +527,15 @@ macro_rules! importer {
                     .map_err(|e| wasm_bindgen::prelude::JsError::new(&e.to_string()))?;
                 Ok(std::mem::take(&mut self.done.glb))
             }
+            /// As [`Converted::format`], after `convert`
             pub fn format(&self) -> String {
                 self.done.format.clone()
             }
+            /// As [`Converted::unit`], after `convert`
             pub fn unit(&self) -> bool {
                 self.done.unit
             }
+            /// As [`Converted::skipped`], after `convert`
             pub fn skipped(&self) -> Vec<String> {
                 self.done.skipped.iter().map(|s| s.to_string()).collect()
             }

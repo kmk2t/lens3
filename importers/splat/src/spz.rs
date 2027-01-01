@@ -1,6 +1,6 @@
 //! SPZ: whole numbers instead of floats, all places first, then all opacities, and so on. Up to
 //! version 3 all of it is packed with gzip, and from version 4 each of these lists with zstd.
-//! https://github.com/nianticlabs/spz
+//! <https://github.com/nianticlabs/spz>
 
 use crate::{degree_of, limit, room};
 use miru3d_glb_writer::{Bytes, Failure, unpacked as allowed};

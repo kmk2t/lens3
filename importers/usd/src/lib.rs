@@ -1,5 +1,21 @@
 //! Turns USD into GLB, with its bones, weights, morph targets, animations and materials: the text
 //! (USDA), the binary (USDC) and the package with the images (USDZ).
+//!
+//! [`convert_file`] converts a file and what it refers to. [`convert_with`] takes the files from
+//! anywhere else, and for files from others there are [`convert_file_within`] and
+//! [`convert_within`], with [`Limits`].
+//!
+//! ```
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! # let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/tube.usdz");
+//! // `path` is a USD or USDZ file.
+//! let done = miru3d_import_usd::convert_file(path)?;
+//! assert!(done.glb.starts_with(b"glTF"));
+//! println!("{}: {} bytes of GLB", done.format, done.glb.len());
+//! # Ok(())
+//! # }
+//! ```
+#![warn(missing_docs)]
 
 use baozi_format_usd::UsdImporter;
 use miru3d_glb_writer::importer;
@@ -12,6 +28,7 @@ pub fn deps(name: &str, bytes: &[u8]) -> Vec<String> {
     miru3d_scene_writer::deps(UsdImporter, name, bytes)
 }
 
+/// Turns the model `main` into a GLB. `files` has it and what [`deps`] named, by their names.
 pub fn convert(main: &str, files: &Files) -> Result<Converted, Failure> {
     let bytes = files.get(main).map_or(&[][..], |b| b);
     let packed = bytes.starts_with(b"PK");

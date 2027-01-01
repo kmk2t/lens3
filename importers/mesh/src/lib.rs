@@ -1,5 +1,21 @@
 //! Turns the simple formats, which have surfaces and points but no bones, into GLB: OBJ with its
 //! MTL, STL and PLY.
+//!
+//! [`convert_file`] converts a file and what it refers to. [`convert_with`] takes the files from
+//! anywhere else, and for files from others there are [`convert_file_within`] and
+//! [`convert_within`], with [`Limits`].
+//!
+//! ```
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! # let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/tube.obj");
+//! // `path` is a OBJ, STL or PLY file.
+//! let done = miru3d_import_mesh::convert_file(path)?;
+//! assert!(done.glb.starts_with(b"glTF"));
+//! println!("{}: {} bytes of GLB", done.format, done.glb.len());
+//! # Ok(())
+//! # }
+//! ```
+#![warn(missing_docs)]
 
 mod obj;
 mod ply;
@@ -17,6 +33,7 @@ pub fn deps(name: &str, bytes: &[u8]) -> Vec<String> {
     }
 }
 
+/// Turns the model `main` into a GLB. `files` has it and what [`deps`] named, by their names.
 pub fn convert(main: &str, files: &Files) -> Result<Converted, Failure> {
     let bytes = files
         .get(main)

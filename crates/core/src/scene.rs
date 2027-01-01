@@ -4,55 +4,78 @@ use glam::{BVec3, Mat4, Quat, Vec3};
 use miru3d_splats::Splats;
 use std::ops::Range;
 
+/// How a surface lets the light through
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Alpha {
+    /// Not at all
     Opaque,
+    /// All or nothing, by [`Material::cutoff`]
     Mask,
+    /// As much as the alpha says
     Blend,
 }
 
 /// An image and how to sample it (a glTF sampler)
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct TexRef {
+    /// An index into [`Scene::images`]
     pub image: usize,
+    /// The magnification filter, as the number of OpenGL
     pub mag: u32,
+    /// The minification filter, as the number of OpenGL
     pub min: u32,
+    /// What happens across past the edge, as the number of OpenGL
     pub wrap_s: u32,
+    /// What happens down past the edge, as the number of OpenGL
     pub wrap_t: u32,
 }
 
 /// A texture on a material, and where it goes
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Map {
+    /// The image
     pub texture: TexRef,
     /// Uses `Geometry::uvs1`
     pub second_uv: bool,
     /// Two columns
     pub matrix: [f32; 4],
+    /// Added after `matrix`
     pub offset: [f32; 2],
 }
 
 impl Map {
+    /// Whether the first UVs are used as they are
     pub fn is_plain(&self) -> bool {
         !self.second_uv && self.matrix == [1.0, 0.0, 0.0, 1.0] && self.offset == [0.0; 2]
     }
 }
 
+/// What a surface looks like, as the metallic-roughness material of glTF and its extensions
 #[derive(Clone, Debug)]
 pub struct Material {
+    /// The name in the file
     pub name: String,
+    /// RGBA, linear
     pub color: [f32; 4],
+    /// From 0 to 1
     pub metalness: f32,
     /// With `specular`, this is the glossiness.
     pub roughness: f32,
     /// The specular color of the older workflow, which has no metalness
     pub specular: Option<[f32; 3]>,
+    /// Light that the surface gives off, linear
     pub emissive: [f32; 3],
+    /// How strong the normal map is
     pub normal_scale: f32,
+    /// How strong the occlusion map is
     pub ao_strength: f32,
+    /// How the alpha is used
     pub alpha: Alpha,
+    /// Below this alpha nothing is drawn, with [`Alpha::Mask`].
     pub cutoff: f32,
+    /// Both sides are seen.
     pub double_sided: bool,
+    /// Shown in its color, without light and shade
     pub unlit: bool,
     /// Color, metalness and roughness (or specular and glossiness), normal, emissive, occlusion,
     /// then of the clear coat its strength, roughness and normal, and of glass how much goes through
@@ -60,12 +83,15 @@ pub struct Material {
     pub maps: [Option<Map>; MAPS],
     /// The strength of the clear coat, its roughness, and the strength of its normal map
     pub coat: [f32; 3],
+    /// The index of refraction
     pub ior: f32,
     /// How much light goes through, the thickness, and 1 / the way after which light has the `tint`
     pub glass: [f32; 3],
+    /// The color that light has after the way of `glass`
     pub tint: [f32; 3],
 }
 
+/// How many maps a material can have
 pub const MAPS: usize = 10;
 
 impl Material {
@@ -103,10 +129,14 @@ impl Default for Material {
     }
 }
 
+/// What the indices of a shape make
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum Mode {
+    /// One point each
     Points,
+    /// A line for every two
     Lines,
+    /// A triangle for every three
     #[default]
     Triangles,
 }
@@ -114,12 +144,16 @@ pub enum Mode {
 /// What a morph target moves, without the vertices that stay
 #[derive(Default)]
 pub struct Target {
+    /// The vertices that move
     pub at: Vec<u32>,
+    /// How far each one of `at` moves
     pub positions: Vec<Vec3>,
+    /// How far each normal of `at` turns
     pub normals: Vec<Vec3>,
 }
 
 impl Target {
+    /// Takes the vertices of `positions` and `normals`, 3 numbers each, that move at all.
     pub fn new(positions: &[f32], normals: &[f32], count: usize) -> Target {
         let (p, n) = (positions.as_chunks::<3>().0, normals.as_chunks::<3>().0);
         let mut out = Target::default();
@@ -139,10 +173,15 @@ impl Target {
 /// `positions` has 3 numbers per vertex. The others may be empty.
 #[derive(Default)]
 pub struct Geometry {
+    /// What the indices make
     pub mode: Mode,
+    /// 3 numbers per vertex
     pub positions: Vec<f32>,
+    /// 3 numbers per vertex
     pub normals: Vec<f32>,
+    /// 2 numbers per vertex
     pub uvs: Vec<f32>,
+    /// A second set of UVs
     pub uvs1: Vec<f32>,
     /// RGBA (linear)
     pub colors: Vec<f32>,
@@ -150,7 +189,9 @@ pub struct Geometry {
     pub joints: Vec<f32>,
     /// 4 per vertex, which add up to 1
     pub weights: Vec<f32>,
+    /// Vertices: 3 for every triangle, 2 for every line, 1 for every point
     pub indices: Vec<u32>,
+    /// The morph targets
     pub targets: Vec<Target>,
 }
 
@@ -167,6 +208,7 @@ impl Geometry {
         ]
     }
 
+    /// How many bytes the numbers take
     pub fn bytes(&mut self) -> usize {
         let targets: usize = self.targets.iter().map(|t| t.at.len() * 28).sum();
         let arrays: usize = self.arrays().iter().map(|(v, _)| v.len() * 4).sum();
@@ -255,40 +297,59 @@ pub fn renumber(indices: &mut [u32]) -> Vec<u32> {
     kept
 }
 
+/// A shape with one material
 pub struct Primitive {
+    /// The shape
     pub geometry: Geometry,
+    /// An index into [`Scene::materials`]. Without one, [`Material::default`] is used.
     pub material: Option<usize>,
 }
 
+/// The shapes that a node shows together
 pub struct Mesh {
+    /// Indices into [`Scene::primitives`]
     pub primitives: Range<usize>,
     /// Of the morph targets
     pub weights: Vec<f32>,
 }
 
+/// An image of the file, not decoded
 #[derive(Default)]
 pub struct Image {
+    /// The name in the file
     pub name: String,
+    /// Such as `image/png`
     pub mime: String,
     /// The path of another file. Empty when the image is in `bytes`.
     pub file: String,
+    /// The encoded image, when it is inside the file
     pub bytes: Vec<u8>,
 }
 
+/// Translation, rotation and scale
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Trs {
+    /// Along the three axes
     pub translation: Vec3,
+    /// As a quaternion
     pub rotation: Quat,
+    /// Along the three axes
     pub scale: Vec3,
 }
 
+/// A place in the tree of the model
 pub struct Node {
+    /// An index into [`Scene::nodes`]
     pub parent: Option<usize>,
+    /// From the node to its parent
     pub local: Trs,
     /// Instead of `local`
     pub matrix: Option<Mat4>,
+    /// An index into [`Scene::meshes`]
     pub mesh: Option<usize>,
+    /// An index into [`Scene::skins`]
     pub skin: Option<usize>,
+    /// Of the morph targets
     pub weights: Vec<f32>,
     /// It is in the scene.
     pub shown: bool,
@@ -296,29 +357,43 @@ pub struct Node {
     pub moved: Option<Mat4>,
 }
 
+/// The bones that bend a shape
 pub struct Skin {
+    /// Indices into [`Scene::nodes`]
     pub joints: Vec<usize>,
+    /// For each joint, from the shape as it was bound to the joint
     pub inverse: Vec<Mat4>,
 }
 
+/// Which property of a node a [`Track`] changes
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Path {
+    /// [`Trs::translation`]
     Translation,
+    /// [`Trs::rotation`]
     Rotation,
+    /// [`Trs::scale`]
     Scale,
+    /// The weights of the morph targets
     Weights,
 }
 
+/// How the values between two keys are found
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Curve {
+    /// The one before stays.
     Step,
+    /// A straight way from one to the next
     Linear,
+    /// A cubic spline with tangents, as in glTF
     Cubic,
 }
 
 /// How one property of one node changes over time
 pub struct Track {
+    /// An index into [`Scene::nodes`]
     pub node: usize,
+    /// What it changes
     pub path: Path,
     curve: Curve,
     times: Vec<f32>,
@@ -353,6 +428,7 @@ impl Track {
         })
     }
 
+    /// The time of the last key, in seconds
     pub fn end(&self) -> f32 {
         self.times.iter().copied().fold(0.0, f32::max)
     }
@@ -394,6 +470,7 @@ impl Track {
     }
 }
 
+/// `q` with length 1, or no rotation when it has no length
 pub fn unit(q: Quat) -> Quat {
     if q.length_squared() > 1e-12 {
         q.normalize()
@@ -402,11 +479,14 @@ pub fn unit(q: Quat) -> Quat {
     }
 }
 
+/// Tracks that play together
 #[derive(Default)]
 pub struct Animation {
+    /// The name in the file
     pub name: String,
     /// In seconds
     pub duration: f32,
+    /// What changes
     pub tracks: Vec<Track>,
 }
 
@@ -418,17 +498,42 @@ pub struct Pose {
     pub weights: Vec<Vec<f32>>,
 }
 
+/// A model in memory. [`gltf::Loader`](crate::gltf::Loader) makes one.
+///
+/// ```
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// # let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/moves.glb"))?;
+/// use miru3d_core::gltf::Loader;
+///
+/// let scene = Loader::new(bytes)?.finish()?;
+/// // The pose of the file, and half a second into the first animation
+/// let still = scene.pose(None);
+/// let moving = scene.pose(Some((0, 0.5)));
+/// assert_eq!(still.world.len(), moving.world.len());
+/// let (min, max) = scene.bounds(&still);
+/// assert!(min.cmple(max).all());
+/// # Ok(())
+/// # }
+/// ```
 #[derive(Default)]
 pub struct Scene {
+    /// What the file is, such as `GLB` or `VRM 1.0`
     pub format: &'static str,
+    /// The shapes
     pub primitives: Vec<Primitive>,
+    /// Groups of `primitives`
     pub meshes: Vec<Mesh>,
+    /// What the surfaces look like
     pub materials: Vec<Material>,
+    /// The images, not decoded
     pub images: Vec<Image>,
+    /// The tree of the model
     pub nodes: Vec<Node>,
     /// Indices of `nodes`, parents before their children
     pub order: Vec<usize>,
+    /// The bones of the shapes that bend
     pub skins: Vec<Skin>,
+    /// How the model moves
     pub animations: Vec<Animation>,
     /// What the file has but is not shown
     pub ignored: Vec<String>,
