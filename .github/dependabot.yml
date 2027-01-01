@@ -27,7 +27,6 @@ updates:
       prefix: "deps"
 
   - package-ecosystem: bun
-    # The demo page has packages of its own.
     directories:
       - "/"
       - "/demo"

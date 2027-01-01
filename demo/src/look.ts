@@ -66,7 +66,6 @@ export function optionsOf({ light, shadows, tone, exposure }: Look): ViewerOptio
   };
 }
 
-/** What the importers of miru3d are called, by the end of the name of a file */
 const IMPORTERS: [RegExp, string][] = [
   [/\.(obj|stl|ply)$/i, "mesh"],
   [/\.(splat|spz)$/i, "splat"],
@@ -85,7 +84,6 @@ const IMPORTERS: [RegExp, string][] = [
   [/\.abc$/i, "abc"],
 ];
 
-/** A value as it is written in code. Numbers with the name `color` are colors. */
 function write(value: unknown, indent: string, key = ""): string {
   if (typeof value === "number")
     return key === "color" ? `0x${value.toString(16).padStart(6, "0")}` : `${value}`;

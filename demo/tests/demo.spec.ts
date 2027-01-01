@@ -156,7 +156,6 @@ test("has every sentence in both languages", async ({ page }) => {
   const same = [...lines(await page.locator("main").innerText())].filter((l) => before.has(l));
   expect(same.filter((line) => !names.has(line))).toEqual([]);
 
-  // It is remembered.
   await page.reload();
   await expect(page.locator("h1")).toHaveText(words.ja.heading);
 });

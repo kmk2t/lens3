@@ -69,7 +69,6 @@ const arc = (r, y, radius, from, to, steps = 8) =>
     return [Math.max(r + radius * Math.cos(a), 0), y + radius * Math.sin(a)];
   });
 const QUARTER = TAU / 4;
-/** A disc with round edges, which catch the light */
 const disc = (r, y, height, edge = height / 4) => [
   [
     [0, y],
@@ -87,7 +86,6 @@ const disc = (r, y, height, edge = height / 4) => [
 const ball = (r, across, steps) => lathe([arc(0, 0, r, -QUARTER, QUARTER, steps)], across, 1);
 const torus = (r, thick, across = 96) => lathe([arc(r, 0, thick, -TAU / 2, TAU / 2, 10)], across);
 
-/** A wheel with teeth, flat on the floor */
 function gear(teeth, r, height, hole) {
   const depth = 0.0042;
   const [points, normals, faces] = [[], [], []];

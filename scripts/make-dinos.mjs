@@ -161,7 +161,6 @@ function normalAt(dino, p) {
   };
   return unit([along(0), along(1), along(2)]);
 }
-/** The nearest point on the surface */
 function onSurface(dino, p, times = 14) {
   let q = p;
   for (let i = 0; i < times; i++) q = add(q, normalAt(dino, q), -distance(dino, q) * 0.9);
@@ -172,7 +171,6 @@ function onSurface(dino, p, times = 14) {
 function surface(dino) {
   const low = [-1.1, -0.06, -1.3];
   const n = [1.1, 1.62, 1.1].map((v, i) => Math.ceil((v - low[i]) / CELL) + 1);
-  // The same on both sides of the middle
   low[0] = (-(n[0] - 1) * CELL) / 2;
   const at = (i, j, k) => i + n[0] * (j + n[1] * k);
   const grid = new Float32Array(n[0] * n[1] * n[2]);

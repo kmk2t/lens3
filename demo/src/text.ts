@@ -4,7 +4,6 @@ import type { Closed, ErrorCode } from "miru3d";
 
 export type Language = "en" | "ja";
 
-/** The names of what opens, as in the table of the README */
 export const FORMATS = {
   scenes: ["GLB", "glTF", "VRM", "FBX", "USD", "USDZ", "DAE", "Alembic"],
   shapes: ["OBJ", "STL", "PLY", "3MF", "3DS", "OFF", "AMF", "VRML", "X3D"],

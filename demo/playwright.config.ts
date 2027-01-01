@@ -1,6 +1,5 @@
 import { defineConfig } from "@playwright/test";
 
-// The built page, in a folder of its server as on GitHub Pages
 const port = Number(process.env.MIRU3D_TEST_PORT ?? 5396);
 
 export default defineConfig({

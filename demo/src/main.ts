@@ -60,7 +60,6 @@ let text: Words = words[language];
 
 const look: Look = { light: "day", shadows: true, tone: true, exposure: 1 };
 let viewer: Viewer | undefined;
-/** What is open: one of the samples, or files of the user */
 let open: { name: string; sample?: Sample; files?: ModelFiles; known?: boolean } = {
   ...SAMPLES.dinos,
   sample: "dinos",
@@ -108,8 +107,6 @@ get("#language").onclick = () => {
   setText();
 };
 
-// How the model looks
-
 function showLook() {
   get("#light-note").textContent = text[`${look.light}Note`];
   get("#exposure-row").hidden = !look.tone;
@@ -143,8 +140,6 @@ exposure.oninput = () => {
   look.exposure = exposure.valueAsNumber;
   applyLook();
 };
-
-// The camera
 
 /** The middle of the samples that move, and how far they ever get from it: up, and to the sides */
 const ROOM = {
@@ -228,8 +223,6 @@ new ResizeObserver(() => {
   if (untouched && inRoom(open.sample) && viewer?.info) viewer.setCamera(home());
 }).observe(canvas);
 
-// The animation
-
 function showPlaying() {
   play.ariaLabel = viewer?.playing ? text.pause : text.play;
   play.classList.toggle("playing", viewer?.playing ?? false);
@@ -247,8 +240,6 @@ time.oninput = () => {
   viewer?.pause();
   viewer?.seek(time.valueAsNumber * length);
 };
-
-// Opening models
 
 function showInfo() {
   const info = viewer?.info;
@@ -304,7 +295,6 @@ function explain(name: string, error: unknown, hasModel: boolean) {
   });
 }
 
-/** Files that were not shown yet, because others are missing */
 let waiting: ModelFiles | undefined;
 async function show(next: typeof open) {
   if (!viewer) return;
@@ -375,7 +365,6 @@ for (const button of all("[data-sample]"))
     show({ name: SAMPLES[sample].name, sample });
   };
 
-// A file can be dropped anywhere on the page.
 const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes("Files") ?? false;
 const dropping = (on: boolean) => document.body.classList.toggle("dropping", on);
 addEventListener("dragover", (e) => {
@@ -394,8 +383,6 @@ addEventListener("drop", async (e) => {
   adding = false;
   openFiles(items);
 });
-
-// Copying
 
 for (const button of all("[data-copy]"))
   button.onclick = async () => {
