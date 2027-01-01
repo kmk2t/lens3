@@ -1,12 +1,10 @@
 // Builds the WASM modules into packages/viewer/pkg:  node scripts/build-wasm.mjs
 // With --light they are ready much sooner and are larger, which is enough for the tests.
-// With --no-cad it leaves out the CAD formats, as the package for npm does.
 // With --clippy it checks them instead.
 import { execFile, execFileSync } from "node:child_process";
-import { statSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { cad, importers } from "./importers.mjs";
+import { importers } from "./importers.mjs";
 import { releaseEnv } from "./release-env.mjs";
 
 const root = join(import.meta.dirname, "..");
@@ -18,8 +16,7 @@ const start = async (cmd, args) => {
 };
 const ask = (args) => execFileSync("rustc", args, { cwd: root, encoding: "utf8" });
 const target = "wasm32-unknown-unknown";
-const formats = process.argv.includes("--no-cad") ? importers : [...importers, ...cad];
-const modules = ["lens3-web", "lens3-draco", ...formats.map((n) => `lens3-import-${n}`)];
+const modules = ["lens3-web", "lens3-draco", ...importers.map((n) => `lens3-import-${n}`)];
 const out = "packages/viewer/pkg";
 
 // ufbx is C. The `ar` of macOS cannot index WASM, so the one that comes with Rust does. There is no
@@ -70,20 +67,11 @@ async function finish(file) {
     ...["-o", wasm, wasm],
   ]);
 }
-// wasm-bindgen takes about 70 times the size of a module in memory, 9 GB for the largest light one. So
-// many go at once as fit in 12 GB. wasm-opt uses all cores by itself, so those go one by one.
-const room = light ? 165 * 2 ** 20 : 0;
-const busy = new Set();
-let used = 0;
+// wasm-opt uses all cores by itself, so the modules that it runs on go one by one.
+const jobs = [];
 for (const name of modules) {
-  const file = name.replaceAll("-", "_");
-  const { size } = statSync(join(root, built(file)));
-  while (busy.size > 0 && used + size > room) await Promise.race(busy);
-  used += size;
-  const job = finish(file).finally(() => {
-    used -= size;
-    busy.delete(job);
-  });
-  busy.add(job);
+  const job = finish(name.replaceAll("-", "_"));
+  jobs.push(job);
+  if (!light) await job;
 }
-await Promise.all(busy);
+await Promise.all(jobs);

@@ -103,8 +103,6 @@ pub struct Converted {
     pub unit: bool,
     /// What is in the file but is not shown. The names are those of `Skipped` in packages/viewer.
     pub skipped: Vec<&'static str>,
-    /// How many surfaces could not be read. JS gets it in `skipped`, as `faces:12`.
-    pub unread_faces: usize,
 }
 
 /// `file`, which `from` refers to, as seen from the main file. Paths of another computer (`C:\…`,
@@ -291,7 +289,6 @@ fn caught<T>(run: impl FnOnce() -> T) -> Result<T, Failure> {
         });
     }
     let before = QUIET.replace(true);
-    // What the importers keep outside of the call is dropped with the limits.
     let done = catch_unwind(AssertUnwindSafe(run));
     QUIET.set(before);
     done.map_err(|why| {
@@ -483,9 +480,7 @@ macro_rules! importer {
                 self.done.unit
             }
             pub fn skipped(&self) -> Vec<String> {
-                let names = self.done.skipped.iter().map(|s| s.to_string());
-                let faces = Some(self.done.unread_faces).filter(|n| *n > 0);
-                names.chain(faces.map(|n| format!("faces:{n}"))).collect()
+                self.done.skipped.iter().map(|s| s.to_string()).collect()
             }
         }
     };

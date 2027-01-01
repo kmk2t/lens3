@@ -22,8 +22,7 @@ env:
   CARGO_INCREMENTAL: "0"
   CARGO_PROFILE_DEV_DEBUG: "0"
 
-# Each job compiles the crates in a way of its own, so they do it at the same time. One of the CAD crates needs
-# about 5 GB of memory to compile, too much for the runners with a Mac: those have only what needs one.
+# Each job compiles the crates in a way of its own, so they do it at the same time.
 # A pull request starts with the caches that cache.yml saved on main. The crates of this repository are compiled
 # again each time, so they are left out of the caches.
 #

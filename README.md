@@ -10,8 +10,8 @@ and check its size, triangles, bones, animations and textures before you put it 
   shows a GLB is less than 170 KB with gzip.
 - **Private.** The files are never uploaded. The page opens them itself and talks to no server.
 - **More loads on demand.** Draco, KTX2, FBX, USD, DAE, 3MF, BVH, VOX, 3DS, MMD, PCD with XYZ, OFF,
-  AMF, VRML with X3D, Alembic, Gaussian splats, every CAD format and the group of OBJ, STL and PLY
-  have parts of their own. They are fetched only when you open such a file.
+  AMF, VRML with X3D, Alembic, Gaussian splats and the group of OBJ, STL and PLY have parts of their
+  own. They are fetched only when you open such a file.
 
 ## What it opens
 
@@ -22,7 +22,6 @@ and check its size, triangles, bones, animations and textures before you put it 
 | USD, USDZ      | Skins, morph targets, animations, materials, images, references                                                          | In meters with Y up, whatever the file uses     |
 | DAE            | Skins, morph targets, animations, colors and images                                                                      | In meters with Y up, whatever the file uses     |
 | 3MF            | Parts put together, with their colors and images                                                                         | In meters, turned from Z up to Y up             |
-| CAD            | See the next table                                                                                                       | In meters, turned from Z up to Y up             |
 | BVH            | The bones as lines, and how they move                                                                                    | No unit. Y up                                   |
 | VOX            | The scene of MagicaVoxel: models put together, metal, glass, light                                                       | No unit: a voxel is 1. Turned from Z up to Y up |
 | 3DS            | Shapes with colors, images and smooth groups                                                                             | No unit. Turned from Z up to Y up               |
@@ -50,25 +49,6 @@ Before it starts Blender, the app checks that the Blender Foundation signed it. 
 such as a Blender that you built yourself, it shows where that is and asks, once until the app ends.
 There is no limit for the time, as a large scene can take long: "Cancel" ends Blender.
 
-CAD files hold exact surfaces, which lens3 cuts into triangles: finely for a small model, coarser for
-one with thousands of faces. Assemblies are put together, with the colors of bodies and faces.
-
-| Program             | Files                     | Tried with                                                     |
-| ------------------- | ------------------------- | -------------------------------------------------------------- |
-| Any (STEP)          | `.step`, `.stp`           | An assembly with colors                                        |
-| Any (IGES)          | `.iges`, `.igs`           | A part of three solids with colors                             |
-| Rhino               | `.3dm`                    | A part of three solids with colors, not written by Rhino       |
-| FreeCAD             | `.FCStd`                  | An assembly with colors, not written by FreeCAD                |
-| Open CASCADE (BREP) | `.brep`, `.brp`           | One solid. There are no colors in the file                     |
-| SolidWorks          | `.sldprt`, `.sldasm`      | A part of three solids with colors, not written by SolidWorks  |
-| Fusion              | `.f3d`, `.f3z`            | A part of three solids with colors, not written by Fusion      |
-| NX                  | `.prt`                    | A part of three solids with colors, not written by NX          |
-| Solid Edge          | `.par`, `.psm`, `.asm`    | The same, not written by Solid Edge. Colors are not shown      |
-| Inventor            | `.ipt`, `.iam`            | No real file yet, only damaged ones. It may not work           |
-| CATIA V5            | `.CATPart`, `.CATProduct` | No real file yet, only damaged ones. It may not work           |
-| Creo                | `.prt`, `.asm`            | No real file yet, only damaged ones. Surfaces may be missing   |
-| SketchUp            | `.skp`                    | Does not open: cadmpeg reads no shapes from it. Use GLB or DAE |
-
 Not shown:
 
 - **VRM:** its toon look, expressions and physics.
@@ -84,11 +64,6 @@ Not shown:
   follows its four strongest bones.
 - **3MF:** mixes of several materials. A file that needs an extension for slices or lattices does
   not open.
-- **CAD:** sketches, dimensions, curves on their own, hidden parts, images on the surface, the
-  colors of Solid Edge, and the history of how a part was made. When surfaces cannot be read, the
-  panel says how many. The formats of SolidWorks, Fusion, NX, Solid Edge, Inventor, CATIA and Creo
-  are not public, so parts of a file can be missing: a STEP file from the same program is the safer
-  choice. An assembly needs the files of its parts next to it.
 - **BVH:** there is no body in the file, only bones.
 - **VOX:** animations (the first step is shown), hidden models and layers, clouds, and materials of
   files from before 2018. Light parts are bright, but light up nothing around them.
@@ -153,8 +128,7 @@ open -a "$PWD/target/lens3.app" .artifacts/models/crate/crate.obj
 
 You can also drop files or a folder on the window, press ⌘O, or use "Open With" in the Finder.
 lens3 does not make itself the default app for any file type; macOS picks it on its own only for a
-type that no other app opens, such as VRM. The app is about 90 MB: it holds the readers of the CAD
-formats packed, and unpacks the one that a file needs. The app is signed only for the
+type that no other app opens, such as VRM. The app is about 7 MB, and is signed only for the
 machine it was built on.
 
 When you export over the open file, the Mac app shows the new version and keeps the view, the
@@ -205,7 +179,7 @@ What a save keeps:
   Images and animations stay as they are. A VRM stays a VRM. Only an image that was found by its
   name in another place, and that nothing in the model uses, is not put into the GLB.
 - **Of any other format:** what lens3 shows. The panel names what does not get into the GLB, such as
-  lights, or the dimensions and the steps of a CAD file.
+  lights.
 - What the file says about itself stays in it as well, such as the name of its author and paths on
   their computer. Look at that before you pass a file on.
 - A GLB is in meters. For a format without a unit, such as STL, lens3 asks once what its numbers
@@ -219,7 +193,6 @@ The viewer works without the app, as the package [`lens3`](https://www.npmjs.com
 npm install lens3
 ```
 
-It has everything except the CAD formats, which would make it about 50 times as large.
 [CHANGELOG.md](CHANGELOG.md) has what changed in each version.
 
 ```js
@@ -240,14 +213,11 @@ import mesh from "lens3/importers/mesh"; // OBJ, STL and PLY
 const viewer = await createViewer(canvas, { importers: [mesh, fbx] });
 ```
 
-`lens3/importers/all` is the list of all of them. The others are `3dm`, `3ds`, `3mf`, `abc`, `amf`,
-`bvh`, `catia`, `creo`, `dae`, `freecad` (FCStd and BREP), `fusion`, `iges`, `inventor`, `mmd` (PMX and PMD), `nx`,
-`off`, `points` (PCD and XYZ), `solidedge`, `solidworks`, `splat` (SPLAT, SPZ, and PLY with splats),
-`step`, `usd`, `vox` and `x3d` (VRML and X3D). A page that mostly shows glTF can leave the list
-out of its first load: `importers: () => import("lens3/importers/all").then((m) => m.default)` is
-called when the first model needs an importer. In the package, there are no `3dm`, `catia`, `creo`,
-`freecad`, `fusion`, `iges`, `inventor`, `nx`, `solidedge`, `solidworks` and `step`, and `all` is the
-list of the others.
+`lens3/importers/all` is the list of all of them. The others are `3ds`, `3mf`, `abc`, `amf`, `bvh`,
+`dae`, `mmd` (PMX and PMD), `off`, `points` (PCD and XYZ), `splat` (SPLAT, SPZ, and PLY with splats),
+`usd`, `vox` and `x3d` (VRML and X3D). A page that mostly shows glTF can leave the list out of its
+first load: `importers: () => import("lens3/importers/all").then((m) => m.default)` is called when
+the first model needs an importer.
 
 A page that shows nothing but plain GLB and glTF can take the viewer from `lens3/glb`. It is the same,
 without the decoders for Draco and KTX2 and without Gaussian splats, so that a bundler does not put
@@ -590,8 +560,6 @@ makes a `Scene` of the files, and `Viewer` draws it. Its `Error` has one of `len
 | `crates/splats`                                                     | Packs splats for the GPU, for `core` and for `importers/splat`                    |
 | `importers/bvh`                                                     | Turns BVH into GLB                                                                |
 | `importers/vox`, `3ds`, `mmd`, `points`, `off`, `amf`, `x3d`, `abc` | Turn VOX, 3DS, PMX, PMD, PCD, XYZ, OFF, AMF, VRML, X3D and Alembic into GLB       |
-| `importers/step` and the other CAD formats                          | Turn CAD files into GLB, with [cadmpeg](https://crates.io/crates/cadmpeg)         |
-| `crates/cad`                                                        | What those share: surfaces become triangles, and parts an assembly                |
 | `fixtures`                                                          | Small models for the tests, made by scripts in `scripts`                          |
 
 The Mac app gives the page its files through its own URL scheme. The page can read only the opened
@@ -601,7 +569,7 @@ model and files in the folder of that model or below it.
 
 `mise exec -- bun run check` runs lint, types, tests, licenses, the build, and the tests in Chromium
 and WebKit. For those, run `mise exec -- bunx playwright install chromium webkit` once. It builds
-the WASM with few optimizations, since the CAD formats take long. `mise exec -- bun run check:size`
+the WASM with few optimizations, which takes less time. `mise exec -- bun run check:size`
 builds it as it is shipped, and checks how much a visitor loads.
 
 `mise exec -- bun run package` makes the package for npm, a `.tgz` in `.artifacts`, and tries it in an
@@ -617,13 +585,13 @@ npm and makes the GitHub Release. A change that users notice gets a line under `
 
 To add a format, make a crate in `importers` with two functions, and export them with `importer!`:
 `deps` names the other files that a file needs, and `convert` turns them into a GLB. Then name it in
-`scripts/importers.mjs`, `packages/viewer/src/importers` (with `all.ts`, or `../cad.ts` for CAD) and
+`scripts/importers.mjs`, `packages/viewer/src/importers` (with `all.ts`) and
 `packages/viewer/src/format.ts`. `FORMATS` in `packages/app/src/text.ts`, `is_model` in
 `apps/desktop/src/server.rs` and `apps/desktop/Info.plist` have the names of the files.
 
 `fixtures/tube.*` is the same model in every format. `scripts/make-tube.py` makes it with Blender,
 and `scripts/make-more-tubes.py` writes the formats that Blender does not.
-`fixtures/bracket.*` is the same for CAD, from `scripts/make-cad.py`. `scripts/make-vox.py` makes
+`scripts/make-bracket.py` makes `fixtures/bracket.glb`, `scripts/make-vox.py` makes
 `fixtures/house.vox`, and `scripts/splats.mjs` writes `fixtures/splats*`.
 
 Dependencies may only have the licenses listed in `license-allowlist.json`. The check covers npm

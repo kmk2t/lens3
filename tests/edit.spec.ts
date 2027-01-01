@@ -860,12 +860,6 @@ test("after the WASM stopped, nothing is offered that cannot be done", async ({ 
   await expect(page).toHaveTitle("● chair.glb – lens3");
 });
 
-test("says what of a CAD file is not part of a GLB", async ({ page }) => {
-  await edit(page, "bracket.step");
-  const text = "Dimensions and the steps of the CAD file are not part of a GLB.";
-  await expect(page.locator("#edit")).toContainText(text);
-});
-
 test("asks before another file takes the place of changes", async ({ page }) => {
   await edit(page);
   await press(page, "Turn 90° Y");

@@ -13,7 +13,7 @@ The first version on npm.
 - **Formats.** GLB, glTF and VRM, with Draco, meshopt, KTX2 and WebP. With their importers from
   `lens3/importers/*`: FBX, USD, DAE, OBJ, STL, PLY, 3MF, 3DS, BVH, VOX, PMX, PMD, PCD, XYZ, OFF, AMF,
   VRML, X3D, Alembic, and Gaussian splats as PLY, SPLAT and SPZ. Each importer is fetched when the
-  first file needs it. The CAD formats are not in the package.
+  first file needs it.
 - **Materials.** Metallic-roughness, unlit, the older specular-glossiness, a clear coat
   (`KHR_materials_clearcoat`), as of car paint, and glass (`KHR_materials_transmission`,
   `KHR_materials_volume` and `KHR_materials_ior`). Other glass, see-through surfaces and Gaussian splats

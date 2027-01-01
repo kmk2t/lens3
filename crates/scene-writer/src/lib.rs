@@ -89,7 +89,6 @@ pub fn convert(
         format: about.format,
         unit: scene.space.unit_scale_to_meters.is_some(),
         skipped,
-        unread_faces: 0,
     })
 }
 

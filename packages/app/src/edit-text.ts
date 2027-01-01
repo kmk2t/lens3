@@ -36,7 +36,6 @@ export interface EditWords {
   allParts: (count: number) => string;
   kept: string;
   dropped: string;
-  noSteps: string;
   /** Before the names of files that were not where the model says: what a save has, and has not */
   elsewhere: string;
   leftOut: string;
@@ -91,7 +90,6 @@ const en: EditWords = {
   allParts: (count) => `All ${count} with this material`,
   kept: "Not shown, but kept when you save:",
   dropped: "Not part of the GLB:",
-  noSteps: "Dimensions and the steps of the CAD file are not part of a GLB.",
   elsewhere: "Found in another place, and saved with the model:",
   leftOut: "Found in another place, and not saved, because nothing uses it:",
   unsaved: "Save your changes?",
@@ -142,7 +140,6 @@ const ja: EditWords = {
   allParts: (count) => `同じ材質の ${count} 個`,
   kept: "表示していないもの（保存すると残ります）:",
   dropped: "GLB に入らないもの:",
-  noSteps: "寸法や作った手順は GLB に入りません。",
   elsewhere: "別の場所で見つけたファイル（保存すると入ります）:",
   leftOut: "別の場所で見つけたファイル（使われていないので、保存に入りません）:",
   unsaved: "変更を保存しますか？",

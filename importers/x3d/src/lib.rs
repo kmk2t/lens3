@@ -79,7 +79,6 @@ pub fn convert(main: &str, files: &Files) -> Result<Converted, Failure> {
         format: tree.format.clone(),
         unit: true,
         skipped: file.skipped,
-        ..Converted::default()
     })
 }
 

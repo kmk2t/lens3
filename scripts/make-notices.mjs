@@ -6,7 +6,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { cad } from "./importers.mjs";
 
 const root = join(import.meta.dirname, "..");
 const cargo = (...args) =>
@@ -51,7 +50,6 @@ function texts(p) {
 }
 
 const forPackage = process.argv.includes("--package");
-const left = new Set(forPackage ? cad.map((n) => `lens3-import-${n}`) : []);
 
 const parts = [];
 const without = [];
@@ -62,7 +60,7 @@ const both = [
     ...crates
       .values()
       .map((p) => p.name)
-      .filter((n) => n.startsWith("lens3-import-") && !left.has(n)),
+      .filter((n) => n.startsWith("lens3-import-")),
   ),
   ...(forPackage ? [] : linked("aarch64-apple-darwin", "lens3-desktop")),
 ];

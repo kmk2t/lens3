@@ -38,18 +38,6 @@ const FORMATS = [
   "VRML",
   "X3D",
   "Alembic",
-  "STEP",
-  "IGES",
-  "3DM",
-  "FCStd",
-  "BREP",
-  "SLDPRT",
-  "F3D",
-  "IPT",
-  "CATPart",
-  "PRT",
-  "PAR",
-  "ASM",
   ...(desktop ? ["BLEND"] : []),
 ];
 
@@ -132,10 +120,6 @@ interface Words {
   waiting: (count: number) => string;
   names: (names: readonly string[]) => string;
   more: (count: number) => string;
-  /** Surfaces that could not be read */
-  faces: (count: number) => string;
-  /** For formats that were never tried with a file of the program */
-  untried: (program: string) => string;
   opened: (name: string) => string;
   errors: Record<ErrorCode, string>;
   closed: Record<Closed, string>;
@@ -144,11 +128,7 @@ interface Words {
   /** The user did not want the Blender that is there. */
   otherBlender: string;
   /** What a file can have that is not shown */
-  parts: Record<
-    | `vrm:${"expressions" | "springs" | "toon" | "constraints"}`
-    | Exclude<Skipped, `faces:${number}`>,
-    string
-  >;
+  parts: Record<`vrm:${"expressions" | "springs" | "toon" | "constraints"}` | Skipped, string>;
 }
 
 const en: Words = {
@@ -232,9 +212,6 @@ const en: Words = {
       : "The shape is in files that are missing",
   names: (names) => names.join(", "),
   more: (count) => `and ${count} more`,
-  faces: (count) => (count === 1 ? "1 surface" : `${count} surfaces`),
-  untried: (program) =>
-    `lens3 was never tried with a real file of ${program}, so parts may be missing or wrong.`,
   opened: (name) => `${name} is open`,
   errors: {
     truncated: "This file ends in the middle. It may not have been copied completely.",
@@ -372,9 +349,6 @@ const ja: Words = {
   waiting: () => "形の入ったファイルが見つかりません",
   names: (names) => names.join("、"),
   more: (count) => `ほか ${count} 個`,
-  faces: (count) => `読めなかった面 ${count} 枚`,
-  untried: (program) =>
-    `${program} の実物のファイルでは確かめていません。欠けや誤りがあるかもしれません。`,
   opened: (name) => `${name} を開きました`,
   errors: {
     truncated: "ファイルが途中で切れています。コピーが終わっていないかもしれません。",

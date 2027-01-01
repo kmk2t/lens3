@@ -393,26 +393,6 @@ fn is_model(path: &Path) -> bool {
             | "x3dz"
             | "x3dvz"
             | "abc"
-            | "step"
-            | "stp"
-            | "iges"
-            | "igs"
-            | "3dm"
-            | "fcstd"
-            | "brep"
-            | "brp"
-            | "sldprt"
-            | "sldasm"
-            | "f3d"
-            | "f3z"
-            | "ipt"
-            | "iam"
-            | "catpart"
-            | "catproduct"
-            | "prt"
-            | "asm"
-            | "par"
-            | "psm"
     )
 }
 
@@ -518,12 +498,6 @@ fn plain(name: &str) -> String {
 }
 
 fn extension(path: &Path) -> String {
-    // Creo counts its versions behind the name, as in `plate.prt.3`.
-    let number = |e: &std::ffi::OsStr| e.as_encoded_bytes().iter().all(u8::is_ascii_digit);
-    let path = match path.extension() {
-        Some(e) if number(e) => Path::new(path.file_stem().unwrap_or_default()),
-        _ => path,
-    };
     path.extension()
         .unwrap_or_default()
         .to_string_lossy()

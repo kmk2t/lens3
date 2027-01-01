@@ -83,7 +83,6 @@ pub fn convert(main: &str, files: &Files) -> Result<Converted, Failure> {
         format: format!("FBX {}.{}", v / 1000, v / 100 % 10),
         unit: true,
         skipped,
-        unread_faces: 0,
     })
 }
 

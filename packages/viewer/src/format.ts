@@ -1,6 +1,5 @@
 /** Formats that an importer turns into glTF */
-export type Importable = Mesh | Cad;
-type Mesh =
+export type Importable =
   | "obj"
   | "stl"
   | "ply"
@@ -23,18 +22,6 @@ type Mesh =
   | "vrml"
   | "x3d"
   | "abc";
-type Cad =
-  | "step"
-  | "iges"
-  | "3dm"
-  | "freecad"
-  | "solidworks"
-  | "fusion"
-  | "inventor"
-  | "catia"
-  | "nx"
-  | "solidedge"
-  | "creo";
 /** Formats that are known, and that lens3 will not open */
 export type Closed = "max" | "maya" | "c4d" | "ifc" | "blend" | "skp";
 export type Format = "gltf" | Importable | Closed;
@@ -53,19 +40,13 @@ const NAMES: Record<string, Format> = {
   ...{ amf: "amf" },
   ...{ wrl: "vrml", wrz: "vrml", vrml: "vrml", x3d: "x3d", x3dv: "x3d", x3dz: "x3d", x3dvz: "x3d" },
   ...{ abc: "abc" },
-  ...{ step: "step", stp: "step", iges: "iges", igs: "iges", "3dm": "3dm" },
-  ...{ fcstd: "freecad", brep: "freecad", brp: "freecad" },
-  ...{ sldprt: "solidworks", sldasm: "solidworks", f3d: "fusion", f3z: "fusion" },
-  ...{ ipt: "inventor", iam: "inventor", catpart: "catia", catproduct: "catia" },
-  // Creo uses the last two as well, and tells so in its first bytes.
-  ...{ par: "solidedge", psm: "solidedge", asm: "solidedge", prt: "nx" },
   ...{ max: "max", ma: "maya", mb: "maya", c4d: "c4d", ifc: "ifc", blend: "blend", skp: "skp" },
 };
 /** The names of files that are models, for finding the one to open among many */
 export const MODEL =
-  /\.(glb|gltf|vrm|obj|stl|ply|fbx|usd[acz]?|dae|3mf|bvh|abc|wrl|wrz|vrml|x3d|x3dv|x3dz|x3dvz|amf|off|pcd|xyz|splat|spz|pmx|pmd|3ds|vox|ste?p|ige?s|3dm|fcstd|bre?p|sld(?:prt|asm)|f3[dz]|ipt|iam|catpart|catproduct|par|psm|(?:prt|asm)(?:\.\d+)?)$/i;
+  /\.(glb|gltf|vrm|obj|stl|ply|fbx|usd[acz]?|dae|3mf|bvh|abc|wrl|wrz|vrml|x3d|x3dv|x3dz|x3dvz|amf|off|pcd|xyz|splat|spz|pmx|pmd|3ds|vox)$/i;
 export const KNOWN =
-  /\.(glb|gltf|vrm|obj|stl|ply|fbx|usd[acz]?|dae|3mf|bvh|abc|wrl|wrz|vrml|x3d|x3dv|x3dz|x3dvz|amf|off|pcd|xyz|splat|spz|pmx|pmd|3ds|vox|ste?p|ige?s|3dm|fcstd|bre?p|sld(?:prt|asm)|f3[dz]|ipt|iam|catpart|catproduct|par|psm|(?:prt|asm)(?:\.\d+)?|max|ma|mb|c4d|ifc|blend|skp)$/i;
+  /\.(glb|gltf|vrm|obj|stl|ply|fbx|usd[acz]?|dae|3mf|bvh|abc|wrl|wrz|vrml|x3d|x3dv|x3dz|x3dvz|amf|off|pcd|xyz|splat|spz|pmx|pmd|3ds|vox|max|ma|mb|c4d|ifc|blend|skp)$/i;
 
 /** What a file is: by its first bytes, and by its name only when they do not tell. */
 export function detect(name: string, bytes: Uint8Array): Format | undefined {
@@ -100,25 +81,15 @@ export function detect(name: string, bytes: Uint8Array): Format | undefined {
     if (/\.amf$/i.test(first)) return "amf";
     if (/\.x3dv?$/i.test(first)) return "x3d";
     if (/3D\/[^\0]*\.model/i.test(start)) return "3mf";
-    if (start.startsWith("Document.xml", 30)) return "freecad";
   }
   if (start.startsWith("BLENDER")) return "blend";
   if (start.startsWith("//Maya ASCII") || /^FOR[48].{4,12}Maya/s.test(start)) return "maya";
   if (start.startsWith("QC4DC4D6") || start.startsWith("MC4DC4D6")) return "c4d";
-  // An IFC is written like a STEP file, and tells in its head what it is.
-  if (start.startsWith("ISO-10303-21"))
-    return /FILE_SCHEMA\s*\(\s*\(\s*'IFC/i.test(start) ? "ifc" : "step";
-  if (start.startsWith("3D Geometry File Format")) return "3dm";
-  // Every line of an IGES has 80 columns, and those of its head end in S and a number.
-  if (/^[^\r\n]{72}S {0,6}0*1\s/.test(start)) return "iges";
-  if (/^\s*(DBRep_DrawableShape\s+)?(Open )?CASCADE Topology V/.test(start)) return "freecad";
-  if (start.startsWith("V5_CFV2")) return "catia";
-  if (start.startsWith("#UGC:")) return "creo";
-  if (start.startsWith("SPLMSSTR")) return "nx";
+  if (start.startsWith("ISO-10303-21") && /FILE_SCHEMA\s*\(\s*\(\s*'IFC/i.test(start)) return "ifc";
   if (/^(ï»¿)?\s*\{/.test(start)) return "gltf";
   if (/^\s*solid\b/i.test(start) && /^\s*(facet|endsolid)\b/im.test(start)) return "stl";
-  // Creo counts its versions behind the name, and Blender its older copies.
-  const end = /\.([^.]+)(\.\d+)?$/.exec(name)?.[1]?.toLowerCase() ?? "";
+  // Blender counts its older copies behind the name.
+  const end = /\.([^.]+)$/.exec(name)?.[1]?.toLowerCase() ?? "";
   return NAMES[end.replace(/^blend\d+$/, "blend")];
 }
 

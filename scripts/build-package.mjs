@@ -1,6 +1,6 @@
 // Makes the package for npm from packages/viewer and the WASM in its pkg:  node scripts/build-package.mjs
-// It is written to .artifacts, and has everything except the CAD formats. With --light it takes the
-// large WASM of build-wasm.mjs --light, and is written to .artifacts/light: that is only for the tests.
+// It is written to .artifacts. With --light it takes the large WASM of build-wasm.mjs --light, and is
+// written to .artifacts/light: that is only for the tests.
 import { execFileSync } from "node:child_process";
 import {
   copyFileSync,
@@ -9,12 +9,11 @@ import {
   globSync,
   mkdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { basename, join, relative } from "node:path";
-import { cad, importers } from "./importers.mjs";
+import { importers } from "./importers.mjs";
 
 const MAX_PACKED_BYTES = 4_000_000;
 
@@ -34,11 +33,6 @@ rmSync(dist, { recursive: true, force: true });
 execFileSync(join(root, "node_modules/.bin/tsc"), ["-p", join(viewer, "tsconfig.package.json")], {
   stdio: "inherit",
 });
-
-for (const name of cad) {
-  for (const file of globSync(`importers/${name}.*`, { cwd: js })) rmSync(join(js, file));
-}
-for (const end of [".js", ".d.ts"]) renameSync(join(js, `no-cad${end}`), join(js, `cad${end}`));
 
 // tsc changes the names of the files in the imports of a script, but not in the URLs of the workers,
 // and not in declarations.
@@ -73,9 +67,7 @@ const packed = JSON.parse(run("npm", args, viewer));
 const { filename, files, size, unpackedSize } = Array.isArray(packed)
   ? packed[0]
   : Object.values(packed)[0];
-const own = new RegExp(`(^|_)(${cad.join("|")})(\\.|_bg\\.)`);
 for (const { path } of files) {
-  if (path.startsWith("dist/") && own.test(basename(path))) fail(`${path} is for CAD`);
   if (/(?<!\.d)\.ts$/.test(path)) fail(`${path} is the source`);
 }
 const mb = (n) => `${(n / 1e6).toFixed(2)} MB`;

@@ -8,7 +8,7 @@
   "scripts": {
     "wasm": "node scripts/build-wasm.mjs",
     "wasm:light": "node scripts/build-wasm.mjs --light",
-    "package": "node scripts/build-wasm.mjs --no-cad && node scripts/build-package.mjs && node scripts/try-package.mjs",
+    "package": "bun run wasm && node scripts/build-package.mjs && node scripts/try-package.mjs",
     "package:light": "node scripts/build-package.mjs --light && node scripts/try-package.mjs --light",
     "dev": "bun run --filter lens3-app dev",
     "build": "bun run --filter lens3-app build",

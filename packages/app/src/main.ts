@@ -246,18 +246,11 @@ function fillNotes(): void {
   } else note("#loading", "", "");
 }
 
-/** The formats of programs whose files were not there to try, by the names in `Info` */
-const UNTRIED: Record<string, string> = { inventor: "Inventor", catia: "CATIA V5", creo: "Creo" };
-
 // The panel
 
 /** What the file has and the page does not show */
 function ignored(info: Info): string {
-  const names = info.ignored.map((name) => {
-    const faces = /^faces:(\d+)$/.exec(name)?.[1];
-    if (faces) return t.faces(Number(faces));
-    return t.parts[name as keyof Words["parts"]] ?? name;
-  });
+  const names = info.ignored.map((name) => t.parts[name as keyof Words["parts"]] ?? name);
   return t.names(names);
 }
 
@@ -314,8 +307,6 @@ function showInfo(): void {
   get("#elsewhere", HTMLElement).textContent = found && `${t.elsewhere}: ${found}`;
   const splats = info.splats > 0;
   get('[data-do="edit"]', HTMLElement).setAttribute("aria-disabled", String(splats));
-  const untried = Object.values(UNTRIED).includes(info.format);
-  get("#untried", HTMLElement).textContent = untried ? t.untried(info.format) : "";
 }
 
 // The animation
@@ -517,9 +508,7 @@ function report(e: unknown, again?: () => void): void {
       : ["broken", "part", "gpu"].includes(error.code)
         ? error.message
         : "";
-  const program = UNTRIED[format ?? ""];
-  const say = (t: Words) =>
-    [t.errors[error.code], ...(program ? [t.untried(program)] : [])].join(" ");
+  const say = (t: Words) => t.errors[error.code];
   const lost = (t: Words) => (editing?.unsaved ? t.unsavedLost : "");
   if (error.code === "crashed") {
     problem = { say, detail: lost, reload: true, stuck: true };

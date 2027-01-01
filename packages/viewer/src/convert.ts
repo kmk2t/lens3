@@ -23,8 +23,6 @@ export type Skipped =
   | "constraints"
   | "curves"
   | "face-colors"
-  /** How many surfaces could not be read */
-  | `faces:${number}`
   | "hidden"
   | "images"
   | "instances"

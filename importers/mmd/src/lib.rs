@@ -127,7 +127,6 @@ pub fn convert(main: &str, files: &Files) -> Result<Converted, Failure> {
         format: model.format,
         unit: false,
         skipped,
-        unread_faces: 0,
     })
 }
 
