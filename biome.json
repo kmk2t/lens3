@@ -16,6 +16,19 @@
           }
         }
       }
+    },
+    {
+      "includes": ["demo/index.html"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noLabelWithoutControl": "off",
+            "useAnchorContent": "off",
+            "useAriaPropsForRole": "off",
+            "useHeadingContent": "off"
+          }
+        }
+      }
     }
   ]
 }

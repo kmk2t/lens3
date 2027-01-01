@@ -27,7 +27,10 @@ updates:
       prefix: "deps"
 
   - package-ecosystem: bun
-    directory: /
+    # The demo page has packages of its own.
+    directories:
+      - "/"
+      - "/demo"
     schedule:
       interval: weekly
       day: monday

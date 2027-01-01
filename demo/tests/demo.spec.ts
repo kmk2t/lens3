@@ -1,0 +1,258 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test as base, expect, type Page } from "@playwright/test";
+import { FORMATS, words } from "../src/text.ts";
+
+const root = join(import.meta.dirname, "../..");
+const fixture = (name: string) => join(root, "fixtures", name);
+
+/** While Playwright takes a picture in WebKit, it adds a style, which the policy of the page refuses. */
+let shooting = false;
+
+// No page may report an error, or ask another server for anything.
+const test = base.extend<{ page: Page }>({
+  page: async ({ page, baseURL }, use) => {
+    const problems: string[] = [];
+    page.on("pageerror", (error) => problems.push(error.message));
+    page.on("console", (m) => {
+      const own = shooting && m.text().startsWith("Refused to apply a stylesheet");
+      if (m.type() === "error" && !own) problems.push(m.text());
+    });
+    page.on("request", (request) => {
+      const url = request.url();
+      if (!/^(blob|data):/.test(url) && !url.startsWith(baseURL ?? "")) problems.push(url);
+    });
+    await use(page);
+    expect(problems).toEqual([]);
+  },
+});
+
+const facts = (page: Page) => page.locator("#facts");
+const note = (page: Page) => page.locator("#note");
+async function start(page: Page) {
+  await page.goto("./");
+  await expect(facts(page)).toContainText("dinos.glb");
+}
+/** What the model looks like, without what is on top of it */
+async function picture(page: Page) {
+  await page.evaluate(() => {
+    for (const e of document.querySelectorAll<HTMLElement>(".stage > :not(canvas)"))
+      e.style.visibility = "hidden";
+  });
+  shooting = true;
+  const image = await page.locator(".stage").screenshot();
+  shooting = false;
+  return image;
+}
+
+test("the first screen has a model that moves, and that turns and comes closer", async ({
+  page,
+}) => {
+  await start(page);
+  const time = page.locator("#time");
+  const before = await time.inputValue();
+  await expect.poll(() => time.inputValue()).not.toBe(before);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+
+  const still = await picture(page);
+  expect(await picture(page)).toEqual(still);
+  const box = await page.locator("#view").boundingBox();
+  if (!box) throw new Error("no canvas");
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 120, y, { steps: 4 });
+  await page.mouse.up();
+  const turned = await picture(page);
+  expect(turned).not.toEqual(still);
+  await page.mouse.wheel(0, -300);
+  await expect.poll(async () => (await picture(page)).equals(turned)).toBe(false);
+});
+
+test("opens a file that is chosen", async ({ page }) => {
+  await start(page);
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Open your file" }).click();
+  await (await chooser).setFiles(fixture("tube.glb"));
+  await expect(facts(page)).toContainText("tube.glb");
+  await expect(note(page)).toBeHidden();
+  await expect(page.locator("#code")).toContainText('viewer.load("tube.glb")');
+});
+
+test("opens a file that is dropped", async ({ page }) => {
+  await start(page);
+  const bytes = readFileSync(fixture("bracket.glb")).toString("base64");
+  const data = await page.evaluateHandle((text) => {
+    const data = new DataTransfer();
+    const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+    data.items.add(new File([bytes], "bracket.glb"));
+    return data;
+  }, bytes);
+  await page.dispatchEvent("body", "dragover", { dataTransfer: data });
+  await expect(page.locator("#drop")).toHaveCSS("opacity", "1");
+  await page.dispatchEvent("body", "drop", { dataTransfer: data });
+  await expect(facts(page)).toContainText("bracket.glb");
+  await expect(page.locator("#drop")).toHaveCSS("opacity", "0");
+});
+
+test("says what is wrong with a file, and keeps the model", async ({ page }) => {
+  await start(page);
+  const open = (name: string, buffer: Buffer) =>
+    page.locator("#files").setInputFiles({ name, mimeType: "", buffer });
+  const glb = readFileSync(fixture("tube.glb"));
+  const { errors, closed, noModel } = words.en;
+
+  await open("half.glb", glb.subarray(0, glb.length / 2));
+  await expect(note(page)).toContainText(`half.glb: ${errors.truncated}`);
+  await open("tube.blend", readFileSync(fixture("tube.blend")));
+  await expect(note(page)).toContainText(`tube.blend: ${closed.blend}`);
+  await open("notes.txt", Buffer.from("no model"));
+  await expect(note(page)).toContainText(`notes.txt: ${noModel}`);
+  await expect(facts(page)).toContainText("dinos.glb");
+
+  await page.getByRole("button", { name: "日本語" }).click();
+  await expect(note(page)).toContainText(`notes.txt: ${words.ja.noModel}`);
+  await page.getByRole("button", { name: words.ja.close }).click();
+  await expect(note(page)).toBeHidden();
+});
+
+test("asks for the other files of a model, and takes them", async ({ page }) => {
+  await start(page);
+  await page.locator("#files").setInputFiles(fixture("tube.obj"));
+  await expect(note(page)).toContainText("tube.mtl");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Add files" }).click();
+  await (await chooser).setFiles([fixture("tube.mtl"), fixture("tube.png")]);
+  await expect(note(page)).toBeHidden();
+  await expect(facts(page)).toContainText("tube.obj");
+});
+
+test("has every sentence in both languages", async ({ page }) => {
+  await start(page);
+  const empty = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("[data-text], [data-label], [data-content]")]
+        .filter((e) =>
+          [
+            e.dataset.text && e.textContent,
+            e.dataset.label && e.ariaLabel,
+            e.dataset.content && e.getAttribute("content"),
+          ].some((text) => text === "" || text === null),
+        )
+        .map((e) => e.outerHTML),
+    );
+  expect(await empty()).toEqual([]);
+  const english = await page.locator("main").innerText();
+
+  await page.getByRole("button", { name: "日本語" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "ja");
+  await expect(page.locator("h1")).toHaveText(words.ja.heading);
+  expect(await empty()).toEqual([]);
+  // What is the same in both: names, numbers and code
+  const code = await page.locator("#code").innerText();
+  const lines = (text: string) => new Set(text.replace(code, "").split("\n").filter(Boolean));
+  const names = new Set<string>([...Object.values(FORMATS).flat(), "npm install miru3d", "1.0"]);
+  const before = lines(english);
+  const same = [...lines(await page.locator("main").innerText())].filter((l) => before.has(l));
+  expect(same.filter((line) => !names.has(line))).toEqual([]);
+
+  // It is remembered.
+  await page.reload();
+  await expect(page.locator("h1")).toHaveText(words.ja.heading);
+});
+
+test.describe("in Japanese", () => {
+  test.use({ locale: "ja-JP" });
+  test("starts in the language of the browser", async ({ page }) => {
+    await start(page);
+    await expect(page.locator("h1")).toHaveText(words.ja.heading);
+    await expect(page).toHaveTitle(words.ja.title);
+  });
+});
+
+test("the switches change the picture and the code", async ({ page }) => {
+  await start(page);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  const code = page.locator("#code");
+  let last = await picture(page);
+  const changed = async () => {
+    await expect.poll(async () => (await picture(page)).equals(last)).toBe(false);
+    last = await picture(page);
+  };
+  await page.getByText("Evening", { exact: true }).click();
+  await expect(code).toContainText("0xffab66");
+  await changed();
+  await page.getByText("Default", { exact: true }).click();
+  await expect(code).not.toContainText("environment");
+  await changed();
+  await page.getByRole("switch", { name: "Shadows" }).click();
+  await expect(code).not.toContainText("shadows");
+  await changed();
+  await page.getByRole("slider", { name: "Exposure" }).fill("1.5");
+  await expect(code).toContainText("exposure: 1.5");
+  await changed();
+  await page.getByRole("switch", { name: "Tone mapping" }).click();
+  await changed();
+  // Nothing is left but the three lines of the heading.
+  expect((await code.innerText()).split("\n").filter(Boolean)).toEqual([
+    'import { createViewer } from "miru3d";',
+    'const viewer = await createViewer(document.querySelector("canvas"));',
+    'await viewer.load("dinos.glb");',
+  ]);
+});
+
+test("opens the other samples", async ({ page }) => {
+  await start(page);
+  for (const [button, file] of [
+    ["House", "house.vox"],
+    ["Knot", "knot.spz"],
+    ["Orrery", "orrery.glb"],
+  ] as const) {
+    await page.getByRole("button", { name: button }).click();
+    await expect(facts(page)).toContainText(file);
+    await expect(note(page)).toBeHidden();
+  }
+  await page.getByRole("button", { name: "Clear coat" }).click();
+  await expect(page.getByRole("button", { name: "Clear coat" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
+test("fits small screens", async ({ page }) => {
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [844, 390],
+    [768, 1024],
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await start(page);
+    const wider = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    expect(wider, `${width}x${height}`).toBeLessThanOrEqual(0);
+    await expect(page.getByRole("button", { name: "Open your file" })).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test("names the formats of the README, and runs the package from npm", () => {
+  const table = readFileSync(join(root, "README.md"), "utf8")
+    .split("## What it opens")[1]
+    ?.split("\n\n")[1];
+  const named = (table ?? "")
+    .split("\n")
+    .slice(2)
+    .map((row) => row.split("|")[1]?.trim() ?? "")
+    // Only the Mac app opens BLEND.
+    .filter((name) => name !== "BLEND")
+    .flatMap((name) => (name === "Gaussian splat" ? ["SPLAT", "SPZ"] : name.split(/, | /)))
+    .filter((name) => name !== "(MMD)");
+  expect(Object.values(FORMATS).flat().sort()).toEqual(named.sort());
+
+  const src = join(import.meta.dirname, "../src");
+  const code = readdirSync(src).filter((name) => name.endsWith(".ts"));
+  for (const name of code)
+    expect(readFileSync(join(src, name), "utf8")).not.toMatch(/from ".*(packages|crates)\//);
+  const lock = readFileSync(join(import.meta.dirname, "../bun.lock"), "utf8");
+  expect(lock).toMatch(/"miru3d": \["miru3d@\d+\.\d+\.\d+", "", /);
+});

@@ -420,6 +420,7 @@ let done = convert_file_within("upload-1/crate.obj", &limits)?;
 | `crates/splats`                                                     | スプラットを GPU 用に詰める。`core` と `importers/splat` が使う               |
 | `importers/bvh`                                                     | BVH を GLB に変える                                                           |
 | `importers/vox`・`3ds`・`mmd`・`points`・`off`・`amf`・`x3d`・`abc` | VOX・3DS・PMX・PMD・PCD・XYZ・OFF・AMF・VRML・X3D・Alembic を GLB に変える    |
+| `demo`                                                              | デモのページ。npm の miru3d を使う                                            |
 | `fixtures`                                                          | テスト用の小さなモデル。`scripts` のスクリプトが作る                          |
 
 Mac アプリは、専用の URL でページにファイルを渡します。ページが読めるのは、開いたモデルと、同じフォルダとその下のファイルだけです。

@@ -1,0 +1,50 @@
+# Puts the demo page on GitHub Pages: https://kmk2t.github.io/miru3d/
+# Only by hand, since the page shows a version of the package that is on npm already, and not what is on main.
+name: Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  # On a Mac, since the browsers draw with its GPU.
+  build:
+    name: build and test the page
+    runs-on: macos-26
+    timeout-minutes: 20
+    env:
+      MISE_DISABLE_TOOLS: aqua:WebAssembly/binaryen
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: mise exec -- bun install --cwd demo --frozen-lockfile
+      - run: mise exec -- bunx playwright install chromium webkit
+      # Builds it too
+      - run: mise exec -- bun run demo:test
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: demo/dist
+
+  deploy:
+    name: deploy
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

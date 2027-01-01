@@ -33,9 +33,10 @@ env:
 #   *.md in the root folder, LICENSE                                   none
 #   packages/, tests/, package.json, bun.lock, bunfig.toml,            web
 #     tsconfig.json, playwright.config.ts, THIRD_PARTY_NOTICES
+#   demo/                                                              demo
 #   apps/desktop/, but not its Cargo.toml                              desktop
-#   anything else: crates/, importers/, fixtures/, Cargo.lock, every   web, clippy, clippy-wasm, test, desktop
-#     Cargo.toml, mise.*, scripts/, .github/, a new folder, ...
+#   anything else: crates/, importers/, fixtures/, Cargo.lock, every   web, clippy, clippy-wasm, test, desktop,
+#     Cargo.toml, mise.*, scripts/, .github/, a new folder, ...        demo
 #   the list of the files cannot be read                               the same
 #
 # With files of several rows, the jobs of all these rows run. A run on main skips nothing by files. size and
@@ -186,6 +187,24 @@ jobs:
       - if: steps.setup.outputs.cargo-cache-hit != 'true'
         run: mise exec -- cargo clean --workspace
 
+  # The page uses the package from npm, so nothing of this repository is built for it. Its tests in the browsers
+  # run before it is published, in pages.yml.
+  demo:
+    name: the demo page
+    needs: changes
+    if: ${{ !contains(fromJSON(needs.changes.outputs.skip), 'demo') }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    env:
+      MISE_DISABLE_TOOLS: aqua:WebAssembly/binaryen
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: mise exec -- bun install --cwd demo --frozen-lockfile
+      - run: mise exec -- bun run demo:check
+
   size:
     name: size of what is shipped
     needs: changes
@@ -227,7 +246,7 @@ jobs:
   # The required check of main keeps this name. It always runs: a check that is skipped counts as passed.
   check:
     name: check
-    needs: [changes, quick, web, clippy, clippy-wasm, test, desktop, size, browser]
+    needs: [changes, quick, web, clippy, clippy-wasm, test, desktop, demo, size, browser]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
