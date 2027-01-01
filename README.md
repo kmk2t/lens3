@@ -105,7 +105,7 @@ Inside a glTF:
   splats are not seen through it.
 - Gaussian splats (`KHR_gaussian_splatting`), also together with other shapes
 
-The Mac app and the page light models with the [built-in room](#use-the-viewer-in-a-page) of the
+The Mac app and the page light models with the [built-in room](demo/docs/light-and-shadows.md#a-room-around-the-model) of the
 viewer, so metal mirrors its walls and its glowing panels. They show no shadows. The viewer in a page of your own
 can throw them, and can mirror a room of your own or an image of a place. Metal, glass and clear coats
 never mirror the shapes around them. A part of a file that cannot be shown is named in the panel. For
@@ -193,8 +193,6 @@ The viewer works without the app, as the package [`miru3d`](https://www.npmjs.co
 npm install miru3d
 ```
 
-[CHANGELOG.md](CHANGELOG.md) has what changed in each version.
-
 ```js
 import { createViewer } from "miru3d";
 
@@ -203,283 +201,24 @@ const info = await viewer.load("model.glb");
 console.log(info.triangles, viewer.animations);
 ```
 
-It opens glTF. For the other formats, give it their importers. Each of them is a worker with a
-WebAssembly module of its own, and nothing of it is fetched before the first file that needs it:
+The model turns with the mouse, touch and keys. The rest is in the [docs](https://kmk2t.github.io/miru3d/docs/), and in
+[examples](https://kmk2t.github.io/miru3d/examples/) that run with their code next to them:
 
-```js
-import fbx from "miru3d/importers/fbx";
-import mesh from "miru3d/importers/mesh"; // OBJ, STL and PLY
+- [Getting started](https://kmk2t.github.io/miru3d/docs/), and a smaller viewer for GLB alone
+- [Open files](https://kmk2t.github.io/miru3d/docs/open-files.html): dropped or chosen ones, those that are missing, and limits
+- [Formats](https://kmk2t.github.io/miru3d/docs/formats.html) other than glTF, and their importers
+- [Light and shadows](https://kmk2t.github.io/miru3d/docs/light-and-shadows.html), a room or a photo to mirror, and tone mapping
+- [Camera and controls](https://kmk2t.github.io/miru3d/docs/camera-and-controls.html): the first view, limits and keys
+- [Animation](https://kmk2t.github.io/miru3d/docs/animation.html) with buttons of your own
+- [Edit and save](https://kmk2t.github.io/miru3d/docs/edit.html) a model as a GLB
+- [Errors](https://kmk2t.github.io/miru3d/docs/errors.html) and their codes
+- [CSP and Electron](https://kmk2t.github.io/miru3d/docs/csp-and-electron.html), and the licenses to ship
+- The reference: [`miru3d`](https://kmk2t.github.io/miru3d/docs/reference/miru3d.html), [`miru3d/edit`](https://kmk2t.github.io/miru3d/docs/reference/edit.html),
+  [`miru3d/glb`](https://kmk2t.github.io/miru3d/docs/reference/glb.html) and [`miru3d/importers`](https://kmk2t.github.io/miru3d/docs/reference/importers.html)
 
-const viewer = await createViewer(canvas, { importers: [mesh, fbx] });
-```
+The guides are in [`demo/docs`](demo/docs) too.
 
-`miru3d/importers/all` is the list of all of them. The others are `3ds`, `3mf`, `abc`, `amf`, `bvh`,
-`dae`, `mmd` (PMX and PMD), `off`, `points` (PCD and XYZ), `splat` (SPLAT, SPZ, and PLY with splats),
-`usd`, `vox` and `x3d` (VRML and X3D). A page that mostly shows glTF can leave the list out of its
-first load: `importers: () => import("miru3d/importers/all").then((m) => m.default)` is called when
-the first model needs an importer.
-
-A page that shows nothing but plain GLB and glTF can take the viewer from `miru3d/glb`. It is the same,
-without the decoders for Draco and KTX2 and without Gaussian splats, so that a bundler does not put
-their files (more than 700 KB) next to the page:
-
-```js
-import { createViewer } from "miru3d/glb";
-```
-
-There, a model that needs one of them is a `ViewerError` with the code `part`. With `miru3d`, they are
-fetched only when a model needs them.
-
-`load` takes a URL, the bytes of a file, or the files that a user chose or dropped. With several
-files, it opens the model among them and finds the others by the names that the model has for them:
-
-```js
-import { filesFromDrop, modelFiles, withFiles } from "miru3d";
-
-input.onchange = () => input.files.length && viewer.load(input.files);
-canvas.ondrop = async (e) => {
-  e.preventDefault();
-  // Folders as well, which `e.dataTransfer.files` does not have
-  const model = modelFiles(await filesFromDrop(e.dataTransfer));
-  const info = await viewer.load(model);
-  // info.missing has the names of files that the model wants. To look in more files:
-  // viewer.load(withFiles(model, moreFiles))
-};
-// Bytes and blobs have no name, and some formats are known by their name only.
-await viewer.load(bytes, { name: "scan.xyz" });
-```
-
-A model can name any file next to it, and with `../` any other path of the same server. When that is
-the server of your own page, the browser sends its cookies along. So be careful with models of
-strangers there. Files are not taken from other servers: when the
-server redirects the request for one, it is in `info.missing` and in `info.redirected`. The model
-itself may be redirected.
-
-`info.elsewhere` names the files that were found by their name only, not where the model says. For
-one model, miru3d looks for up to 10,000 names and stops after about 4 GB, or after 512 MB of files
-that it already has under another name. The rest counts as missing.
-
-What goes wrong has a code, so that a page can say it in its own words:
-
-```js
-import { ViewerError } from "miru3d";
-
-try {
-  const info = await viewer.load(url, { signal });
-  status.textContent = info.missing.length ? `Not found: ${info.missing.join(", ")}` : "";
-} catch (e) {
-  // Stopped by the signal, or another model was opened in the meantime
-  if (signal.aborted || e.name === "AbortError") return;
-  if (!(e instanceof ViewerError)) throw e;
-  // truncated, format, version, broken, empty, too-large, missing, part, read, gpu, crashed
-  status.textContent = e.code === "missing" ? `It needs ${e.files.join(", ")}` : sentences[e.code];
-}
-```
-
-When a model cannot be shown, the one before it stays. `viewer.dispose()` gives back the memory and
-the GPU.
-
-The page can decide about the first view, and how far the controls go:
-
-```js
-const home = { yaw: -0.5, pitch: 0.25 };
-const viewer = await createViewer(canvas, {
-  camera: home,
-  controls: {
-    yaw: [-1.2, 1.2],
-    pitch: [0, 1.35],
-    keys: {
-      ArrowLeft: (viewer) => viewer.rotate(0.1, 0), // the other way round
-      ArrowRight: (viewer) => viewer.rotate(-0.1, 0),
-      r: (viewer) => viewer.setCamera(home),
-      " ": false, // Space scrolls the page
-    },
-  },
-});
-// An exact place, for this model only
-const camera = { eye: [0, 1, 4], target: [0, 0.5, 0], fov: 24, near: 0.1, far: 80 };
-await viewer.load("model.glb", { camera });
-```
-
-`camera` is there from the first frame on, also while the images of the model are still loading. It is
-either an exact place, as in `viewer.camera`, or a side to look from with the whole model in view:
-`yaw` 0 is from +Z, the front of a glTF, and `pitch` 0 is level, both in radians. The one of
-`createViewer` is for every model that `load` gets without a `camera` of its own; with `keep: true`, the
-view stays as it is. Without any, `load`
-chooses the side and puts the whole model in view.
-
-`controls` are the mouse, touch and keys: `false` for none, or an object that changes some of it. `yaw`
-and `pitch` are how far they turn the camera, and `viewer.rotate` keeps to that too. `keys` go by the
-`key` of the event; a key with `false` is left to the page. At first, the arrows turn, Shift with the
-arrows moves, `+` and `-` zoom, `f` shows everything, and Space plays and pauses.
-
-An app that has a view of its own around the model can set the rest of it:
-
-```js
-const viewer = await createViewer(canvas, {
-  controls: {
-    zoom: [0.5, 2], // from half the distance to twice as far
-    pan: false, // the model stays in the middle
-    drag: [0.009, 0.007], // radians for each pixel, sideways and up
-  },
-});
-// The first frame has all the images, and the animation where it ends
-await viewer.load("model.glb", { waitForImages: true, autoplay: false, time: 0.9 });
-```
-
-`zoom` counts from where `load`, `setCamera` or `fit` put the camera last. The mouse, touch, the keys and
-`viewer.zoom` keep to it, and with `pan: false` none of them and not `viewer.pan` move the camera
-sideways. `drag` is for the mouse and one finger, and 0.008 without a word.
-
-Without `waitForImages`, the shape is there first, and each image as soon as it is decoded. With it, the
-model before stays until everything is there. That takes more memory for a moment: all the decoded
-images at the same time.
-
-The page decides about the light and the shadows. Without a word about them, a model has a white sky,
-a warm ground, one sun, and no shadows:
-
-```js
-const viewer = await createViewer(canvas, {
-  lights: {
-    sky: { color: 0xffffff, intensity: 1 },
-    ground: { color: 0xd8cfc0, intensity: 0.5 },
-    suns: [
-      { color: 0xfff6ea, intensity: 1.7, from: [-1, 6.6, 1.7] }, // throws the shadows
-      { intensity: 0.9, from: [-2.5, 2.6, 5] },
-    ],
-  },
-  shadows: { blur: 0.02, floor: { y: 0, opacity: 0.13 } },
-});
-// Not every GPU can draw them. The model is shown all the same.
-if (!viewer.castsShadows) canvas.classList.add("flat");
-// Later as well. What is left out gets its default; without an argument, the shadows go away.
-viewer.setLights({ sky: { intensity: 0.4 } });
-viewer.setShadows();
-```
-
-The numbers are those of three.js: `sky` and `ground` are the two colors of its `HemisphereLight`, each
-with an intensity of its own, and a sun is a `DirectionalLight` with its `position` as `from`. There can
-be four suns, and the first one throws the shadows. They fall on the model itself, and on a floor that
-shows nothing else (`floor: false` leaves it out). `strength` is how much of the sun they take away,
-`blur` how wide their soft edge is, as a share of the size of the model. Points, lines, Gaussian splats
-and what is more than half see-through by its alpha throw no shadow, and none falls on splats. Glass
-(`KHR_materials_transmission`) does throw one, as dark as that of any other shape. Shadows are drawn
-anew only when something but the camera moves.
-
-Metal has little to mirror in a sky and a ground. `environment` puts a room around the model, with walls
-in one color and panels that glow. It lights the model softly from all sides and is mirrored by it, and
-is not seen itself:
-
-```js
-const viewer = await createViewer(canvas, { environment: {} });
-// Later as well, and a room of your own
-viewer.setEnvironment({
-  color: 0x9a9a98,
-  panels: [
-    { at: [0, 6, 0], size: [6, 6], intensity: 3 },
-    { at: [-6, 2, 3], size: [2, 5], color: 0xffe2c0, intensity: 2 },
-  ],
-  intensity: 0.9,
-});
-// Without an argument, there is none, as at first.
-viewer.setEnvironment();
-```
-
-`{}` is a room that suits most models. Its light takes the place of the sky and the ground, which then
-shine only when they are written in `lights`, and not on metal, which mirrors the room alone. The suns
-stay as they are. There can be eight panels. Each one faces [0, 0, 0], with its middle `at` a place and
-its width and height as `size`. The room is far away: it looks the same from every place in the model, it
-does not show the model itself in the metal, and its light throws no shadows. `intensity` is
-`environmentIntensity` of three.js. A GPU that cannot draw the room shows the model with the sky and the
-ground.
-
-An image of the page's own can take the place of the room: a Radiance file (`.hdr`, with or without
-compression) of all around, mapped like an equirectangular texture of three.js. miru3d comes with no
-image, and what reads them is loaded only when there is one.
-
-```js
-// A URL, a Blob or the bytes of the file
-await viewer.setEnvironment({ image: "studio.hdr", intensity: 0.8 });
-```
-
-`color` and `panels` are not used then. The image is there when the promise resolves; when
-`setEnvironment` is called again before that, the later call wins, and the earlier promise resolves
-without doing anything, unlike that of `load`, which rejects. When the image cannot be read,
-`setEnvironment` rejects with a `ViewerError` that says why, and the light before stays.
-`createViewer` fails in the same way for an image among its options, so a page that should show the
-model anyway passes it to `setEnvironment` afterwards. `new Viewer` does not wait for the image: it
-starts without one, puts it there when it is read, and sends an `error` event when it cannot be. An image can have at most 8192 × 4096 pixels, and
-must not be wider or higher than the largest texture of the GPU.
-
-What is brighter than white is cut off, and a white surface in the sun has no shades left. Tone mapping
-brings it back, as in three.js:
-
-```js
-const viewer = await createViewer(canvas, { toneMapping: { type: "neutral", exposure: 1.08 } });
-// Later as well. Without an argument, there is none, as at first.
-viewer.setToneMapping({ type: "linear", exposure: 1.5 });
-```
-
-`neutral` is its `NeutralToneMapping`, which leaves most colors as they are, and `linear` its
-`LinearToneMapping`, only the exposure. `exposure` is its `toneMappingExposure`, 1 without a word. It is
-for everything with a material, also when that takes no light. The background, the grid, the shadow on
-the floor and Gaussian splats stay as they are.
-
-All of these options have types with the details.
-
-A page with a Content Security Policy has to allow WebAssembly, the workers, and the requests for the
-`.wasm` files and the models:
-
-```
-script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'
-```
-
-`'wasm-unsafe-eval'` does not allow `eval` of JavaScript. Without `worker-src`, the rule for scripts
-counts. Add the servers of your models to `connect-src`, and `blob:` when you load from such a URL.
-
-An app with a protocol of its own, such as one made with Electron, also has to let `fetch` use it, and to
-send `.wasm` files as `application/wasm`:
-
-```js
-protocol.registerSchemesAsPrivileged([
-  { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } },
-]);
-```
-
-The package has the licenses of the code of others in `NOTICE`. Ship it with your app, together with
-`LICENSE`.
-
-`miru3d/edit` changes the model that a viewer shows. Like the viewer, it has no buttons of its own.
-Here, a click turns a part by 90°:
-
-```js
-import { createViewer } from "miru3d";
-import { startEditor } from "miru3d/edit";
-
-const canvas = document.querySelector("canvas");
-const viewer = await createViewer(canvas);
-await viewer.load("model.glb");
-const editor = await startEditor(viewer);
-canvas.onclick = (e) => {
-  editor.select(editor.pick(e.offsetX, e.offsetY));
-  editor.move({ at: editor.middle, axis: [0, 1, 0], angle: Math.PI / 2 });
-};
-document.querySelector("#undo").onclick = () => editor.undo();
-document.querySelector("#save").onclick = () => {
-  const glb = editor.toGlb();
-  document.querySelector("a[download]").href = URL.createObjectURL(glb);
-  // Once it is written where it belongs: `editor.unsaved` is false until the next edit.
-  editor.markSaved(glb);
-};
-```
-
-`select` takes one part, several, or none for the whole model. There are also `parts`, `toggle`,
-`remove`, `paint`, `preview` for while something is pulled, and the event `change`. `leftOut` names
-the images from `info.elsewhere` that `toGlb` does not save, because nothing uses them. A GLB is in
-meters: for a model without a unit, `toGlb({ metersPerUnit: 0.001 })` says that its numbers are
-millimeters. What cannot be done is an `EditError` with a code: `no-model`, `splats`, `read`,
-`broken`, `no-parts`, `too-large`. An editor is for one model: it is `closed` after another model was shown,
-after another `startEditor`, and after `editor.dispose()`, which shows the model as it was opened.
+[CHANGELOG.md](CHANGELOG.md) has what changed in each version.
 
 ## Use it from Rust
 
@@ -560,7 +299,7 @@ makes a `Scene` of the files, and `Viewer` draws it. Its `Error` has one of `mir
 | `crates/splats`                                                     | Packs splats for the GPU, for `core` and for `importers/splat`                    |
 | `importers/bvh`                                                     | Turns BVH into GLB                                                                |
 | `importers/vox`, `3ds`, `mmd`, `points`, `off`, `amf`, `x3d`, `abc` | Turn VOX, 3DS, PMX, PMD, PCD, XYZ, OFF, AMF, VRML, X3D and Alembic into GLB       |
-| `demo`                                                              | The demo page. It uses miru3d from npm                                            |
+| `demo`                                                              | The site: the first page, the examples and the docs. It uses miru3d from npm      |
 | `fixtures`                                                          | Small models for the tests, made by scripts in `scripts`                          |
 
 The Mac app gives the page its files through its own URL scheme. The page can read only the opened

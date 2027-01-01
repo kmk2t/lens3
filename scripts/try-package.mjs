@@ -1,6 +1,6 @@
 // Tries the package of build-package.mjs as others get it:  node scripts/try-package.mjs [--light]
 // An empty project outside of this repository gets the .tgz and nothing else. The page of tests/package
-// and the examples of the README have to pass tsc there, and Vite has to build the page with its defaults.
+// and the examples of the docs have to pass tsc there, and Vite has to build the page with its defaults.
 // With --serve <port> <port> it then serves the built page at the first, and `vite dev` at the second.
 import { execFileSync } from "node:child_process";
 import {

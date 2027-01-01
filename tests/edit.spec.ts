@@ -1440,14 +1440,14 @@ test.describe("what is saved looks the same", () => {
     }
   });
 
-  test("the example of the README works", async ({ page }) => {
+  test("the example of the guide works", async ({ page }) => {
     // Both have the same one, and the page has it from there.
     const code = (name: string) =>
       readFileSync(join(import.meta.dirname, "..", name), "utf8")
         .split("```")
         .filter((c) => c.includes('"miru3d/edit"'));
-    expect(code("README.md")).toHaveLength(1);
-    expect(code("README.ja.md")).toEqual(code("README.md"));
+    expect(code("demo/docs/edit.md")).toHaveLength(1);
+    expect(code("demo/docs/ja/edit.md")).toEqual(code("demo/docs/edit.md"));
     await page.route("**/model.glb", (route) => route.fulfill({ path: fixture("chair.glb") }));
     // What the page before still loads would fail.
     await page.waitForFunction(() => window.page);
