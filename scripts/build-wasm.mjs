@@ -16,7 +16,8 @@ const start = async (cmd, args) => {
 };
 const ask = (args) => execFileSync("rustc", args, { cwd: root, encoding: "utf8" });
 const target = "wasm32-unknown-unknown";
-const modules = ["miru3d-web", "miru3d-draco", ...importers.map((n) => `miru3d-import-${n}`)];
+const importer = (name) => `miru3d-import-${name}`;
+const modules = ["miru3d-web", "miru3d-draco", ...importers.map(importer)];
 const out = "packages/viewer/pkg";
 
 // ufbx is C. The `ar` of macOS cannot index WASM, so the one that comes with Rust does. There is no
@@ -36,6 +37,9 @@ const env = {
 };
 
 const crates = modules.flatMap((name) => ["-p", name]);
+// These are built for speed. The core is not, because every visitor loads it, and neither are the
+// importers of formats whose files are small.
+const fast = ["miru3d-draco", ...["mesh", "fbx", "usd", "dae", "3mf"].map(importer)];
 if (process.argv.includes("--clippy")) {
   run(
     "cargo",
@@ -45,11 +49,15 @@ if (process.argv.includes("--clippy")) {
   process.exit();
 }
 const light = process.argv.includes("--light");
-const profile = light ? "light" : "release";
-run("cargo", ["build", "-q", "--locked", "--profile", profile, "--target", target, ...crates], env);
-const built = (file) => `target/${target}/${profile}/${file}.wasm`;
-async function finish(file) {
-  await start("wasm-bindgen", ["--target", "web", "--out-dir", out, built(file)]);
+const profileOf = (name) => (light ? "light" : fast.includes(name) ? "fast" : "release");
+for (const profile of light ? ["light"] : ["release", "fast"]) {
+  const own = modules.filter((name) => profileOf(name) === profile).flatMap((name) => ["-p", name]);
+  run("cargo", ["build", "-q", "--locked", "--profile", profile, "--target", target, ...own], env);
+}
+async function finish(name) {
+  const file = name.replaceAll("-", "_");
+  const built = `target/${target}/${profileOf(name)}/${file}.wasm`;
+  await start("wasm-bindgen", ["--target", "web", "--out-dir", out, built]);
   if (light) return;
   // Only features that every browser with WebGL2 and module workers has.
   const features = [
@@ -63,14 +71,14 @@ async function finish(file) {
   ];
   const wasm = `${out}/${file}_bg.wasm`;
   await start("wasm-opt", [
-    ...["-Oz", ...features, "--strip-debug", "--strip-producers"],
+    ...[fast.includes(name) ? "-O3" : "-Oz", ...features, "--strip-debug", "--strip-producers"],
     ...["-o", wasm, wasm],
   ]);
 }
 // wasm-opt uses all cores by itself, so the modules that it runs on go one by one.
 const jobs = [];
 for (const name of modules) {
-  const job = finish(name.replaceAll("-", "_"));
+  const job = finish(name);
   jobs.push(job);
   if (!light) await job;
 }

@@ -10,6 +10,8 @@ pub use bytes::Bytes;
 pub use corners::{Corner, Corners, cross, smooth, unit};
 pub use import::*;
 pub use limits::*;
+#[doc(hidden)]
+pub use miru3d_memory as memory;
 use miru3d_splats::{EXTENSION, Splats, WIDTH};
 
 /// An image on a surface

@@ -3,6 +3,10 @@
 use draco_core::{DecodeLimits, MeshDecoder};
 use wasm_bindgen::prelude::*;
 
+#[cfg(target_arch = "wasm32")]
+#[global_allocator]
+static MEMORY: miru3d_memory::Memory = miru3d_memory::Memory::new();
+
 #[wasm_bindgen]
 pub struct Decoded {
     points: usize,

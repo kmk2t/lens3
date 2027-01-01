@@ -141,6 +141,8 @@ const page = {
 declare global {
   interface Window {
     page: typeof page;
+    /** For a test that counts the images */
+    decoded?: number;
   }
 }
 window.page = page;

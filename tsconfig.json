@@ -25,5 +25,5 @@
     },
     "types": ["node", "vite/client"]
   },
-  "include": ["packages/*/src", "packages/*/*.config.ts", "tests", "*.config.ts"]
+  "include": ["packages/*/src", "packages/*/*.config.ts", "tests", "bench", "*.config.ts"]
 }

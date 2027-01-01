@@ -678,7 +678,7 @@ impl Loader {
             return fail(BROKEN, "the Draco data was not decoded");
         }
         let accessors = self.root.get("accessors");
-        let read = |name: &str, want: usize| -> Res<Vec<f32>> {
+        let read = |name: &str, want: usize, used: Option<&[u32]>| -> Res<Vec<f32>> {
             let Some(at) = p.get("attributes").get(name).index() else {
                 return Ok(vec![]);
             };
@@ -697,10 +697,18 @@ impl Loader {
                     start = start.saturating_add(len);
                 }
             }
-            self.floats(at, want)
+            self.floats_of(at, want, used)
         };
-        let positions = read("POSITION", 3)?;
-        let count = positions.len() / 3;
+        let at = |name: &str| p.get("attributes").get(name).index();
+        let some_used = job.is_none() && p.get("indices").index().is_some();
+        let (mut positions, count) = match at("POSITION") {
+            Some(a) if some_used => (vec![], self.count(a, 3)?),
+            _ => {
+                let all = read("POSITION", 3, None)?;
+                let count = all.len() / 3;
+                (all, count)
+            }
+        };
         if count == 0 {
             return Ok(None);
         }
@@ -727,14 +735,30 @@ impl Loader {
             5 | 6 => 12,
             _ => 0,
         }))?;
-        let (mode, indices) = simple(mode, raw);
+        let (mode, mut indices) = simple(mode, raw);
         if indices.is_empty() {
             return Ok(None);
         }
+        // Some files give every part of a model the vertices of the whole model. To read all of them
+        // for each part takes far longer than the rest.
+        let mut used = None;
+        if some_used {
+            if indices.len() < count {
+                self.ask(renumber_cost(&indices))?;
+                used = Some(renumber(&mut indices));
+            }
+            positions = read("POSITION", 3, used.as_deref())?;
+        }
+        let used = used.as_deref();
+        let kept = used.map_or(count, <[u32]>::len);
         // Only the shape has to be right. Without the others the model is still worth a look.
         let some = |name: &str, want: usize| -> Res<Vec<f32>> {
-            match read(name, want) {
-                Ok(v) if v.len() == count * want => Ok(v),
+            let all = at(name).map(|a| accessors.at(a).get("count").index());
+            if used.is_some() && all != Some(Some(count)) {
+                return Ok(vec![]);
+            }
+            match read(name, want, used) {
+                Ok(v) if v.len() == kept * want => Ok(v),
                 Err(e) if e.code == TOO_LARGE => Err(e),
                 _ => Ok(vec![]),
             }
@@ -758,13 +782,13 @@ impl Loader {
         }
         for t in p.get("targets").items() {
             let read = |name: &str| match t.get(name).index() {
-                Some(a) => self.floats(a, 3),
+                Some(a) => self.floats_of(a, 3, used),
                 None => Ok(vec![]),
             };
             let asked = self.asked.get();
             let (moved, normals) = (read("POSITION")?, read("NORMAL")?);
-            self.ask(count * 28)?;
-            let target = Target::new(&moved, &normals, count);
+            self.ask(kept * 28)?;
+            let target = Target::new(&moved, &normals, kept);
             self.asked.set(asked + target.at.len() * 28);
             g.targets.push(target);
         }
@@ -937,8 +961,23 @@ impl Loader {
         Ok(())
     }
 
+    /// How many elements an accessor has, which must be of `want` numbers each
+    fn count(&self, i: usize, want: usize) -> Res<usize> {
+        let a = self.root.get("accessors").at(i);
+        if parts(a)? != want {
+            return fail(BROKEN, "an accessor has the wrong type");
+        }
+        let kind = a.get("componentType").index().unwrap_or(0);
+        Ok(self.elements(a, want, kind)?.0)
+    }
+
     /// `want` numbers for every element. A color without alpha gets 1.
     fn floats(&self, i: usize, want: usize) -> Res<Vec<f32>> {
+        self.floats_of(i, want, None)
+    }
+
+    /// Like `floats`, but only of the elements in `used`. Those that are not there are 0.
+    fn floats_of(&self, i: usize, want: usize, used: Option<&[u32]>) -> Res<Vec<f32>> {
         let a = self.root.get("accessors").at(i);
         let parts = parts(a)?;
         if parts != want && (want, parts) != (4, 3) {
@@ -947,16 +986,42 @@ impl Loader {
         let kind = a.get("componentType").index().unwrap_or(0);
         let max = scale(a);
         let (count, data) = self.elements(a, parts, kind)?;
+        if let Some(used) = used {
+            self.ask(used.len() * want * 4)?;
+            let mut out = Vec::with_capacity(used.len() * want);
+            if !a.get("sparse").is_null() {
+                let all = self.floats(i, want)?;
+                for at in used {
+                    let v = all
+                        .as_slice()
+                        .get(*at as usize * want..)
+                        .unwrap_or_default();
+                    out.extend((0..want).map(|p| v.get(p).copied().unwrap_or(0.0)));
+                }
+                return Ok(out);
+            }
+            for at in used {
+                let at = *at as usize;
+                match data.filter(|_| at < count) {
+                    Some((data, stride)) => {
+                        let v = &data[at * stride..];
+                        out.extend((0..want).map(|p| match p < parts {
+                            true if max > 1.0 => (number(v, p, kind) / max).max(-1.0),
+                            true => number(v, p, kind),
+                            false => 1.0,
+                        }));
+                    }
+                    None => out.extend((0..want).map(|_| 0.0)),
+                }
+            }
+            return Ok(out);
+        }
         self.ask(count * want * 4)?;
         let mut out = match data {
             // The common layout, copied in one go
-            Some((data, stride)) if kind == 5126 && parts == want && stride == want * 4 => data
-                [..count * stride]
-                .as_chunks()
-                .0
-                .iter()
-                .map(|b| f32::from_le_bytes(*b))
-                .collect(),
+            Some((data, stride)) if kind == 5126 && parts == want && stride == want * 4 => {
+                words(&data[..count * stride])
+            }
             Some((data, stride)) => {
                 let mut out = Vec::with_capacity(count * want);
                 for v in data.chunks(stride).take(count) {
@@ -1067,6 +1132,7 @@ impl Loader {
         let (count, data) = self.elements(a, 1, kind)?;
         self.ask(count * 4)?;
         let mut out: Vec<u32> = match data {
+            Some((d, 4)) if kind == 5125 => words(&d[..count * 4]),
             Some((d, stride)) => (d.chunks(stride).take(count))
                 .map(|v| integer(v, 0, kind))
                 .collect(),
@@ -1082,6 +1148,20 @@ impl Loader {
         }
         Ok(out)
     }
+}
+
+/// The bytes as numbers of 4 bytes, copied in one go
+fn words<T: Copy>(bytes: &[u8]) -> Vec<T> {
+    const { assert!(size_of::<T>() == 4 && cfg!(target_endian = "little")) };
+    let mut out = Vec::with_capacity(bytes.len() / 4);
+    // SAFETY: only used with f32 and u32, for which all bits are numbers. There is room for so many
+    // bytes, and they are written before the length says so.
+    unsafe {
+        let to = out.as_mut_ptr() as *mut u8;
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), to, bytes.len() / 4 * 4);
+        out.set_len(bytes.len() / 4);
+    }
+    out
 }
 
 fn numbers(j: &Json) -> Vec<f32> {

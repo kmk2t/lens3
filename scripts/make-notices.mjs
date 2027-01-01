@@ -76,7 +76,7 @@ parts.push(
   ["Basis Universal transcoder (Apache-2.0), changed as its file says", read(`${basis}/LICENSE`)],
   ["Zstandard, in the Basis Universal transcoder (BSD-3-Clause)", read(`${basis}/ZSTD-LICENSE`)],
   [
-    "meshoptimizer, whose format crates/core/src/meshopt.rs reads (MIT)",
+    "meshoptimizer, whose format crates/meshopt reads (MIT)",
     read(join(root, "node_modules/meshoptimizer/LICENSE.md")),
   ],
 );

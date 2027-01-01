@@ -294,6 +294,8 @@ makes a `Scene` of the files, and `Viewer` draws it. Its `Error` has one of `mir
 | `importers/fbx`                                                     | Turns FBX into GLB, with [ufbx](https://github.com/ufbx/ufbx)                     |
 | `importers/usd`, `dae` and `3mf`                                    | Turn USD, DAE and 3MF into GLB, with [baozi](https://crates.io/crates/baozi-core) |
 | `crates/uri`                                                        | Reads the two kinds of URI in models                                              |
+| `crates/meshopt`                                                    | Unpacks meshopt, for `core`                                                       |
+| `crates/memory`                                                     | How the WebAssembly modules take memory                                           |
 | `crates/scene-writer`                                               | What those three share: a scene of baozi becomes a GLB                            |
 | `crates/packed-text`                                                | Reads text that may be packed, and XML                                            |
 | `crates/splats`                                                     | Packs splats for the GPU, for `core` and for `importers/splat`                    |
@@ -311,6 +313,10 @@ model and files in the folder of that model or below it.
 and WebKit. For those, run `mise exec -- bunx playwright install chromium webkit` once. It builds
 the WASM with few optimizations, which takes less time. `mise exec -- bun run check:size`
 builds it as it is shipped, and checks how much a visitor loads.
+
+`mise exec -- bun run bench` measures how long it takes to open files and to draw a frame, and the
+memory, next to a page that does the same with three.js. [bench](bench/README.md) has the numbers of
+now and how they are measured.
 
 `mise exec -- bun run package` makes the package for npm, a `.tgz` in `.artifacts`, and tries it in an
 empty project outside of this folder: the types, and a page that Vite builds. `npm install <file>` adds

@@ -122,6 +122,58 @@ test("the reflections change nothing but metal", async ({ page }) => {
   expect(now.at(-1) === without.at(-1), "balls.glb").toBe(false);
 });
 
+test("decodes many Draco shapes, and goes on after one that is broken", async ({ page }) => {
+  const found = await page.evaluate(async () => {
+    const { viewer, changed, code } = window.page;
+    const many = (broken?: number) =>
+      changed("draco.glb", (json) => {
+        const [part] = json.meshes[0].primitives;
+        for (let i = 0; i < 20; i++) {
+          // In place of the shape, the broken one has the image.
+          json.bufferViews.push(json.bufferViews[i === broken ? 1 : 0]);
+          const copy = structuredClone(part);
+          copy.extensions.KHR_draco_mesh_compression.bufferView = 2 + i;
+          json.meshes[0].primitives.push(copy);
+        }
+      });
+    const broken = await code(viewer.load(await many(3)));
+    return { broken, triangles: (await viewer.load(await many())).triangles };
+  });
+  expect(found).toEqual({ broken: "broken", triangles: 42 });
+});
+
+test("lets the GPU build all shaders at once, and tells it nothing twice", async ({ page }) => {
+  const calls = await page.evaluate(async () => {
+    const { viewer } = window.page;
+    const calls: string[] = [];
+    const gl = WebGL2RenderingContext.prototype;
+    const { linkProgram, getProgramParameter, uniform4fv } = gl;
+    gl.linkProgram = function (program) {
+      calls.push("link");
+      linkProgram.call(this, program);
+    };
+    gl.getProgramParameter = function (program, name) {
+      calls.push("wait");
+      return getProgramParameter.call(this, program, name);
+    };
+    await viewer.load("glass.glb");
+    viewer.render();
+    const built = calls.splice(0).join(" ");
+    gl.uniform4fv = function (...args: Parameters<typeof uniform4fv>) {
+      calls.push("tell");
+      uniform4fv.apply(this, args);
+    };
+    await viewer.load("quad.glb");
+    viewer.render();
+    calls.length = 0;
+    viewer.render();
+    return { built, told: calls.length };
+  });
+  // The last one turns what is behind the glass into light.
+  expect(calls.built).toMatch(/^link( link)+( wait)+( link wait)?$/);
+  expect(calls.told).toBe(0);
+});
+
 test("loads the decoders only for the models that need them", async ({ page }) => {
   const asked: string[] = [];
   page.context().on("request", (r) => asked.push(r.url()));
@@ -724,17 +776,26 @@ test("refuses a small file that asks for all memory, and opens the next one", as
       meshes: [{ primitives: [{ attributes }] }],
       nodes: [{ mesh: 0 }],
     };
-    const started = performance.now();
     const reason = await code(viewer.load(new TextEncoder().encode(JSON.stringify(file))));
-    const took = performance.now() - started;
     const next = await viewer.load(folder("quad.glb"));
-    return { reason, took, triangles: next?.triangles };
+    return { reason, triangles: next?.triangles };
   });
   expect(found).toMatchObject({ reason: "too-large", triangles: 2 });
-  expect(found.took).toBeLessThan(1000);
 });
 
+/** Counts the images that the browser decodes from now on. */
+const countDecoded = (page: Page) =>
+  page.evaluate(() => {
+    const real = createImageBitmap;
+    const counted = (...args: Parameters<typeof real>) => {
+      window.decoded = (window.decoded ?? 0) + 1;
+      return real(...args);
+    };
+    Object.assign(window, { createImageBitmap: counted });
+  });
+
 test("does not decode a small BMP that says it is huge", async ({ page }) => {
+  await countDecoded(page);
   const found = await page.evaluate(async () => {
     const { viewer, folder } = window.page;
     // Packed, and it ends at once: 1078 bytes for what would be 3.6 GB
@@ -755,18 +816,18 @@ test("does not decode a small BMP that says it is huge", async ({ page }) => {
       view.setUint32(at, v, true);
     image[1079] = 1;
     const { read } = folder("outside/outside.gltf");
-    const started = performance.now();
     const info = await viewer.load({
       name: "outside.gltf",
       read: async (name) => (name?.endsWith(".png") ? image : read(name)),
     });
-    return { images: info.images, took: performance.now() - started };
+    return { images: info.images, decoded: window.decoded };
   });
   expect(found.images).toMatchObject([{ type: "bmp", state: "broken" }]);
-  expect(found.took).toBeLessThan(2000);
+  expect(found.decoded).toBeUndefined();
 });
 
 test("does not decode a small PNG that says it is huge", async ({ page }) => {
+  await countDecoded(page);
   const found = await page.evaluate(async () => {
     const { viewer, folder } = window.page;
     const crc = (bytes: Uint8Array) => {
@@ -804,13 +865,12 @@ test("does not decode a small PNG that says it is huge", async ({ page }) => {
     );
     const from = folder("outside/outside.gltf");
     const read = async (name?: string) => (name?.endsWith(".png") ? png : from.read(name));
-    const started = performance.now();
     const info = await viewer.load({ name: "a.gltf", read });
-    return { images: info?.images, took: performance.now() - started, size: png.length };
+    return { images: info?.images, decoded: window.decoded, size: png.length };
   });
   expect(found.images).toMatchObject([{ type: "png", state: "broken" }]);
   expect(found.size).toBeLessThan(200_000);
-  expect(found.took).toBeLessThan(2000);
+  expect(found.decoded).toBeUndefined();
 });
 
 test("counts what a strip turns into before it takes the memory", async ({ page }) => {

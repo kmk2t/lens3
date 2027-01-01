@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/web", "crates/draco", "crates/glb-writer", "crates/packed-text", "crates/scene-writer", "crates/splats", "crates/uri", "importers/mesh", "importers/fbx", "importers/usd", "importers/dae", "importers/3mf", "importers/bvh", "importers/vox", "importers/3ds", "importers/mmd", "importers/points", "importers/splat", "importers/off", "importers/amf", "importers/x3d", "importers/abc", "apps/desktop"]
+members = ["crates/core", "crates/web", "crates/draco", "crates/glb-writer", "crates/memory", "crates/meshopt", "crates/packed-text", "crates/scene-writer", "crates/splats", "crates/uri", "importers/mesh", "importers/fbx", "importers/usd", "importers/dae", "importers/3mf", "importers/bvh", "importers/vox", "importers/3ds", "importers/mmd", "importers/points", "importers/splat", "importers/off", "importers/amf", "importers/x3d", "importers/abc", "apps/desktop"]
 
 [workspace.package]
 version = "0.0.0"
@@ -24,6 +24,15 @@ opt-level = "s"
 lto = "fat"
 codegen-units = 1
 panic = "abort"
+
+# Small, and it goes through every byte of a model
+[profile.release.package.miru3d-meshopt]
+opt-level = 3
+
+# For the modules that are only loaded for some models, and work on them for long
+[profile.fast]
+inherits = "release"
+opt-level = 3
 
 [profile.light]
 inherits = "release"

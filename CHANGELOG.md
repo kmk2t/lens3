@@ -5,6 +5,12 @@ canvas. While it is 0.x, any version may change how it is called; such a change 
 
 ## Unreleased
 
+- **Faster.** A model with many kinds of material is there in less than half the time, because the GPU
+  builds all shaders at once. Parts that share their vertices, models with many Draco parts, meshopt and
+  FBX open in about half the time or less, and OBJ, STL, PLY, USD, DAE and 3MF in 15 to 40% less.
+  Frames in which morph targets move take about half the time.
+- The Draco and KTX2 decoders run in up to four workers instead of one.
+
 ## [0.0.1]
 
 The first version on npm.

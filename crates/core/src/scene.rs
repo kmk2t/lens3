@@ -179,21 +179,16 @@ impl Geometry {
         if self.indices.len() >= count {
             return;
         }
+        let kept = renumber(&mut self.indices);
         let mut new = vec![u32::MAX; count];
-        let mut kept = vec![];
-        for i in &mut self.indices {
-            let to = &mut new[*i as usize];
-            if *to == u32::MAX {
-                *to = kept.len() as u32;
-                kept.push(*i as usize);
-            }
-            *i = *to;
+        for (to, i) in kept.iter().enumerate() {
+            new[*i as usize] = to as u32;
         }
         for (v, n) in self.arrays() {
             if !v.is_empty() {
                 *v = kept
                     .iter()
-                    .flat_map(|i| &v[i * n..i * n + n])
+                    .flat_map(|i| &v[*i as usize * n..*i as usize * n + n])
                     .copied()
                     .collect();
             }
@@ -217,19 +212,47 @@ impl Geometry {
             if *w == 0.0 {
                 continue;
             }
-            for (k, at) in t.at.iter().enumerate() {
-                let i = *at as usize * 3;
-                for (to, add) in [(&mut p, t.positions[k]), (&mut n, t.normals[k])] {
-                    if let Some(to) = to.get_mut(i..i + 3) {
-                        for (to, add) in to.iter_mut().zip(add.to_array()) {
-                            *to += add * w;
-                        }
+            for (to, by) in [(&mut p, &t.positions), (&mut n, &t.normals)] {
+                let to = to.as_chunks_mut::<3>().0;
+                for (at, by) in t.at.iter().zip(by) {
+                    if let Some([x, y, z]) = to.get_mut(*at as usize) {
+                        *x += by.x * w;
+                        *y += by.y * w;
+                        *z += by.z * w;
                     }
                 }
             }
         }
         (p, n)
     }
+}
+
+fn ends(indices: &[u32]) -> (usize, usize) {
+    let low = indices.iter().min().copied().unwrap_or(0);
+    let high = indices.iter().max().copied().unwrap_or(0);
+    (low as usize, high as usize)
+}
+
+/// The bytes that `renumber` takes
+pub fn renumber_cost(indices: &[u32]) -> usize {
+    let (low, high) = ends(indices);
+    (high - low + 1 + indices.len()) * 4
+}
+
+/// Makes the indices count only the vertices in use, and gives those in their new order.
+pub fn renumber(indices: &mut [u32]) -> Vec<u32> {
+    let (low, high) = ends(indices);
+    let mut new = vec![u32::MAX; high - low + 1];
+    let mut kept = vec![];
+    for i in indices {
+        let to = &mut new[*i as usize - low];
+        if *to == u32::MAX {
+            *to = kept.len() as u32;
+            kept.push(*i);
+        }
+        *i = *to;
+    }
+    kept
 }
 
 pub struct Primitive {

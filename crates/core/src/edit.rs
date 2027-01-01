@@ -243,8 +243,8 @@ impl Viewer {
                 Mark::Pick(id) => id,
                 _ => 255,
             };
-            let id = [id & 255, id >> 8 & 255, id >> 16 & 255].map(|v| v as f32 / 255.0);
-            gl.uniform_3_f32_slice(s.specular.as_ref(), &id);
+            let id = [id & 255, id >> 8 & 255, id >> 16 & 255, 0].map(|v| v as f32 / 255.0);
+            gl.uniform_4_f32_slice(s.specular.as_ref(), &id);
             gl.uniform_1_i32(
                 s.first_joint.as_ref(),
                 i.first_joint.unwrap_or_default() as i32,

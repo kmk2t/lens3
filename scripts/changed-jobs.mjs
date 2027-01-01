@@ -12,7 +12,7 @@ export const FULL_JOBS = ["size", "browser"];
 const RULES = [
   [/(^|\/)Cargo\.toml$/, JOBS],
   [/^([^/]+\.md|LICENSE)$/, []],
-  [/^(packages|tests)\//, ["web"]],
+  [/^(packages|tests|bench)\//, ["web"]],
   [
     /^(package\.json|bun\.lock|bunfig\.toml|tsconfig\.json|playwright\.config\.ts|THIRD_PARTY_NOTICES)$/,
     ["web"],
