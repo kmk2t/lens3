@@ -15,6 +15,8 @@
     "miru3d": "0.0.1"
   },
   "devDependencies": {
+    "highlight.js": "11.13.0",
+    "marked": "18.4.4",
     "typescript": "7.1.2",
     "vite": "8.4.6"
   }

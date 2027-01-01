@@ -1,47 +1,30 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
-import { test as base, expect, type Page } from "@playwright/test";
-import { FORMATS, words } from "../src/text.ts";
+import type { Page } from "@playwright/test";
+import { COUNT, words } from "../src/text.ts";
+import { type Area, drag, expect, FIRST, fixture, pixels, shoot, test, wider } from "./page.ts";
 
 const root = join(import.meta.dirname, "../..");
-const fixture = (name: string) => join(root, "fixtures", name);
-
-/** While Playwright takes a picture in WebKit, it adds a style, which the policy of the page refuses. */
-let shooting = false;
-
-// No page may report an error, or ask another server for anything.
-const test = base.extend<{ page: Page }>({
-  page: async ({ page, baseURL }, use) => {
-    const problems: string[] = [];
-    page.on("pageerror", (error) => problems.push(error.message));
-    page.on("console", (m) => {
-      const own = shooting && m.text().startsWith("Refused to apply a stylesheet");
-      if (m.type() === "error" && !own) problems.push(m.text());
-    });
-    page.on("request", (request) => {
-      const url = request.url();
-      if (!/^(blob|data):/.test(url) && !url.startsWith(baseURL ?? "")) problems.push(url);
-    });
-    await use(page);
-    expect(problems).toEqual([]);
-  },
-});
-
 const facts = (page: Page) => page.locator("#facts");
 const note = (page: Page) => page.locator("#note");
 async function start(page: Page) {
   await page.goto("./");
-  await expect(facts(page)).toContainText("dinos.glb");
+  await expect(facts(page)).toContainText("dinos.glb", FIRST);
 }
+const showTools = (page: Page, visible: boolean) =>
+  page.evaluate(
+    (visibility) => {
+      for (const e of document.querySelectorAll<HTMLElement>(".site-bar, .stage > :not(canvas)"))
+        e.style.visibility = visibility;
+    },
+    visible ? "" : "hidden",
+  );
 /** What the model looks like, without what is on top of it */
 async function picture(page: Page) {
-  await page.evaluate(() => {
-    for (const e of document.querySelectorAll<HTMLElement>(".stage > :not(canvas)"))
-      e.style.visibility = "hidden";
-  });
-  shooting = true;
-  const image = await page.locator(".stage").screenshot();
-  shooting = false;
+  await showTools(page, false);
+  const image = await shoot(page.locator(".stage"));
+  await showTools(page, true);
   return image;
 }
 
@@ -56,13 +39,7 @@ test("the first screen has a model that moves, and that turns and comes closer",
 
   const still = await picture(page);
   expect(await picture(page)).toEqual(still);
-  const box = await page.locator("#view").boundingBox();
-  if (!box) throw new Error("no canvas");
-  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x + 120, y, { steps: 4 });
-  await page.mouse.up();
+  await drag(page, page.locator("#room"), 120);
   const turned = await picture(page);
   expect(turned).not.toEqual(still);
   await page.mouse.wheel(0, -300);
@@ -87,7 +64,7 @@ function holdImageDecoding(page: Page) {
 test("does not show a model before its images are there", async ({ page }) => {
   await holdImageDecoding(page);
   await page.goto("./");
-  await page.waitForFunction(() => (window as unknown as Held).held.count > 0);
+  await page.waitForFunction(() => (window as unknown as Held).held.count > 0, undefined, FIRST);
   await expect(page.locator("#loading")).toBeVisible();
   const early = await picture(page);
   const view = page.locator("#view");
@@ -167,12 +144,12 @@ test("has every sentence in both languages", async ({ page }) => {
   await start(page);
   const empty = () =>
     page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>("[data-text], [data-label], [data-content]")]
+      [...document.querySelectorAll<HTMLElement>("[data-ja], [data-ja-label], [data-ja-content]")]
         .filter((e) =>
           [
-            e.dataset.text && e.textContent,
-            e.dataset.label && e.ariaLabel,
-            e.dataset.content && e.getAttribute("content"),
+            "ja" in e.dataset && e.textContent,
+            "jaLabel" in e.dataset && e.ariaLabel,
+            "jaContent" in e.dataset && e.getAttribute("content"),
           ].some((text) => text === "" || text === null),
         )
         .map((e) => e.outerHTML),
@@ -187,7 +164,7 @@ test("has every sentence in both languages", async ({ page }) => {
   // What is the same in both: names, numbers and code
   const code = await page.locator("#code").innerText();
   const lines = (text: string) => new Set(text.replace(code, "").split("\n").filter(Boolean));
-  const names = new Set<string>([...Object.values(FORMATS).flat(), "npm install miru3d", "1.0"]);
+  const names = new Set<string>(["npm install miru3d", "1.0", "dinos.glb"]);
   const before = lines(english);
   const same = [...lines(await page.locator("main").innerText())].filter((l) => before.has(l));
   expect(same.filter((line) => !names.has(line))).toEqual([]);
@@ -256,23 +233,111 @@ test("opens the other samples", async ({ page }) => {
   );
 });
 
-test("fits small screens", async ({ page }) => {
-  for (const [width, height] of [
-    [320, 568],
-    [390, 844],
-    [844, 390],
-    [768, 1024],
-    [1280, 800],
-  ] as const) {
+for (const [width, height] of [
+  [320, 568],
+  [390, 844],
+  [844, 390],
+  [667, 331],
+  [768, 1024],
+  [1280, 800],
+  [1920, 1080],
+] as const)
+  test(`fits ${width}x${height}, and nothing covers the dinosaurs`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await start(page);
-    const wider = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-    expect(wider, `${width}x${height}`).toBeLessThanOrEqual(0);
+    expect(await wider(page)).toBeLessThanOrEqual(0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollHeight - innerHeight),
+      "nothing to scroll",
+    ).toBeLessThanOrEqual(0);
     await expect(page.getByRole("button", { name: "Open your file" })).toBeInViewport({ ratio: 1 });
-  }
+    for (const button of await page.locator("#fit, [data-sample], [data-do=open]").all())
+      await button.click({ trial: true });
+
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    const tools: Area[] = await page.evaluate(() =>
+      [
+        ...document.querySelectorAll(
+          "h1, .install, #facts, .panel, .tools > *, .dock, .tabs, .site-bar",
+        ),
+      ]
+        .map((e) => e.getBoundingClientRect().toJSON())
+        .filter(({ width, height }) => width > 0 && height > 0),
+    );
+    expect(tools.length).toBeGreaterThan(5);
+    const time = page.locator("#time");
+    const all = Number(await time.getAttribute("max"));
+    for (const share of [0, 0.3, 0.6, 0.9]) {
+      await time.fill(`${all * share}`);
+      const covered = await pixels(page, await picture(page), tools);
+      expect(
+        covered.map(({ colorful }) => colorful),
+        `at ${share} of the animation`,
+      ).toEqual(tools.map(() => 0));
+    }
+  });
+
+test("a window with very little room scrolls to all of the buttons", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 170 });
+  await start(page);
+  expect(await wider(page)).toBeLessThanOrEqual(0);
+  for (const button of await page.locator("#fit, [data-sample], [data-do=open]").all())
+    await button.click({ trial: true });
 });
 
-test("names the formats of the README, and runs the package from npm", () => {
+test("what is chosen before the viewer is ready opens first", async ({ page }) => {
+  let go = () => {};
+  const asked = new Promise<void>((resolve) => {
+    go = resolve;
+  });
+  await page.route("**/miru3d_web_bg-*.wasm", async (route) => {
+    await asked;
+    await route.continue();
+  });
+  await page.goto("./");
+  await page.getByRole("button", { name: "House" }).click();
+  go();
+  await expect(facts(page)).toContainText("house.vox", FIRST);
+});
+
+const codeSticksOut = (page: Page) =>
+  page.locator("#codes pre").evaluate((pre) => {
+    const box = pre.parentElement?.getBoundingClientRect();
+    return Math.max(0, Math.round(pre.getBoundingClientRect().right - (box?.right ?? 0)));
+  });
+
+test("the sheets of a phone have the look and the code", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await start(page);
+  const evening = page.getByText("Evening", { exact: true });
+  await expect(evening).toBeHidden();
+  await page.getByRole("button", { name: "Look", exact: true }).click();
+  await evening.click();
+  await expect(page.locator("#code")).toContainText("0xffab66");
+  await page.keyboard.press("Escape");
+  await expect(evening).toBeHidden();
+  const button = page.getByRole("button", { name: "Code", exact: true });
+  await expect(button).toBeVisible();
+  await button.click();
+  await expect(page.locator("#code")).toBeInViewport();
+  expect(await codeSticksOut(page)).toBe(0);
+  await page.locator("#codes").getByRole("button", { name: "Close" }).click();
+  await expect(page.locator("#code")).toBeHidden();
+});
+
+test("the code is folded until it is asked for", async ({ page }) => {
+  await start(page);
+  const button = page.getByRole("button", { name: "The code for this" });
+  await expect(page.locator("#code")).toBeHidden();
+  await button.click();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#code")).toBeVisible();
+  expect(await codeSticksOut(page)).toBe(0);
+  await button.click();
+  await expect(page.locator("#code")).toBeHidden();
+});
+
+test("the docs name the formats of the README, and the site runs the package from npm", () => {
   const table = readFileSync(join(root, "README.md"), "utf8")
     .split("## What it opens")[1]
     ?.split("\n\n")[1];
@@ -283,13 +348,28 @@ test("names the formats of the README, and runs the package from npm", () => {
     // Only the Mac app opens BLEND.
     .filter((name) => name !== "BLEND")
     .flatMap((name) => (name === "Gaussian splat" ? ["SPLAT", "SPZ"] : name.split(/, | /)))
-    .filter((name) => name !== "(MMD)");
-  expect(Object.values(FORMATS).flat().sort()).toEqual(named.sort());
+    .filter((name) => name !== "(MMD)")
+    .sort();
+  expect(named).toHaveLength(COUNT);
+  const installed = createRequire(import.meta.url);
+  for (const file of ["docs/formats.md", "docs/ja/formats.md"]) {
+    const rows = [
+      ...readFileSync(join(import.meta.dirname, "..", file), "utf8").matchAll(
+        /^\| (\w+) +\| .*\| ([^|]+?) *\|$/gm,
+      ),
+    ].filter(([, name]) => name !== "Format");
+    expect(rows.map(([, name]) => name).sort(), file).toEqual(named);
+    for (const [, name, from = ""] of rows)
+      if (from.startsWith("`"))
+        expect(() => installed.resolve(from.slice(1, -1)), name).not.toThrow();
+  }
 
-  const src = join(import.meta.dirname, "../src");
-  const code = readdirSync(src).filter((name) => name.endsWith(".ts"));
+  const code = globSync("{src,site,examples}/**/*.ts", { cwd: join(import.meta.dirname, "..") });
+  expect(code.length).toBeGreaterThan(10);
   for (const name of code)
-    expect(readFileSync(join(src, name), "utf8")).not.toMatch(/from ".*(packages|crates)\//);
+    expect(readFileSync(join(import.meta.dirname, "..", name), "utf8")).not.toMatch(
+      /from ".*(packages|crates)\//,
+    );
   const lock = readFileSync(join(import.meta.dirname, "../bun.lock"), "utf8");
   expect(lock).toMatch(/"miru3d": \["miru3d@\d+\.\d+\.\d+", "", /);
 });

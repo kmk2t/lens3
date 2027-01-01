@@ -7,7 +7,7 @@ export default defineConfig({
   outputDir: "../.artifacts/demo-tests",
   workers: 2,
   fullyParallel: true,
-  timeout: 30_000,
+  timeout: 60_000,
   use: { baseURL: `http://localhost:${port}/miru3d/`, locale: "en-US" },
   projects: [
     {

@@ -4,16 +4,16 @@ import { defineConfig, type Plugin } from "vite";
 
 const root = join(import.meta.dirname, "../..");
 
-/** The code for editing, exactly as it is in the README */
-const readme: Plugin = {
-  name: "readme",
-  resolveId: (id) => (id === "virtual:readme" ? id : undefined),
+/** The code for editing, exactly as it is in the guide */
+const guide: Plugin = {
+  name: "guide",
+  resolveId: (id) => (id === "virtual:guide" ? id : undefined),
   load(id) {
-    if (id !== "virtual:readme") return undefined;
-    const text = readFileSync(join(root, "README.md"), "utf8");
+    if (id !== "virtual:guide") return undefined;
+    const text = readFileSync(join(root, "demo/docs/edit.md"), "utf8");
     const all = [...text.matchAll(/^```js\n(.*?)^```$/gms)].map((m) => m[1] ?? "");
     const code = all.find((c) => c.includes('"miru3d/edit"'));
-    return code ?? this.error("the README has no example for editing");
+    return code ?? this.error("the guide has no example for editing");
   },
 };
 
@@ -42,7 +42,7 @@ export default defineConfig({
   root: import.meta.dirname,
   publicDir: join(root, "fixtures"),
   cacheDir: join(root, "node_modules/.vite-tests"),
-  plugins: [readme, moved],
+  plugins: [guide, moved],
   resolve: {
     alias: [
       { find: /^miru3d$/, replacement: join(root, "packages/viewer/src/index.ts") },

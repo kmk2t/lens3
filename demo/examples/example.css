@@ -1,0 +1,347 @@
+/* The list of the examples, and what their pages share */
+main {
+  max-inline-size: 79rem;
+  margin-inline: auto;
+  padding: 2rem max(1.25rem, env(safe-area-inset-right)) 4rem
+    max(1.25rem, env(safe-area-inset-left));
+  outline: none;
+}
+
+.chips label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-block-size: 2.75rem;
+  padding: 0.25rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 2rem;
+  font-size: 0.9375rem;
+  cursor: pointer;
+  &:hover {
+    border-color: var(--link);
+  }
+  &:has(:checked) {
+    border-color: var(--link);
+    background: var(--lacquer);
+    color: var(--on-lacquer);
+  }
+  &:has(:focus-visible) {
+    outline: 2px solid var(--link);
+    outline-offset: 2px;
+  }
+  & input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  @media (forced-colors: active) {
+    &:has(:checked) {
+      outline: 2px solid Highlight;
+    }
+  }
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.examples {
+  & > p {
+    color: var(--muted);
+  }
+  & .chips {
+    margin-block: 1.25rem;
+  }
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 1.5rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.card {
+  display: block;
+  border-radius: 1rem;
+  color: inherit;
+  text-decoration: none;
+  outline-offset: 4px;
+  & img {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    aspect-ratio: 16 / 11;
+    border-radius: 1rem;
+    object-fit: cover;
+  }
+  & h2 {
+    margin: 0.75rem 0.25rem 0;
+    font-size: 1.125rem;
+  }
+  & p {
+    margin: 0.125rem 0.25rem 0.375rem;
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+  & code {
+    margin-inline: 0.25rem;
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+  &:hover h2 {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    & img {
+      transition:
+        scale 0.3s var(--spring),
+        box-shadow 0.3s;
+    }
+    @media (hover: hover) {
+      &:hover img {
+        box-shadow: 0 10px 28px rgb(0 20 28 / 18%);
+        scale: 1.015;
+      }
+    }
+    &:active img {
+      scale: 0.98;
+      transition-duration: 0.08s;
+    }
+  }
+}
+
+.example {
+  display: grid;
+  gap: 1.25rem 2rem;
+  & > * {
+    min-inline-size: 0;
+  }
+  & > header {
+    & p {
+      margin-block: 0.375rem 0;
+      color: var(--muted);
+    }
+    & .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-block-start: 1rem;
+    }
+    & .bad {
+      margin-block-start: 1rem;
+      color: var(--bad);
+    }
+  }
+  & .links .button {
+    color: var(--ink);
+  }
+}
+.view {
+  position: relative;
+  block-size: clamp(16rem, 52svh, 30rem);
+  border-radius: 1.25rem;
+  background: var(--stage);
+  overflow: hidden;
+  & canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    touch-action: none;
+    cursor: grab;
+    &:active {
+      cursor: grabbing;
+    }
+    &:focus-visible {
+      border-radius: 1.25rem;
+      outline-offset: -3px;
+    }
+  }
+}
+@media (min-width: 62rem) {
+  .example {
+    grid-template-columns: minmax(0, 1fr) 24rem;
+    grid-template-rows: auto auto 1fr auto;
+    & > header,
+    & > .controls {
+      grid-column: 2;
+    }
+    & > .view {
+      grid-area: 1 / 1 / 4 / 2;
+      position: sticky;
+      inset-block-start: calc(var(--bar) + 1rem);
+      block-size: min(38rem, 100svh - var(--bar) - 3rem);
+    }
+    & > .source,
+    & > .steps {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+.controls {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  & p {
+    margin: 0;
+  }
+  & .switch {
+    font-weight: inherit;
+  }
+  & .slider > span {
+    flex: 0 0 9.5rem;
+  }
+  & select {
+    flex: 1;
+    min-inline-size: 0;
+    min-block-size: 2.75rem;
+    padding-inline: 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    background: var(--page);
+    color: inherit;
+    font: inherit;
+  }
+  & input[type="color"] {
+    inline-size: 4rem;
+    block-size: 2.75rem;
+    padding: 0.25rem;
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    background: var(--page);
+    cursor: pointer;
+  }
+  & fieldset > .choices + .choices {
+    margin-block-start: 0.75rem;
+  }
+  & > button {
+    justify-self: start;
+  }
+}
+.hint {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.bad {
+  padding: 0.625rem 0.875rem;
+  border-radius: 0.75rem;
+  background: var(--bad-page);
+  color: var(--bad);
+}
+.note {
+  display: grid;
+  justify-items: start;
+  gap: 0.625rem;
+  padding: 0.875rem;
+  border-radius: 0.875rem;
+  background: var(--soft);
+}
+.file {
+  display: grid;
+  gap: 0.5rem;
+  & input {
+    inline-size: 100%;
+    padding: 0.5rem;
+    border: 1px dashed var(--muted);
+    border-radius: 0.75rem;
+    font: inherit;
+    font-size: 0.875rem;
+    &::file-selector-button {
+      min-block-size: 2.25rem;
+      margin-inline-end: 0.75rem;
+      padding-inline: 0.875rem;
+      border: 1px solid var(--line);
+      border-radius: 0.5rem;
+      background: var(--page);
+      color: var(--ink);
+      font: inherit;
+      cursor: pointer;
+    }
+  }
+}
+.player {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  & button {
+    flex: none;
+    inline-size: 2.75rem;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--page);
+    box-shadow: none;
+    &::before {
+      content: "";
+      inline-size: 0.875rem;
+      block-size: 0.875rem;
+      margin-inline-start: 0.1875rem;
+      background: currentcolor;
+      clip-path: polygon(0 0, 100% 50%, 0 100%);
+    }
+    &[aria-pressed="true"]::before {
+      margin-inline-start: 0;
+      clip-path: polygon(0 0, 35% 0, 35% 100%, 65% 100%, 65% 0, 100% 0, 100% 100%, 0 100%);
+    }
+    @media (forced-colors: active) {
+      &::before {
+        background: ButtonText;
+      }
+    }
+  }
+  & output {
+    min-inline-size: 4ch;
+    font-variant-numeric: tabular-nums;
+  }
+}
+.swatch {
+  inline-size: 2.75rem;
+  padding: 0;
+  border-radius: 50%;
+  border-color: var(--muted);
+  forced-color-adjust: none;
+  &[data-color="d9503f"] {
+    background: #d9503f;
+  }
+  &[data-color="ecb950"] {
+    background: #ecb950;
+  }
+  &[data-color="3f9c86"] {
+    background: #3f9c86;
+  }
+  &[data-color="35688f"] {
+    background: #35688f;
+  }
+  &[data-color="f4efe6"] {
+    background: #f4efe6;
+  }
+}
+.facts {
+  display: grid;
+  margin: 0;
+  & div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 1rem;
+    padding-block: 0.5rem;
+    border-block-end: 1px solid var(--line);
+  }
+  & dt {
+    color: var(--muted);
+  }
+  & dd {
+    margin: 0;
+    font-family: var(--code);
+    font-size: 0.875rem;
+  }
+}
+
+.source h2 {
+  margin-block: 1rem 0.75rem;
+  font-size: 1.25rem;
+}

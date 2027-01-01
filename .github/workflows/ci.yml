@@ -33,7 +33,8 @@ env:
 #   *.md in the root folder, LICENSE                                   none
 #   packages/, tests/, package.json, bun.lock, bunfig.toml,            web
 #     tsconfig.json, playwright.config.ts, THIRD_PARTY_NOTICES
-#   demo/                                                              demo
+#   demo/docs/                                                         web, demo
+#   demo/, but not its docs/                                           demo
 #   apps/desktop/, but not its Cargo.toml                              desktop
 #   anything else: crates/, importers/, fixtures/, Cargo.lock, every   web, clippy, clippy-wasm, test, desktop,
 #     Cargo.toml, mise.*, scripts/, .github/, a new folder, ...        demo
@@ -80,7 +81,7 @@ jobs:
         run: mise exec -- node scripts/make-notices.mjs --check
       - run: mise exec -- bunx biome check --error-on-warnings .
       - run: mise exec -- cargo fmt --check
-      - run: mise exec -- bunx vitest run packages scripts
+      - run: mise exec -- bunx vitest run packages scripts demo/scripts
 
   # On Arm, since wasm-bindgen comes with glibc only there. The one for x64 has musl, whose malloc makes
   # it take several times as long.

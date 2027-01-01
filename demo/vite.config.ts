@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { defineConfig, type Plugin } from "vite";
-import { type Plain, words } from "./src/text.ts";
+import { pages } from "./scripts/pages.ts";
 
-// The page talks to nobody but its own server, and runs no code that comes as text.
+// The pages talk to nobody but their own server, and run no code that comes as text.
 const policy = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",
@@ -25,17 +25,18 @@ const contentPolicy: Plugin = {
   ],
 };
 
-/** Writes the English text into the page, for what reads it without running it. */
-const english: Plugin = {
-  name: "english",
+// Vite puts the styles at the end of the head. Before the scripts, the browser knows from the start
+// that the page takes part in the transition from the page before it.
+const stylesFirst: Plugin = {
+  name: "styles-first",
+  apply: "build",
   transformIndexHtml: {
-    order: "pre",
-    handler: (html) =>
-      html
-        .replace(/data-text="(\w+)"([^>]*)>/g, (all, key) => all + words.en[key as Plain])
-        .replace(/data-content="(\w+)" content=""/g, (all, key) =>
-          all.replace('""', `"${words.en[key as Plain]}"`),
-        ),
+    order: "post",
+    handler(html) {
+      const styles = html.match(/<link rel="stylesheet"[^>]*>\s*/g) ?? [];
+      const rest = styles.reduce((text, style) => text.replace(style, ""), html);
+      return rest.replace('<link rel="expect"', () => `${styles.join("")}<link rel="expect"`);
+    },
   },
 };
 
@@ -56,7 +57,8 @@ export default defineConfig({
   root: import.meta.dirname,
   // Works from any folder of a server, such as /miru3d/ on GitHub Pages.
   base: "./",
-  plugins: [english, contentPolicy, notices],
+  appType: "mpa",
+  plugins: [pages(), contentPolicy, stylesFirst, notices],
   assetsInclude: ["**/*.vox", "**/*.spz"],
   build: {
     target: ["es2024", "safari17.5"],

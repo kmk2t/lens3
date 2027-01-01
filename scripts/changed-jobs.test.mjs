@@ -33,8 +33,10 @@ test("only the Mac app: its own job", () => {
   ]);
 });
 
-test("only the demo page: its own job", () => {
+test("only the site: its own job, and with the guides the web part, which runs their code", () => {
   assert.deepEqual(jobs("demo/src/main.ts", "demo/bun.lock", "demo/README.md"), ["demo"]);
+  assert.deepEqual(jobs("demo/docs/edit.md"), ["web", "demo"]);
+  assert.deepEqual(jobs("demo/docs/ja/edit.md", "demo/site/site.css"), ["web", "demo"]);
 });
 
 test("dependencies: what uses them", () => {

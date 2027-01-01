@@ -70,7 +70,7 @@ glTF の中身:
 - ガラス（`KHR_materials_transmission`）と、その厚みと色（`KHR_materials_volume`）、屈折率（`KHR_materials_ior`）、強さと厚みの絵。ガラス越しに、別のガラス・半透明の面・Gaussian splat は見えません
 - Gaussian splat（`KHR_gaussian_splatting`）。ほかの形と一緒でも表示します
 
-Mac アプリとブラウザの画面は、モデルをビューアの[組み込みの部屋](#ページにビューアを入れる)で照らすので、金属には部屋の壁と光るパネルが映ります。影は出ません。自分のページに入れたビューアでは、影を出せて、自分で作った部屋や景色の画像も映せます。どちらも、金属・ガラス・クリアコートにまわりの形は映りません。ファイルの中に表示できないものがあるときは、情報の欄に名前を出します。3ds Max・Maya・Cinema 4D・SketchUp・IFC のファイルを開くと、miru3d で開ける形式への書き出し方を案内します。
+Mac アプリとブラウザの画面は、モデルをビューアの[組み込みの部屋](demo/docs/ja/light-and-shadows.md#まわりの部屋)で照らすので、金属には部屋の壁と光るパネルが映ります。影は出ません。自分のページに入れたビューアでは、影を出せて、自分で作った部屋や景色の画像も映せます。どちらも、金属・ガラス・クリアコートにまわりの形は映りません。ファイルの中に表示できないものがあるときは、情報の欄に名前を出します。3ds Max・Maya・Cinema 4D・SketchUp・IFC のファイルを開くと、miru3d で開ける形式への書き出し方を案内します。
 
 ## 使う
 
@@ -136,8 +136,6 @@ open -a "$PWD/target/miru3d.app" .artifacts/models/crate/crate.obj
 npm install miru3d
 ```
 
-バージョンごとの変更は [CHANGELOG.md](CHANGELOG.md)（英語）にあります。
-
 ```js
 import { createViewer } from "miru3d";
 
@@ -146,215 +144,22 @@ const info = await viewer.load("model.glb");
 console.log(info.triangles, viewer.animations);
 ```
 
-そのままで開けるのは glTF です。ほかの形式は、変換の部品を渡します。部品は形式ごとに別の Worker と WebAssembly で、その形式のファイルを開くまで何も読み込みません。
+モデルはマウス・指・キーで回せます。ほかの使い方は [Docs](https://kmk2t.github.io/miru3d/docs/ja/) にあります。コードを横に置いた、動く[例](https://kmk2t.github.io/miru3d/examples/)もあります。
 
-```js
-import fbx from "miru3d/importers/fbx";
-import mesh from "miru3d/importers/mesh"; // OBJ・STL・PLY
+- [はじめる](https://kmk2t.github.io/miru3d/docs/ja/)。GLB だけの小さいビューアも
+- [ファイルを開く](https://kmk2t.github.io/miru3d/docs/ja/open-files.html)。落としたもの・選んだもの・足りないもの・読む量の上限
+- [開ける形式](https://kmk2t.github.io/miru3d/docs/ja/formats.html)。glTF のほかの形式と、変換の部品
+- [光と影](https://kmk2t.github.io/miru3d/docs/ja/light-and-shadows.html)。映す部屋と写真、トーンマッピング
+- [カメラと操作](https://kmk2t.github.io/miru3d/docs/ja/camera-and-controls.html)。最初の見え方・動かせる範囲・キー
+- [動き](https://kmk2t.github.io/miru3d/docs/ja/animation.html)。自分のボタンで再生する
+- [直して保存する](https://kmk2t.github.io/miru3d/docs/ja/edit.html)。GLB で書き出す
+- [エラー](https://kmk2t.github.io/miru3d/docs/ja/errors.html)とそのコード
+- [CSP と Electron](https://kmk2t.github.io/miru3d/docs/ja/csp-and-electron.html)。一緒に配るライセンス
+- API の一覧（英語）: [`miru3d`](https://kmk2t.github.io/miru3d/docs/reference/miru3d.html)・[`miru3d/edit`](https://kmk2t.github.io/miru3d/docs/reference/edit.html)・[`miru3d/glb`](https://kmk2t.github.io/miru3d/docs/reference/glb.html)・[`miru3d/importers`](https://kmk2t.github.io/miru3d/docs/reference/importers.html)
 
-const viewer = await createViewer(canvas, { importers: [mesh, fbx] });
-```
+ガイドは [`demo/docs/ja`](demo/docs/ja) でも読めます。
 
-`miru3d/importers/all` は全部の一覧です。ほかの部品は `3ds`・`3mf`・`abc`・`amf`・`bvh`・`dae`・`mmd`（PMX・PMD）・`off`・`points`（PCD・XYZ）・`splat`（SPLAT・SPZ・スプラットの PLY）・`usd`・`vox`・`x3d`（VRML・X3D）です。ほとんど glTF だけを見せるページは、一覧を最初の読み込みから外せます。`importers: () => import("miru3d/importers/all").then((m) => m.default)` と書くと、変換の部品が要るモデルを初めて開くときに呼ばれます。
-
-ふつうの GLB と glTF だけを見せるページは、ビューアを `miru3d/glb` から読み込めます。使い方は同じで、Draco と KTX2 の展開の部品と Gaussian splat だけがありません。組み立ての道具が、これらのファイル（700 KB 以上）をページと一緒に出力しなくなります。
-
-```js
-import { createViewer } from "miru3d/glb";
-```
-
-これらが要るモデルを `miru3d/glb` で開くと、コードが `part` の `ViewerError` になります。`miru3d` では、要るモデルを開いたときにだけ読み込みます。
-
-`load` には、URL、ファイルの中身、または使う人が選んだ・落としたファイルを渡します。ファイルがいくつかあるときは、その中のモデルを開き、ほかのファイルはモデルが書いている名前で探します。
-
-```js
-import { filesFromDrop, modelFiles, withFiles } from "miru3d";
-
-input.onchange = () => input.files.length && viewer.load(input.files);
-canvas.ondrop = async (e) => {
-  e.preventDefault();
-  // フォルダも受け取る（`e.dataTransfer.files` には入らない）
-  const model = modelFiles(await filesFromDrop(e.dataTransfer));
-  const info = await viewer.load(model);
-  // info.missing は、モデルが要るのに見つからなかったファイルの名前。ファイルを足して探すとき:
-  // viewer.load(withFiles(model, moreFiles))
-};
-// 中身だけを渡すと名前が無い。名前でしか見分けられない形式があるので、名前を添える
-await viewer.load(bytes, { name: "scan.xyz" });
-```
-
-モデルは、隣のファイルのほかに、`../` で同じサーバーの別の道も指せます。それが自分のページと同じサーバーなら、ブラウザは cookie を付けて読みに行きます。そこに置いた他人のモデルを開くときは、気を付けてください。ほかのサーバーのファイルは読みません。モデルが指すファイルの読み込みをサーバーが転送したときは断り、`info.missing` と `info.redirected` に名前を入れます。モデル本体の転送には従います。
-
-`info.elsewhere` は、モデルが書いている場所に無く、名前だけで見つけたファイルです。1 つのモデルで探す名前は 10,000 個まで、読む量は約 4 GB までです（別の名前で同じ中身がまた来た分は 512 MB まで）。残りは見つからなかったものとして扱います。
-
-失敗には種類のコードが付くので、ページの言葉で伝えられます。
-
-```js
-import { ViewerError } from "miru3d";
-
-try {
-  const info = await viewer.load(url, { signal });
-  status.textContent = info.missing.length ? `見つからない: ${info.missing.join(", ")}` : "";
-} catch (e) {
-  // signal で止めた、または先に別のモデルを開いた
-  if (signal.aborted || e.name === "AbortError") return;
-  if (!(e instanceof ViewerError)) throw e;
-  // truncated, format, version, broken, empty, too-large, missing, part, read, gpu, crashed
-  status.textContent = e.code === "missing" ? `${e.files.join(", ")} が要ります` : sentences[e.code];
-}
-```
-
-表示できなかったときは、前のモデルがそのまま残ります。`viewer.dispose()` でメモリと GPU を返します。
-
-最初の見え方と、操作でどこまで回せるかは、ページが決められます。
-
-```js
-const home = { yaw: -0.5, pitch: 0.25 };
-const viewer = await createViewer(canvas, {
-  camera: home,
-  controls: {
-    yaw: [-1.2, 1.2],
-    pitch: [0, 1.35],
-    keys: {
-      ArrowLeft: (viewer) => viewer.rotate(0.1, 0), // 逆向きに回す
-      ArrowRight: (viewer) => viewer.rotate(-0.1, 0),
-      r: (viewer) => viewer.setCamera(home),
-      " ": false, // Space はページに任せる
-    },
-  },
-});
-// このモデルだけ、場所をそのまま指定する
-const camera = { eye: [0, 1, 4], target: [0, 0.5, 0], fov: 24, near: 0.1, far: 80 };
-await viewer.load("model.glb", { camera });
-```
-
-`camera` は最初のコマから効きます。モデルの画像を読んでいる間も同じです。渡すのは、`viewer.camera` と同じ形の場所そのものか、モデル全体が入る距離から見る向きです。`yaw` は 0 が +Z（glTF の正面）から、`pitch` は 0 が水平で、どちらもラジアンです。`createViewer` に渡したものは、`load` に `camera` を渡さなかったすべてのモデルに使います（`keep: true` なら、今の見え方のままです）。どちらにも渡さなければ、`load` が向きを選び、モデル全体が入るようにします。
-
-`controls` は、マウス・タッチ・キーの操作です。`false` で無しになり、オブジェクトで一部を変えられます。`yaw` と `pitch` はカメラを回せる範囲で、`viewer.rotate` もこれを守ります。`keys` はイベントの `key` の名前で書き、`false` にしたキーはページに任せます。最初は、矢印で回す、Shift と矢印で動かす、`+` と `-` で拡大と縮小、`f` で全体を表示、Space で再生と停止です。
-
-モデルの見せ方を自分で決めているアプリは、残りも指定できます。
-
-```js
-const viewer = await createViewer(canvas, {
-  controls: {
-    zoom: [0.5, 2], // 半分の距離から 2 倍の距離まで
-    pan: false, // モデルはいつも真ん中
-    drag: [0.009, 0.007], // 1 ピクセルで回すラジアン。横と縦
-  },
-});
-// 最初のコマから、画像が全部あり、動きは終わりの形
-await viewer.load("model.glb", { waitForImages: true, autoplay: false, time: 0.9 });
-```
-
-`zoom` は、`load`・`setCamera`・`fit` が最後にカメラを置いた距離から数えます。マウス・タッチ・キーと `viewer.zoom` の全部が守ります。`pan: false` にすると、そのどれでも、`viewer.pan` でも、カメラは横に動きません。`drag` はマウスと 1 本指の速さで、書かなければ 0.008 です。
-
-`waitForImages` が無ければ、先に形が出て、画像は展開できたものから出ます。付けると、全部そろうまで前のモデルが残ります。その間は、展開した画像を全部同時に持つので、メモリを多く使います。
-
-光と影は、ページが決めます。何も書かなければ、白い空、暖かい色の地面、太陽 1 つで、影はありません。
-
-```js
-const viewer = await createViewer(canvas, {
-  lights: {
-    sky: { color: 0xffffff, intensity: 1 },
-    ground: { color: 0xd8cfc0, intensity: 0.5 },
-    suns: [
-      { color: 0xfff6ea, intensity: 1.7, from: [-1, 6.6, 1.7] }, // 影を落とす光
-      { intensity: 0.9, from: [-2.5, 2.6, 5] },
-    ],
-  },
-  shadows: { blur: 0.02, floor: { y: 0, opacity: 0.13 } },
-});
-// 影を描けない GPU もある。そのときも、モデルは影なしで出る
-if (!viewer.castsShadows) canvas.classList.add("flat");
-// あとからも変えられる。書かなかったものは最初の値になる。引数なしの setShadows は影を消す
-viewer.setLights({ sky: { intensity: 0.4 } });
-viewer.setShadows();
-```
-
-数値は three.js と同じです。`sky` と `ground` は `HemisphereLight` の 2 つの色で、強さは別々に書きます。太陽は `DirectionalLight` で、`position` を `from` に書きます。太陽は 4 つまでで、影を落とすのは 1 つ目です。影は、モデル自身と、影だけが見える床に落ちます（`floor: false` で床なし）。`strength` は影が太陽の光をどれだけ奪うか、`blur` はやわらかい縁の幅（モデルの大きさに対する割合）です。点・線・Gaussian splat と、alpha で半分より透けた面は影を落とさず、splat の上にも影は出ません。ガラス（`KHR_materials_transmission`）は、ほかの形と同じ濃さの影を落とします。影を描き直すのは、カメラ以外のものが動いたときだけです。
-
-空と地面だけでは、金属に映るものがほとんどありません。`environment` を書くと、モデルのまわりに、1 色の壁と光るパネルの部屋を置きます。部屋はモデルを全部の向きからやわらかく照らし、モデルに映り込みます。部屋そのものは見えません。
-
-```js
-const viewer = await createViewer(canvas, { environment: {} });
-// あとからも変えられる。自分の部屋も作れる
-viewer.setEnvironment({
-  color: 0x9a9a98,
-  panels: [
-    { at: [0, 6, 0], size: [6, 6], intensity: 3 },
-    { at: [-6, 2, 3], size: [2, 5], color: 0xffe2c0, intensity: 2 },
-  ],
-  intensity: 0.9,
-});
-// 引数なしなら、最初と同じで部屋なし
-viewer.setEnvironment();
-```
-
-`{}` は、たいていのモデルに合う部屋です。部屋の光は空と地面の代わりになり、空と地面は `lights` に書いたときだけ足されます。足した空と地面は金属には映らず、金属に映るのは部屋だけです。太陽はそのままです。パネルは 8 枚までで、どれも [0, 0, 0] を向きます。`at` は真ん中の位置、`size` は幅と高さです。部屋は遠くにあるものとして扱うので、モデルのどこから見ても同じに映り、金属にモデル自身は映らず、部屋の光は影を落としません。`intensity` は three.js の `environmentIntensity` です。部屋を描けない GPU では、空と地面の光で表示します。
-
-部屋の代わりに、ページが持つ画像も置けます。まわり全体を写した Radiance 形式のファイル（`.hdr`。圧縮あり・なし）で、three.js の正距円筒（equirectangular）のテクスチャと同じ向きに貼ります。miru3d は画像を 1 枚も同梱しません。画像を読む部品は、画像を渡したときだけ読み込みます。
-
-```js
-// URL・Blob・ファイルの中身
-await viewer.setEnvironment({ image: "studio.hdr", intensity: 0.8 });
-```
-
-このとき `color` と `panels` は使いません。画像は promise が解決した時点で置かれます。その前にもう一度 `setEnvironment` を呼ぶと、あとの呼び出しが残り、前の promise は何もせず解決します（失敗にする `load` とは違います）。読めない画像では、`setEnvironment` が理由の分かる `ViewerError` で失敗し、前の光が残ります。`createViewer` の指定に書いた画像が読めないときは、`createViewer` が同じように失敗します。画像が読めなくてもモデルを表示したいページは、あとから `setEnvironment` で渡してください。`new Viewer` は画像を待ちません。画像なしで始め、読めた時点で置き、読めなければ `error` イベントで知らせます。画像の大きさは 8192 × 4096 画素までで、幅と高さは GPU が扱える最大のテクスチャを超えられません。
-
-白より明るいところは切り捨てるので、日なたの白い面は濃淡が消えます。three.js と同じ明るさの圧縮（tone mapping）で、濃淡を戻せます。
-
-```js
-const viewer = await createViewer(canvas, { toneMapping: { type: "neutral", exposure: 1.08 } });
-// あとからも変えられる。引数なしなら、最初と同じで圧縮なし
-viewer.setToneMapping({ type: "linear", exposure: 1.5 });
-```
-
-`neutral` は three.js の `NeutralToneMapping` で、ほとんどの色をそのまま残します。`linear` は `LinearToneMapping` で、露出だけを掛けます。`exposure` は `toneMappingExposure` で、書かなければ 1 です。光を受けない材質も含めて、材質のあるもの全部に掛かります。背景・格子・床の影・Gaussian splat は変わりません。
-
-どのオプションも、細かいことは型に書いてあります。
-
-Content Security Policy のあるページでは、WebAssembly、Worker、`.wasm` とモデルの読み込みを許します。
-
-```
-script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'
-```
-
-`'wasm-unsafe-eval'` は、JavaScript の `eval` を許しません。`worker-src` が無ければ、スクリプトの決まりが使われます。モデルを別のサーバーから読むならそのサーバーを、`blob:` の URL から読むなら `blob:` を、`connect-src` に足します。
-
-Electron のアプリなど、独自のプロトコルを使うときは、`fetch` で使えるようにし、`.wasm` を `application/wasm` で返します。
-
-```js
-protocol.registerSchemesAsPrivileged([
-  { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } },
-]);
-```
-
-パッケージの `NOTICE` には、ほかの人のコードのライセンスが入っています。アプリを配るときに、`LICENSE` と一緒に入れてください。
-
-`miru3d/edit` は、ビューアが表示しているモデルを直します。ビューアと同じで、ボタンは付いていません。次の例では、クリックした部品が 90° 回ります。
-
-```js
-import { createViewer } from "miru3d";
-import { startEditor } from "miru3d/edit";
-
-const canvas = document.querySelector("canvas");
-const viewer = await createViewer(canvas);
-await viewer.load("model.glb");
-const editor = await startEditor(viewer);
-canvas.onclick = (e) => {
-  editor.select(editor.pick(e.offsetX, e.offsetY));
-  editor.move({ at: editor.middle, axis: [0, 1, 0], angle: Math.PI / 2 });
-};
-document.querySelector("#undo").onclick = () => editor.undo();
-document.querySelector("#save").onclick = () => {
-  const glb = editor.toGlb();
-  document.querySelector("a[download]").href = URL.createObjectURL(glb);
-  // Once it is written where it belongs: `editor.unsaved` is false until the next edit.
-  editor.markSaved(glb);
-};
-```
-
-`markSaved` は、受け取った GLB を書き込めたあとに呼びます。次に直すまで `editor.unsaved` は false です。`select` には、部品 1 つ、いくつかの部品、またはモデル全体を表す「なし」を渡します。ほかに `parts`・`toggle`・`remove`・`paint`、引いている間に使う `preview`、知らせの `change` があります。`leftOut` は、`info.elsewhere` のうち、どこでも使っていないので `toGlb` が保存しない画像の名前です。GLB はメートルです。単位の無いモデルは、`toGlb({ metersPerUnit: 0.001 })` で「数値はミリメートル」と伝えます。できないことは、コードの付いた `EditError` で分かります（`no-model`・`splats`・`read`・`broken`・`no-parts`・`too-large`）。1 つの編集は 1 つのモデルだけのものです。別のモデルを表示したあと、次の `startEditor`、`editor.dispose()`（開いたときの姿に戻します）のあとは `closed` になります。
+バージョンごとの変更は [CHANGELOG.md](CHANGELOG.md)（英語）にあります。
 
 ## Rust から使う
 
@@ -420,7 +225,7 @@ let done = convert_file_within("upload-1/crate.obj", &limits)?;
 | `crates/splats`                                                     | スプラットを GPU 用に詰める。`core` と `importers/splat` が使う               |
 | `importers/bvh`                                                     | BVH を GLB に変える                                                           |
 | `importers/vox`・`3ds`・`mmd`・`points`・`off`・`amf`・`x3d`・`abc` | VOX・3DS・PMX・PMD・PCD・XYZ・OFF・AMF・VRML・X3D・Alembic を GLB に変える    |
-| `demo`                                                              | デモのページ。npm の miru3d を使う                                            |
+| `demo`                                                              | サイト（トップ・例・Docs）。npm の miru3d を使う                              |
 | `fixtures`                                                          | テスト用の小さなモデル。`scripts` のスクリプトが作る                          |
 
 Mac アプリは、専用の URL でページにファイルを渡します。ページが読めるのは、開いたモデルと、同じフォルダとその下のファイルだけです。

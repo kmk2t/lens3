@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!--site:head-->
+    <link rel="stylesheet" href="../example.css" />
+    <script type="module" src="./main.ts"></script>
+    <script type="module" src="../../site/page.ts"></script>
+  </head>
+  <body>
+    <!--site:bar-->
+    <main class="example" id="example" tabindex="-1">
+      <!--example:above-->
+      <div class="view">
+        <canvas id="view" tabindex="0" role="application" aria-label="A knot of Gaussian splats" data-ja-label="Gaussian splat の結び目"></canvas>
+      </div>
+      <div class="controls">
+        <p><span data-ja="スプラットの数:">Splats:</span> <b id="count" translate="no">–</b></p>
+        <p class="hint" data-ja="ドラッグで回り、ホイールかピンチで寄ります。矢印キーでも回せます。">Drag to turn it, scroll or pinch to come closer. The arrow keys turn it too.</p>
+      </div>
+      <!--example:below-->
+    </main>
+  </body>
+</html>

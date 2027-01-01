@@ -1,38 +1,25 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="light dark" />
-    <title data-text="title"></title>
-    <meta name="description" data-content="description" content="" />
-    <link rel="canonical" href="https://kmk2t.github.io/miru3d/" />
-    <link rel="icon" href="./src/icon.svg" type="image/svg+xml" />
+    <!--site:head-->
     <link rel="stylesheet" href="./src/style.css" />
     <script type="module" src="./src/main.ts"></script>
   </head>
   <body>
-    <a class="skip" href="#text" data-text="skip"></a>
-
-    <header>
-      <a class="name" href="./" translate="no">
-        <svg viewBox="0 0 32 32" aria-hidden="true">
-          <ellipse cx="16" cy="16" rx="15" ry="6" transform="rotate(-24 16 16)" />
-          <circle cx="16" cy="16" r="7" />
-        </svg>
-        miru3d
-      </a>
-      <nav>
-        <a href="https://www.npmjs.com/package/miru3d">npm</a>
-        <a href="https://github.com/kmk2t/miru3d">GitHub</a>
-        <button type="button" id="language" data-text="other"></button>
-      </nav>
-    </header>
-
-    <div class="stage">
-      <!-- biome-ignore lint/a11y/noInteractiveElementToNoninteractiveRole: it has keys of its own -->
+    <!--site:bar-->
+    <main class="stage" id="viewer">
+      <div class="room" id="room"></div>
       <canvas id="view" tabindex="0" role="application" data-label="view"></canvas>
+
+      <div class="intro">
+        <h1 data-text="heading"></h1>
+        <div class="install">
+          <code translate="no">npm install miru3d</code>
+          <button type="button" data-copy="install" data-text="copy"></button>
+        </div>
+      </div>
       <p class="facts" id="facts"></p>
+
       <p class="hint" id="hint"><span class="mouse" data-text="hintMouse"></span><span class="touch" data-text="hintTouch"></span></p>
       <div class="notes">
         <p class="loading" id="loading" data-text="loading" hidden></p>
@@ -43,133 +30,118 @@
           <button type="button" id="note-close" data-text="close"></button>
         </div>
       </div>
-      <div class="bar">
-        <div class="player" id="player" hidden>
-          <button type="button" id="play" class="round" data-label="play">
+
+      <div class="panel">
+        <section class="sheet" id="look" aria-labelledby="look-title">
+          <div class="sheet-head">
+            <h2 id="look-title" data-text="look"></h2>
+            <button type="button" class="icon" popovertarget="look" popovertargetaction="hide" data-label="close">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+          </div>
+          <p class="aside" id="splat-note" data-text="splatNote" hidden></p>
+          <fieldset id="closer" hidden>
+            <legend data-text="closer"></legend>
+            <div class="choices">
+              <button type="button" data-closer="whole" data-text="whole"></button>
+              <button type="button" data-closer="glass" data-text="glass"></button>
+              <button type="button" data-closer="coat" data-text="coat"></button>
+              <button type="button" data-closer="metal" data-text="metal"></button>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend data-text="light"></legend>
+            <div class="segments">
+              <label><input type="radio" name="light" autocomplete="off" value="studio" checked /><span data-text="studio"></span></label>
+              <label><input type="radio" name="light" autocomplete="off" value="day" /><span data-text="day"></span></label>
+              <label><input type="radio" name="light" autocomplete="off" value="evening" /><span data-text="evening"></span></label>
+              <label><input type="radio" name="light" autocomplete="off" value="plain" /><span data-text="plain"></span></label>
+            </div>
+          </fieldset>
+          <label class="switch">
+            <span data-text="shadows"></span>
+            <input type="checkbox" role="switch" id="shadows" autocomplete="off" checked />
+          </label>
+          <label class="switch">
+            <span data-text="tone"></span>
+            <input type="checkbox" role="switch" id="tone" autocomplete="off" checked />
+          </label>
+          <label class="slider" id="exposure-row">
+            <span data-text="exposure"></span>
+            <input type="range" id="exposure" autocomplete="off" min="0.4" max="2" step="0.1" value="1" />
+            <output id="exposure-value" for="exposure">1.0</output>
+          </label>
+        </section>
+        <button type="button" id="unfold" aria-expanded="false" aria-controls="codes">
+          <span data-text="code"></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        </button>
+        <section class="sheet" id="codes" aria-labelledby="codes-title">
+          <div class="sheet-head">
+            <h2 id="codes-title" data-text="code"></h2>
+            <button type="button" class="icon" popovertarget="codes" popovertargetaction="hide" data-label="close">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+          </div>
+          <div class="install">
+            <code translate="no">npm install miru3d</code>
+            <button type="button" data-copy="install" data-text="copy"></button>
+          </div>
+          <div class="code">
+            <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: keys scroll it, which Safari needs this for -->
+            <!-- biome-ignore lint/a11y/useSemanticElements: a section cannot keep the spaces of code -->
+            <pre tabindex="0" role="region" data-label="codeBlock"><code id="code" translate="no"></code></pre>
+            <button type="button" data-copy="code" data-text="copyCode"></button>
+          </div>
+        </section>
+      </div>
+
+      <div class="desk">
+        <div class="tools">
+          <div class="player" id="player" hidden>
+            <button type="button" id="play" class="icon round" data-label="play">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path class="is-play" d="M8 5.5v13l11-6.5z" />
+                <path class="is-pause" d="M7 5.5h3.5v13H7zM13.5 5.5H17v13h-3.5z" />
+              </svg>
+            </button>
+            <input type="range" id="time" min="0" max="1" step="any" value="0" data-label="time" />
+          </div>
+          <button type="button" id="fit" class="icon round" data-label="fit">
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path class="is-play" d="M8 5.5v13l11-6.5z" />
-              <path class="is-pause" d="M7 5.5h3.5v13H7zM13.5 5.5H17v13h-3.5z" />
+              <path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" />
             </svg>
           </button>
-          <input type="range" id="time" min="0" max="1" step="any" value="0" data-label="time" />
         </div>
-        <button type="button" id="fit" data-text="fit"></button>
-        <button type="button" class="main" data-do="open" data-text="open"></button>
+        <div class="dock">
+          <fieldset class="shelf">
+            <legend class="hidden" data-text="samples"></legend>
+            <button type="button" data-sample="dinos">
+              <img src="./src/dinos.webp" alt="" width="176" height="104" /><b data-text="dinos"></b>
+            </button>
+            <button type="button" data-sample="orrery">
+              <img src="./src/orrery.webp" alt="" width="176" height="104" /><b data-text="orrery"></b>
+            </button>
+            <button type="button" data-sample="house">
+              <img src="./src/house.webp" alt="" width="176" height="104" /><b data-text="house"></b>
+            </button>
+            <button type="button" data-sample="knot">
+              <img src="./src/knot.webp" alt="" width="176" height="104" /><b data-text="knot"></b>
+            </button>
+          </fieldset>
+          <button type="button" class="main" data-do="open">
+            <span data-text="open"></span><small data-text="private"></small>
+          </button>
+        </div>
+        <div class="tabs">
+          <button type="button" popovertarget="look" data-text="lookShort"></button>
+          <button type="button" popovertarget="codes" data-text="codeShort"></button>
+        </div>
       </div>
+
       <p class="drop" id="drop" data-text="drop"></p>
       <input type="file" id="files" multiple hidden />
-    </div>
-
-    <main id="text">
-      <section class="intro">
-        <h1 data-text="heading"></h1>
-        <p class="lead" data-text="lead"></p>
-        <div class="install">
-          <code data-label="install" translate="no">npm install miru3d</code>
-          <button type="button" data-copy="install" data-text="copy"></button>
-        </div>
-        <fieldset>
-          <legend data-text="samples"></legend>
-          <div class="samples">
-          <button type="button" data-sample="dinos">
-            <b data-text="dinos"></b><span data-text="dinosKind"></span>
-          </button>
-          <button type="button" data-sample="orrery">
-            <b data-text="orrery"></b><span data-text="orreryKind"></span>
-          </button>
-          <button type="button" data-sample="house">
-            <b data-text="house"></b><span data-text="houseKind"></span>
-          </button>
-          <button type="button" data-sample="knot">
-            <b data-text="knot"></b><span data-text="knotKind"></span>
-          </button>
-          </div>
-        </fieldset>
-        <p class="quiet" data-text="private"></p>
-      </section>
-
-      <section>
-        <h2 data-text="look"></h2>
-        <p data-text="lookLead"></p>
-        <p class="aside" id="splat-note" data-text="splatNote" hidden></p>
-        <fieldset id="closer" hidden>
-          <legend data-text="closer"></legend>
-          <div class="choices">
-            <button type="button" data-closer="whole" data-text="whole"></button>
-            <button type="button" data-closer="glass" data-text="glass"></button>
-            <button type="button" data-closer="coat" data-text="coat"></button>
-            <button type="button" data-closer="metal" data-text="metal"></button>
-          </div>
-        </fieldset>
-        <fieldset>
-          <legend data-text="light"></legend>
-          <div class="segments">
-            <label><input type="radio" name="light" value="studio" checked /><span data-text="studio"></span></label>
-            <label><input type="radio" name="light" value="day" /><span data-text="day"></span></label>
-            <label><input type="radio" name="light" value="evening" /><span data-text="evening"></span></label>
-            <label><input type="radio" name="light" value="plain" /><span data-text="plain"></span></label>
-          </div>
-          <p class="quiet" id="light-note" data-text="studioNote"></p>
-        </fieldset>
-        <label class="switch">
-          <span><b data-text="shadows"></b><span class="quiet" data-text="shadowsNote"></span></span>
-          <input type="checkbox" role="switch" id="shadows" checked />
-        </label>
-        <label class="switch">
-          <span><b data-text="tone"></b><span class="quiet" data-text="toneNote"></span></span>
-          <input type="checkbox" role="switch" id="tone" checked />
-        </label>
-        <label class="slider" id="exposure-row">
-          <span data-text="exposure"></span>
-          <input type="range" id="exposure" min="0.4" max="2" step="0.1" value="1" />
-          <output id="exposure-value" for="exposure">1.0</output>
-        </label>
-      </section>
-
-      <section>
-        <h2 data-text="code"></h2>
-        <p data-text="codeLead"></p>
-        <div class="code">
-          <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: keys scroll it, which Safari needs this for -->
-          <!-- biome-ignore lint/a11y/useSemanticElements: a section cannot keep the spaces of code -->
-          <pre tabindex="0" role="region" data-label="codeBlock"><code id="code" translate="no"></code></pre>
-          <button type="button" data-copy="code" data-text="copyCode"></button>
-        </div>
-      </section>
-
-      <section>
-        <h2 data-text="formats"></h2>
-        <p data-text="formatsLead"></p>
-        <div class="formats" id="formats"></div>
-        <p class="quiet" data-text="formatsNote"></p>
-        <p>
-          <a href="https://github.com/kmk2t/miru3d#what-it-opens" data-text="formatsMore"></a>
-        </p>
-      </section>
-
-      <section>
-        <h2 data-text="start"></h2>
-        <p data-text="startLead"></p>
-        <div class="install">
-          <code data-label="install" translate="no">npm install miru3d</code>
-          <button type="button" data-copy="install" data-text="copy"></button>
-        </div>
-        <ul id="facts-list"></ul>
-        <ul class="links">
-          <li><a href="https://www.npmjs.com/package/miru3d" data-text="npm"></a></li>
-          <li><a href="https://github.com/kmk2t/miru3d" data-text="github"></a></li>
-          <li>
-            <a
-              href="https://github.com/kmk2t/miru3d#use-the-viewer-in-a-page"
-              data-text="docs"
-            ></a>
-          </li>
-        </ul>
-      </section>
-      <footer>
-        <a href="./NOTICE.txt" data-text="licenses"></a>
-      </footer>
+      <p class="hidden" role="status" id="status"></p>
     </main>
-    <p class="hidden" role="status" id="status"></p>
   </body>
 </html>

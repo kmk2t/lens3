@@ -12,11 +12,12 @@ import {
   withFiles,
 } from "miru3d";
 import house from "../../fixtures/house.vox?url";
+import type { Language } from "../site/bar.ts";
 import dinos from "./dinos.glb?url";
 import knot from "./knot.spz?url";
 import { codeOf, type Light, type Look, optionsOf, showCode } from "./look.ts";
 import orrery from "./orrery.glb?url";
-import { FORMATS, type Language, type Plain, type Words, words } from "./text.ts";
+import { type Words, words } from "./text.ts";
 
 const SAMPLES = {
   dinos: { url: dinos, name: "dinos.glb" },
@@ -42,20 +43,8 @@ const play = get("#play");
 const note = get("#note");
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
-// The language: what was chosen here before, or else the one of the browser
-
-const KEY = "miru3d-language";
-function firstLanguage(): Language {
-  try {
-    const kept = localStorage.getItem(KEY);
-    if (kept === "en" || kept === "ja") return kept;
-  } catch {
-    // Without storage, the choice lasts until the page is closed.
-  }
-  const known = navigator.languages.map((l) => l.slice(0, 2)).find((l) => l === "ja" || l === "en");
-  return known === "ja" ? "ja" : "en";
-}
-let language = firstLanguage();
+const currentLanguage = () => document.documentElement.lang as Language;
+let language = currentLanguage();
 let text: Words = words[language];
 
 const look: Look = { light: "studio", shadows: true, tone: true, exposure: 1 };
@@ -64,51 +53,23 @@ let open: { name: string; sample?: Sample; files?: ModelFiles; known?: boolean }
   ...SAMPLES.dinos,
   sample: "dinos",
 };
+/** What to show as soon as there is a viewer */
+let first = open;
 /** What the note says. It is a function, so that it can say it again in the other language. */
 let message: (() => string) | undefined;
 
-function setText() {
-  document.documentElement.lang = language;
-  for (const e of all("[data-text]")) e.textContent = text[e.dataset.text as Plain];
-  for (const e of all("[data-label]")) e.ariaLabel = text[e.dataset.label as Plain];
-  for (const e of all<HTMLMetaElement>("[data-content]"))
-    e.content = text[e.dataset.content as Plain];
-  get("#language").lang = language === "en" ? "ja" : "en";
-  get("#formats").replaceChildren(
-    ...Object.entries(FORMATS).map(([kind, names]) => {
-      const group = document.createElement("div");
-      const title = document.createElement("h3");
-      title.textContent = text[kind as keyof typeof FORMATS];
-      const list = document.createElement("ul");
-      list.append(
-        ...names.map((name) => Object.assign(document.createElement("li"), { textContent: name })),
-      );
-      group.append(title, list);
-      return group;
-    }),
-  );
-  get("#facts-list").replaceChildren(
-    ...text.facts.map((f) => Object.assign(document.createElement("li"), { textContent: f })),
-  );
+document.addEventListener("language", () => {
+  language = currentLanguage();
+  text = words[language];
   showLook();
   showInfo();
   showPlaying();
   if (message) get("#note-text").textContent = message();
-}
-
-get("#language").onclick = () => {
-  language = language === "en" ? "ja" : "en";
-  text = words[language];
-  try {
-    localStorage.setItem(KEY, language);
-  } catch {
-    // As above
-  }
-  setText();
-};
+  // What was said in the other language is over.
+  get("#status").textContent = "";
+});
 
 function showLook() {
-  get("#light-note").textContent = text[`${look.light}Note`];
   get("#exposure-row").hidden = !look.tone;
   get("#exposure-value").textContent = look.exposure.toFixed(1);
   const splats = (viewer?.info?.splats ?? 0) > 0;
@@ -148,11 +109,39 @@ const ROOM = {
 };
 const inRoom = (sample?: Sample) =>
   sample === "dinos" || sample === "orrery" ? sample : undefined;
+
+// The model is in the room that the panel and the dock leave free, while the canvas goes on below them:
+// it is larger than the window, by as much as its middle needs to be the middle of the room.
+
+const stage = get("#viewer");
+const room = get("#room");
+function share() {
+  const [all, free] = [canvas.getBoundingClientRect(), room.getBoundingClientRect()];
+  return { across: free.width / all.width, down: free.height / all.height };
+}
+function placeCanvas() {
+  const [all, free] = [stage.getBoundingClientRect(), room.getBoundingClientRect()];
+  const aside = free.left - (all.right - free.right);
+  const down = free.top - (all.bottom - free.bottom);
+  const edges = { left: aside, right: -aside, top: down, bottom: -down };
+  for (const [edge, by] of Object.entries(edges))
+    canvas.style.setProperty(`--${edge}`, `${Math.min(by, 0)}px`);
+}
+function fitRoom() {
+  if (!viewer) return;
+  viewer.fit();
+  const { across, down } = share();
+  const wide = canvas.clientWidth / canvas.clientHeight;
+  viewer.zoom(Math.min(1, wide) / Math.min(down, across * wide));
+}
+
 /** Where all of a sample is in view, also while it moves */
 function home(sample = inRoom(open.sample) ?? "orrery"): CameraState {
   const { middle, up, aside, yaw, pitch } = ROOM[sample];
   const half = Math.tan((28 * Math.PI) / 360);
-  const away = Math.max(up, (aside * canvas.clientHeight) / canvas.clientWidth) / half;
+  const { across, down } = share();
+  const wide = (across * canvas.clientWidth) / canvas.clientHeight;
+  const away = Math.max(up / down, aside / wide) / half;
   return placed(middle, yaw, pitch, away + aside / 2);
 }
 function placed(target: number[], yaw: number, pitch: number, away: number, fov = 28): CameraState {
@@ -201,13 +190,14 @@ for (const button of all("[data-closer]"))
     pressCloser(name);
     flyTo(CLOSER[name]?.() ?? home());
   };
-get("#fit").onclick = () => {
+function showAll() {
   cancelAnimationFrame(flight);
-  if (!inRoom(open.sample)) return viewer?.fit();
   untouched = true;
   pressCloser("whole");
-  flyTo(home());
-};
+  if (inRoom(open.sample)) flyTo(home());
+  else fitRoom();
+}
+get("#fit").onclick = showAll;
 function moved() {
   cancelAnimationFrame(flight);
   untouched = false;
@@ -217,11 +207,22 @@ function moved() {
 canvas.addEventListener("pointerdown", moved);
 canvas.addEventListener("wheel", moved, { passive: true });
 canvas.addEventListener("keydown", (e) => {
-  if (/^(Arrow|[+=;f-]$)/i.test(e.key)) moved();
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^(Arrow|[+=;-]$)/i.test(e.key)) moved();
 });
-new ResizeObserver(() => {
-  if (untouched && inRoom(open.sample) && viewer?.info) viewer.setCamera(home());
-}).observe(canvas);
+function resized() {
+  placeCanvas();
+  if (!untouched || !viewer?.info) return;
+  if (inRoom(open.sample)) viewer.setCamera(home());
+  else fitRoom();
+}
+let asked = 0;
+const sizes = new ResizeObserver(() => {
+  // In the next frame, as it changes the size of the canvas, which is observed too
+  cancelAnimationFrame(asked);
+  asked = requestAnimationFrame(resized);
+});
+for (const element of [stage, room, canvas]) sizes.observe(element);
 
 function showPlaying() {
   play.ariaLabel = viewer?.playing ? text.pause : text.play;
@@ -297,7 +298,10 @@ function explain(name: string, error: unknown, hasModel: boolean) {
 
 let waiting: ModelFiles | undefined;
 async function show(next: typeof open) {
-  if (!viewer) return;
+  if (!viewer) {
+    first = next;
+    return;
+  }
   say();
   const slow = setTimeout(() => {
     get("#loading").hidden = false;
@@ -326,6 +330,7 @@ async function show(next: typeof open) {
   open = next;
   waiting = next.files;
   untouched = true;
+  resized();
   for (const b of all("[data-sample]")) b.ariaPressed = `${b.dataset.sample === open.sample}`;
   get("#closer").hidden = open.sample !== "orrery";
   pressCloser("whole");
@@ -397,17 +402,34 @@ for (const button of all("[data-copy]"))
     }, 1600);
   };
 
-setText();
+// Beside the model there is a panel. Without the place for it, its two parts are sheets that open from
+// below. style.css has the same condition.
+const narrow = matchMedia("(max-width: 62rem), (max-height: 34rem)");
+const sheets = [get("#look"), get("#codes")];
+function setSheets() {
+  for (const sheet of sheets) sheet.popover = narrow.matches ? "auto" : null;
+}
+narrow.addEventListener("change", setSheets);
+setSheets();
+const unfold = get("#unfold");
+unfold.onclick = () => {
+  unfold.ariaExpanded = `${unfold.ariaExpanded !== "true"}`;
+};
+
+placeCanvas();
+showLook();
 try {
   viewer = await createViewer(canvas, {
     ...optionsOf(look),
+    controls: { keys: { f: showAll } },
     importers: () => import("miru3d/importers/all").then((m) => m.default),
   });
   viewer.addEventListener("play", showPlaying);
   viewer.addEventListener("time", showTime);
   viewer.addEventListener("error", ({ detail }) => explain(open.name, detail, true));
-  await show(open);
+  await show(first);
 } catch (error) {
   console.error(error);
-  say(() => text.noWebgl, { bad: true });
+  const noPart = error instanceof ViewerError && error.code === "part";
+  say(() => (noPart ? text.noStart : text.noWebgl), { bad: true, reload: noPart });
 }

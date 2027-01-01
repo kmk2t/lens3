@@ -12,7 +12,9 @@
     "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["node", "vite/client"]
+    "types": ["node", "vite/client"],
+    "allowJs": true,
+    "checkJs": false
   },
-  "include": ["src", "tests", "*.config.ts"]
+  "include": ["src", "site", "examples", "scripts", "tests", "*.config.ts"]
 }

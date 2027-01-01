@@ -17,6 +17,8 @@ const RULES = [
     /^(package\.json|bun\.lock|bunfig\.toml|tsconfig\.json|playwright\.config\.ts|THIRD_PARTY_NOTICES)$/,
     ["web"],
   ],
+  // A test of the viewer runs the example of a guide.
+  [/^demo\/docs\//, ["web", "demo"]],
   [/^demo\//, ["demo"]],
   [/^apps\/desktop\//, ["desktop"]],
 ];
