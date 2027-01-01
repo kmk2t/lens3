@@ -560,6 +560,7 @@ makes a `Scene` of the files, and `Viewer` draws it. Its `Error` has one of `mir
 | `crates/splats`                                                     | Packs splats for the GPU, for `core` and for `importers/splat`                    |
 | `importers/bvh`                                                     | Turns BVH into GLB                                                                |
 | `importers/vox`, `3ds`, `mmd`, `points`, `off`, `amf`, `x3d`, `abc` | Turn VOX, 3DS, PMX, PMD, PCD, XYZ, OFF, AMF, VRML, X3D and Alembic into GLB       |
+| `demo`                                                              | The demo page. It uses miru3d from npm                                            |
 | `fixtures`                                                          | Small models for the tests, made by scripts in `scripts`                          |
 
 The Mac app gives the page its files through its own URL scheme. The page can read only the opened

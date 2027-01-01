@@ -1,5 +1,6 @@
 // Checks that the license of every package miru3d is built with is in license-allowlist.json, or is an
 // exception with a reason there:  node scripts/check-licenses.mjs
+// With a folder that has a bun.lock of its own, only its npm packages:  node scripts/check-licenses.mjs demo
 // npm packages: all the installed ones, also devDependencies, because a build bundles those too.
 // Crates: the ones for the Mac app and for WebAssembly, also build dependencies and tests.
 // The name of an exception that ends with "-*" stands for every package whose name starts with what
@@ -110,13 +111,15 @@ const TARGETS = ["aarch64-apple-darwin", "x86_64-apple-darwin", "wasm32-unknown-
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
   const allowlist = JSON.parse(readFileSync(resolve(root, "license-allowlist.json"), "utf8"));
+  const folder = process.argv[2];
+  const cwd = resolve(root, folder ?? ".");
   const read = (cmd, args) =>
-    JSON.parse(execFileSync(cmd, args, { cwd: root, encoding: "utf8", maxBuffer: 2 ** 26 }));
+    JSON.parse(execFileSync(cmd, args, { cwd, encoding: "utf8", maxBuffer: 2 ** 26 }));
   const targets = TARGETS.flatMap((t) => ["--filter-platform", t]);
   const metadata = ["metadata", "--format-version", "1", "--locked", "--all-features", ...targets];
   const found = {
     npm: read("bun", ["pm", "licenses", "--json"]),
-    cargo: crateLicenses(read("cargo", metadata)),
+    ...(!folder && { cargo: crateLicenses(read("cargo", metadata)) }),
   };
   for (const [kind, licenses] of Object.entries(found)) {
     const { problems, total } = licenseProblems(allowlist, licenses);

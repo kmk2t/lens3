@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-export const JOBS = ["web", "clippy", "clippy-wasm", "test", "desktop"];
+export const JOBS = ["web", "clippy", "clippy-wasm", "test", "desktop", "demo"];
 export const FULL_JOBS = ["size", "browser"];
 
 // The first rule that fits a file counts.
@@ -17,6 +17,7 @@ const RULES = [
     /^(package\.json|bun\.lock|bunfig\.toml|tsconfig\.json|playwright\.config\.ts|THIRD_PARTY_NOTICES)$/,
     ["web"],
   ],
+  [/^demo\//, ["demo"]],
   [/^apps\/desktop\//, ["desktop"]],
 ];
 
