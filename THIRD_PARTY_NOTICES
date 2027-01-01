@@ -1700,7 +1700,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-meshoptimizer, whose format crates/core/src/meshopt.rs reads (MIT)
+meshoptimizer, whose format crates/meshopt reads (MIT)
 ================================================================================
 
 MIT License

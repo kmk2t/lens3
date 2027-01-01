@@ -128,7 +128,7 @@ in vec2 vUv, vUv1;
 in vec4 vColor;
 out vec4 outColor;
 uniform vec4 uColor;
-uniform vec3 uSpecular;
+uniform vec4 uSpecular;
 uniform vec4 uParams; // metalness, roughness, cutoff, strength of the AO
 uniform vec4 uEmissive; // rgb, strength of the normal map
 uniform vec3 uSky, uGround, uUp, uSun[SUNS], uSunDir[SUNS];
@@ -270,13 +270,13 @@ void main() {
   color.a = 1.0;
 #endif
 #ifdef ID
-  outColor = vec4(uSpecular, 1.0);
+  outColor = vec4(uSpecular.rgb, 1.0);
 #elif defined(UNLIT)
   outColor = vec4(shown(max(color.rgb, 0.0)), color.a);
 #else
   float metal = uParams.x, rough = uParams.y;
 #ifdef SPECULAR
-  vec3 specular = uSpecular;
+  vec3 specular = uSpecular.rgb;
 #ifdef MR_MAP
   vec4 sg = texture(uMrMap, UV(1));
   specular *= sg.rgb;

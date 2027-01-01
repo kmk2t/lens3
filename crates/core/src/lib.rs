@@ -26,6 +26,7 @@ pub use miru3d_splats::Splats;
 use scene::*;
 use shader::*;
 pub use shadow::{Floor, Shadows};
+use std::cell::Cell;
 use std::f32::consts::PI;
 
 /// From where a model is seen at first
@@ -146,6 +147,8 @@ struct Shader {
     exposure: Location,
     to_scene: Location,
     around_light: Location,
+    /// What the program was told last: `color`, `params`, `emissive` and `specular`
+    sent: Cell<[[f32; 4]; 4]>,
 }
 
 const LIGHTS: [&str; 5] = ["uSky", "uGround", "uSun", "uUp", "uSunDir"];
@@ -292,6 +295,14 @@ fn gl_mode(mode: Mode) -> u32 {
 }
 
 fn compile(gl: &Gl, defines: &str, vertex: &str, fragment: &str) -> Res<Program> {
+    let program = start(gl, defines, vertex, fragment)?;
+    check(gl, program)?;
+    Ok(program)
+}
+
+/// Lets the GPU build a program. It goes on by itself until the first question about the program,
+/// so several should be started before the first `check`.
+fn start(gl: &Gl, defines: &str, vertex: &str, fragment: &str) -> Res<Program> {
     unsafe {
         let program = gl.create_program()?;
         for (kind, source) in [
@@ -305,14 +316,19 @@ fn compile(gl: &Gl, defines: &str, vertex: &str, fragment: &str) -> Res<Program>
             gl.delete_shader(s);
         }
         gl.link_program(program);
-        if !gl.get_program_link_status(program) {
-            return Err(
-                ["cannot build a shader: ", &gl.get_program_info_log(program)]
-                    .concat()
-                    .into(),
-            );
-        }
         Ok(program)
+    }
+}
+
+/// Waits until a program is built.
+fn check(gl: &Gl, program: Program) -> Res<()> {
+    unsafe {
+        if gl.get_program_link_status(program) {
+            return Ok(());
+        }
+        let why = gl.get_program_info_log(program);
+        gl.delete_program(program);
+        Err(["cannot build a shader: ", &why].concat().into())
     }
 }
 
@@ -966,6 +982,12 @@ impl Viewer {
         if let Some(i) = self.shaders.iter().position(|s| s.flags == flags) {
             return Ok(i);
         }
+        let program = self.start_shader(flags)?;
+        self.finish_shader(flags, program)?;
+        Ok(self.shaders.len() - 1)
+    }
+
+    fn start_shader(&self, flags: u32) -> Res<Program> {
         let Variant {
             suns,
             shadows,
@@ -992,8 +1014,13 @@ impl Viewer {
                 defines.push('\n');
             }
         }
+        let fragment = [SUNLIGHT, FRAGMENT].concat();
+        start(&self.gl, &defines, VERTEX, &fragment)
+    }
+
+    fn finish_shader(&mut self, flags: u32, program: Program) -> Res<()> {
         let gl = &self.gl;
-        let program = compile(gl, &defines, VERTEX, &[SUNLIGHT, FRAGMENT].concat())?;
+        check(gl, program)?;
         unsafe {
             gl.use_program(Some(program));
             let maps = [
@@ -1039,19 +1066,38 @@ impl Viewer {
                 exposure: at("uExposure"),
                 to_scene: at("uToScene"),
                 around_light: at("uAroundLight"),
+                sent: Cell::new([[f32::NAN; 4]; 4]),
             });
         }
-        Ok(self.shaders.len() - 1)
+        Ok(())
     }
 
     /// Builds the shaders that are not there yet, and the shadows.
     fn prepare(&mut self) -> Res<()> {
-        for k in 0..self.instances.len() {
-            let i = self.instances[k];
-            if !i.hidden {
-                self.shader(self.flags(i))?;
+        let mut started: Vec<(u32, Program)> = vec![];
+        let mut done = Ok(());
+        for i in self.instances.iter().filter(|i| !i.hidden) {
+            let flags = self.flags(*i);
+            let mut all = self.shaders.iter().map(|s| s.flags);
+            if all.any(|f| f == flags) || started.iter().any(|s| s.0 == flags) {
+                continue;
+            }
+            match self.start_shader(flags) {
+                Ok(program) => started.push((flags, program)),
+                Err(e) => {
+                    done = Err(e);
+                    break;
+                }
             }
         }
+        for (flags, program) in started {
+            if done.is_ok() {
+                done = self.finish_shader(flags, program);
+            } else {
+                unsafe { self.gl.delete_program(program) };
+            }
+        }
+        done?;
         if let Some(s) = self.shadows() {
             self.cast_shadows(s)?;
             self.build_shadow_floor()?;
@@ -1234,14 +1280,20 @@ impl Viewer {
         unsafe {
             gl.uniform_matrix_4_f32_slice(s.model_view.as_ref(), false, mv.as_ref());
             if !same || i.paint.is_some() {
-                gl.uniform_4_f32_slice(s.color.as_ref(), &color);
-                gl.uniform_4_f32_slice(
-                    s.params.as_ref(),
-                    &[metalness, roughness, k.cutoff, k.ao_strength],
-                );
-                let e = k.emissive;
-                gl.uniform_4_f32_slice(s.emissive.as_ref(), &[e[0], e[1], e[2], k.normal_scale]);
-                gl.uniform_3_f32_slice(s.specular.as_ref(), &k.specular.unwrap_or_default());
+                let (e, f) = (k.emissive, k.specular.unwrap_or_default());
+                let now = [
+                    color,
+                    [metalness, roughness, k.cutoff, k.ao_strength],
+                    [e[0], e[1], e[2], k.normal_scale],
+                    [f[0], f[1], f[2], 0.0],
+                ];
+                let sent = s.sent.replace(now);
+                let places = [&s.color, &s.params, &s.emissive, &s.specular];
+                for ((at, now), sent) in places.into_iter().zip(now).zip(sent) {
+                    if now != sent {
+                        gl.uniform_4_f32_slice(at.as_ref(), &now);
+                    }
+                }
                 if flags & COAT != 0 {
                     gl.uniform_3_f32_slice(s.coat.as_ref(), &k.coat);
                 }

@@ -220,6 +220,8 @@ let done = convert_file_within("upload-1/crate.obj", &limits)?;
 | `importers/fbx`                                                     | FBX を GLB に変える（[ufbx](https://github.com/ufbx/ufbx)）                   |
 | `importers/usd`・`dae`・`3mf`                                       | USD・DAE・3MF を GLB に変える（[baozi](https://crates.io/crates/baozi-core)） |
 | `crates/uri`                                                        | モデルの中の URI を読む                                                       |
+| `crates/meshopt`                                                    | meshopt を展開する。`core` が使う                                             |
+| `crates/memory`                                                     | WebAssembly の部品がメモリを増やす方法                                        |
 | `crates/scene-writer`                                               | その 3 つに共通の、baozi のシーンを GLB に変える部分                          |
 | `crates/packed-text`                                                | 圧縮したテキストと XML を読む                                                 |
 | `crates/splats`                                                     | スプラットを GPU 用に詰める。`core` と `importers/splat` が使う               |
@@ -233,6 +235,8 @@ Mac アプリは、専用の URL でページにファイルを渡します。�
 ## 開発
 
 `mise exec -- bun run check` で、lint・型・テスト・ライセンス・ビルド・Chromium と WebKit でのテストを実行します。ブラウザは、先に 1 回 `mise exec -- bunx playwright install chromium webkit` で入れます。WASM は、早く済む軽い最適化で作ります。`mise exec -- bun run check:size` は、配るときと同じ設定で作り、読み込む大きさを確かめます。
+
+`mise exec -- bun run bench` は、ファイルを開く時間・1 コマの時間・メモリを、three.js の同じページと並べて計ります。今の数字と計り方は [bench](bench/README.md) にあります。
 
 `mise exec -- bun run package` は、npm 用のパッケージ（`.tgz`）を `.artifacts` に作り、このフォルダの外の空のプロジェクトに入れて、型と Vite での組み立てを確かめます。自分のプロジェクトには `npm install <ファイル>` で入ります。`package:light` は、もうある WASM で同じことをします（テスト専用）。
 

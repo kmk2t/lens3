@@ -31,7 +31,7 @@ env:
 #   changed files                                                      jobs, besides changes, quick and check
 #   -----------------------------------------------------------------  --------------------------------------
 #   *.md in the root folder, LICENSE                                   none
-#   packages/, tests/, package.json, bun.lock, bunfig.toml,            web
+#   packages/, tests/, bench/, package.json, bun.lock, bunfig.toml,    web
 #     tsconfig.json, playwright.config.ts, THIRD_PARTY_NOTICES
 #   demo/docs/                                                         web, demo
 #   demo/, but not its docs/                                           demo

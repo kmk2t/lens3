@@ -8,6 +8,9 @@ use miru3d_core::{Error, Splats, Viewer, gltf};
 use wasm_bindgen::prelude::*;
 use web_sys::{ImageBitmap, WebGl2RenderingContext};
 
+#[global_allocator]
+static MEMORY: miru3d_memory::Memory = miru3d_memory::Memory::new();
+
 /// JS gets an `Error` whose message is "code: detail".
 fn js(e: Error) -> JsError {
     JsError::new(&[e.code, ": ", &e.detail].concat())

@@ -1066,6 +1066,7 @@ dependencies = [
  "glam",
  "glow",
  "miru3d-draco",
+ "miru3d-meshopt",
  "miru3d-splats",
  "miru3d-uri",
 ]
@@ -1089,6 +1090,7 @@ name = "miru3d-draco"
 version = "0.0.0"
 dependencies = [
  "draco-core",
+ "miru3d-memory",
  "wasm-bindgen",
 ]
 
@@ -1096,6 +1098,7 @@ dependencies = [
 name = "miru3d-glb-writer"
 version = "0.0.0"
 dependencies = [
+ "miru3d-memory",
  "miru3d-splats",
 ]
 
@@ -1260,6 +1263,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "miru3d-memory"
+version = "0.0.0"
+
+[[package]]
+name = "miru3d-meshopt"
+version = "0.0.0"
+
+[[package]]
 name = "miru3d-packed-text"
 version = "0.0.0"
 dependencies = [
@@ -1292,6 +1303,7 @@ dependencies = [
  "glam",
  "glow",
  "miru3d-core",
+ "miru3d-memory",
  "wasm-bindgen",
  "web-sys",
 ]

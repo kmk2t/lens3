@@ -313,43 +313,110 @@ fn many_nodes_cannot_show_many_parts_each() {
         )
         .into_bytes()
     };
-    let started = std::time::Instant::now();
     assert_eq!(code(file(300, 300)), "opened");
     assert_eq!(code(file(5000, 5000)), "too-large");
-    assert!(started.elapsed().as_secs() < 10, "{:?}", started.elapsed());
 }
 
 #[test]
-fn the_box_of_a_large_shape_on_many_nodes_does_not_take_long() {
+fn the_box_of_a_large_shape_on_many_nodes_does_not_read_every_point() {
     let points = 200_000;
     let mut bin = vec![0u8; points * 12];
-    for (at, v) in [1f32, 2.0, 3.0].iter().enumerate() {
+    for (at, v) in [1f32, 2.0, 3.0, 5.0].iter().enumerate() {
         bin[at * 4..at * 4 + 4].copy_from_slice(&v.to_le_bytes());
     }
-    let nodes: Vec<String> = (0..2000)
-        .map(|i| format!(r#"{{"mesh":0,"translation":[{i},0,0]}}"#))
-        .collect();
-    let plain = glb(&bin, points, r#""POSITION":0"#, &nodes.join(","), "");
-    let scene = open(plain).unwrap();
-    let started = std::time::Instant::now();
+    let many = |one: &str, last: &str| [vec![one; 150].join(","), last.to_string()].join(",");
+    // The last one is turned by 45 degrees. No point of it is as far to the left, or as high, as the
+    // corners of its box.
+    let turned = r#"{"mesh":0,"rotation":[0,0,0.38268343,0.9238795]}"#;
+    let nodes = many(r#"{"mesh":0}"#, turned);
+    let scene = open(glb(&bin, points, r#""POSITION":0"#, &nodes, "")).unwrap();
+    let corner = std::f32::consts::SQRT_2;
+    let high = 7.0 / corner;
     box_is(
         &scene,
         &scene.pose(None),
-        [0.0, 0.0, 0.0],
-        [2000.0, 2.0, 3.0],
+        [-corner, 0.0, 0.0],
+        [5.0, high, 3.0],
     );
-    assert!(started.elapsed().as_secs() < 10, "{:?}", started.elapsed());
 
-    // One that bends has no box of its own to stand for it.
+    // One that bends has no box of its own to stand for it. Of the last one, the first point is
+    // still read, and the second one, which is further to the right, is not.
     let one = 1f32.to_le_bytes();
     bin.extend((0..points).flat_map(|_| [one, [0; 4], [0; 4], [0; 4]].concat()));
-    let nodes = vec![r#"{"mesh":0,"skin":0}"#; 2000].join(",");
+    let last = r#"{"mesh":0,"skin":1},{"translation":[10,0,0]}"#;
+    let nodes = many(r#"{"mesh":0,"skin":0}"#, last);
     let skinned = r#""POSITION":0,"JOINTS_0":1,"WEIGHTS_0":2"#;
-    let skins = r#","skins":[{"joints":[0]}]"#;
+    let skins = r#","skins":[{"joints":[0]},{"joints":[151]}]"#;
     let scene = open(glb(&bin, points, skinned, &nodes, skins)).unwrap();
-    let started = std::time::Instant::now();
-    box_is(&scene, &scene.pose(None), [0.0, 0.0, 0.0], [1.0, 2.0, 3.0]);
-    assert!(started.elapsed().as_secs() < 10, "{:?}", started.elapsed());
+    box_is(&scene, &scene.pose(None), [0.0, 0.0, 0.0], [11.0, 2.0, 3.0]);
+}
+
+#[test]
+fn parts_read_only_their_own_of_the_vertices_that_they_share() {
+    // Whole, these would be 12 GB.
+    let part = r#"{"attributes":{"POSITION":0},"indices":1}"#;
+    let file = format!(
+        r#"{{"asset":{{"version":"2.0"}},"nodes":[{{"mesh":0}}],"accessors":[
+        {{"componentType":5126,"count":1000000,"type":"VEC3"}},
+        {{"componentType":5125,"count":3,"type":"SCALAR"}}],
+        "meshes":[{{"primitives":[{}]}}]}}"#,
+        vec![part; 1000].join(",")
+    );
+    let scene = open(file.into_bytes()).unwrap();
+    assert_eq!(scene.primitives.len(), 1000);
+    assert_eq!(scene.primitives[0].geometry.positions, [0.0; 3]);
+}
+
+#[test]
+fn a_part_of_the_vertices_is_the_same_as_in_the_whole() {
+    let floats = |all: &[f32]| -> Vec<u8> { all.iter().flat_map(|v| v.to_le_bytes()).collect() };
+    let places: Vec<f32> = (0..24).map(|v| v as f32).collect();
+    let colors: Vec<u8> = (0..8).flat_map(|v| [v * 30, 255, 0, 9]).collect();
+    let moved = floats(&[0.0, 0.0, 7.0]);
+    let bin = [floats(&places), colors, vec![6, 2, 3, 6, 0, 0, 0, 0], moved].concat();
+    let data: String = bin.iter().map(|b| format!("%{b:02x}")).collect();
+    let part = |indices: usize| {
+        format!(
+            r#"{{"attributes":{{"POSITION":0,"COLOR_0":1,"NORMAL":5}},"indices":{indices},
+            "targets":[{{"POSITION":2}}]}}"#
+        )
+    };
+    let file = format!(
+        r#"{{"asset":{{"version":"2.0"}},"nodes":[{{"mesh":0}}],
+        "buffers":[{{"byteLength":{},"uri":"data:,{data}"}}],
+        "bufferViews":[{{"buffer":0,"byteLength":96}},
+            {{"buffer":0,"byteOffset":96,"byteLength":32,"byteStride":4}},
+            {{"buffer":0,"byteOffset":128,"byteLength":8}},
+            {{"buffer":0,"byteOffset":136,"byteLength":12}}],
+        "accessors":[{{"bufferView":0,"componentType":5126,"count":8,"type":"VEC3"}},
+            {{"bufferView":1,"componentType":5121,"normalized":true,"count":8,"type":"VEC3"}},
+            {{"componentType":5126,"count":8,"type":"VEC3","sparse":{{"count":1,
+                "indices":{{"bufferView":2,"byteOffset":3,"componentType":5121}},
+                "values":{{"bufferView":3}}}}}},
+            {{"bufferView":2,"componentType":5121,"count":3,"type":"SCALAR"}},
+            {{"componentType":5121,"count":9,"type":"SCALAR"}},
+            {{"bufferView":0,"componentType":5126,"count":7,"type":"VEC3"}}],
+        "meshes":[{{"primitives":[{},{}]}}]}}"#,
+        bin.len(),
+        part(3),
+        part(4)
+    );
+    let scene = open(file.into_bytes()).unwrap();
+    let [some, all] = [0, 1].map(|i| &scene.primitives[i].geometry);
+    assert_eq!(
+        (some.indices.as_slice(), all.positions.len()),
+        (&[0, 1, 2][..], 24)
+    );
+    for (new, old) in [6, 2, 3].into_iter().enumerate() {
+        let of = |v: &[f32], i: usize, n: usize| v[i * n..i * n + n].to_vec();
+        assert_eq!(of(&some.positions, new, 3), of(&all.positions, old, 3));
+        assert_eq!(of(&some.colors, new, 4), of(&all.colors, old, 4));
+    }
+    assert!((some.colors[0] - 180.0 / 255.0).abs() < 1e-6);
+    assert_eq!((some.targets[0].at[0], all.targets[0].at[0]), (0, 6));
+    assert_eq!(some.targets[0].positions, all.targets[0].positions);
+    // There are fewer of these than vertices.
+    assert!(some.normals.is_empty() && all.normals.is_empty());
 }
 
 /// A GLB of one shape of points, with the place of each in `bin` and then a weight of four numbers

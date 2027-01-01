@@ -14,7 +14,10 @@ test("only documents: none of the heavy jobs", () => {
 
 test("only the web part: types and build", () => {
   assert.deepEqual(jobs("packages/viewer/src/index.ts"), ["web"]);
-  assert.deepEqual(jobs("packages/app/index.html", "tests/app.spec.ts", "README.md"), ["web"]);
+  assert.deepEqual(
+    jobs("packages/app/index.html", "tests/app.spec.ts", "bench/run.mjs", "README.md"),
+    ["web"],
+  );
   assert.deepEqual(jobs("tsconfig.json"), ["web"]);
 });
 

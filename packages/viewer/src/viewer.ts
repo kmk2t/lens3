@@ -952,13 +952,7 @@ export class Viewer extends EventTarget {
         const why = moved.length ? `; redirected: ${moved.join(", ")}` : "";
         throw new ViewerError("missing", missing.join(", ") + why, missing);
       }
-      for (let job = 0; job < loader.draco_count(); job++) {
-        const data = loader.draco_data(job);
-        if (!data.length) continue;
-        const mesh = await (decoder ?? lacks("Draco")).draco(data, loader.draco_attributes(job));
-        this.#alive();
-        loader.provide_draco(job, mesh.indices, mesh.points, mesh.values);
-      }
+      if (loader.draco_count()) await this.#decodeShapes(loader, decoder ?? lacks("Draco"));
       if (loader.uses("KHR_texture_basisu")) await (decoder ?? lacks("KTX2")).readyForKtx2();
       this.#alive();
       if (loader.has_splats()) {
@@ -979,6 +973,29 @@ export class Viewer extends EventTarget {
       } finally {
         if (!broken) loader?.free();
       }
+    }
+  }
+
+  async #decodeShapes(loader: Loader, decoder: Decoder): Promise<void> {
+    const left = new Array(loader.draco_count()).keys();
+    let over = false;
+    const work = async () => {
+      for (const job of left) {
+        const data = loader.draco_data(job) as Uint8Array<ArrayBuffer>;
+        if (!data.length) continue;
+        const attributes = loader.draco_attributes(job);
+        const mesh = await decoder.draco(data, attributes);
+        // After a failure the loader is gone.
+        if (over) return;
+        this.#alive();
+        loader.provide_draco(job, mesh.indices, mesh.points, mesh.values);
+      }
+    };
+    try {
+      // Two for each worker, so that none waits for this thread
+      await Promise.all(Array.from({ length: 2 * decoder.most }, work));
+    } finally {
+      over = true;
     }
   }
 

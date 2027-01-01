@@ -391,6 +391,10 @@ macro_rules! importer {
     ($deps:path, $convert:path) => {
         pub use $crate::{Code, Converted, Failure, Files, Limits};
 
+        #[cfg(target_arch = "wasm32")]
+        #[global_allocator]
+        static MEMORY: $crate::memory::Memory = $crate::memory::Memory::new();
+
         /// Reads the model and, as long as `deps` names more, the files that it refers to, and
         /// converts them. `read` gets the names as the model has them, seen from where `main` is
         /// seen from (`tex/a.png`, `mat/../a.png`), and gives `None` for a file that is not there.
