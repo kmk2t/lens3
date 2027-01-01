@@ -215,7 +215,7 @@ test("the switches change the picture and the code", async ({ page }) => {
     last = await picture(page);
   };
   await expect(page.getByRole("radio", { name: "Studio" })).toBeChecked();
-  await expect(code).toContainText("0xb0acaa");
+  await expect(code).toContainText("0x3a3d42");
   await page.getByText("Evening", { exact: true }).click();
   await expect(code).toContainText("0xffab66");
   await changed();

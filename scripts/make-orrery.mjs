@@ -1,6 +1,6 @@
 // Makes one of the models of the demo page, demo/src/orrery.glb:  node scripts/make-orrery.mjs
 // A small machine of brass that turns four planets around a lamp of glass. Each part shows something of
-// the viewer: bare metal, glass with a tint, a clear coat, an image, and an animation without a seam.
+// the viewer: worn metal, thin glass with a tint, a clear coat, images, and an animation without a seam.
 // It is in the repo, so this only has to run after a change here.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18,19 +18,69 @@ const samplers = [];
 
 const unit = (v) => v.map((x) => x / (Math.hypot(...v) || 1));
 
-/** A shape from points with their normals, and faces that count from 0 */
-function shape(points, normals, faces, uvs) {
+/** How often the image of the wear fits into a meter */
+const WEAR = 22;
+const GEAR_THICKNESS = 0.0042;
+const WHEELS = [
+  { teeth: 20, r: 0.0215, height: 0.1555 },
+  { teeth: 26, r: 0.0275, height: 0.1365 },
+  { teeth: 32, r: 0.0335, height: 0.1175 },
+  { teeth: 38, r: 0.0395, height: 0.0985 },
+];
+const PLATE = { r: 0.0755, top: 0.0345 };
+/** What keeps the light away from the parts around the axis. It is round, so it does so while it turns. */
+const DISCS = [
+  ...WHEELS.map(({ r, height }) => ({ r, levels: [height, height + GEAR_THICKNESS] })),
+  { r: PLATE.r, levels: [PLATE.top] },
+];
+/** Directions to all sides, evenly */
+const AROUND = Array.from({ length: 96 }, (_, i) => {
+  const [y, a] = [((i + 0.5) / 96) * 2 - 1, i * Math.PI * (3 - Math.sqrt(5))];
+  const r = Math.sqrt(1 - y * y);
+  return [r * Math.cos(a), y, r * Math.sin(a)];
+});
+/** How much of the light gets to a point between the discs. Some always does, so it is from 0.16 to 1. */
+function lightAt([x, y, z], normal) {
+  let [open, all] = [0, 0];
+  for (const [dx, dy, dz] of AROUND) {
+    const facing = dx * normal[0] + dy * normal[1] + dz * normal[2];
+    if (facing <= 0) continue;
+    all += facing;
+    const hidden = DISCS.some(({ r, levels }) =>
+      levels.some((level) => {
+        const far = (level - y) / dy;
+        return far > 0.0006 && Math.hypot(x + dx * far, z + dz * far) < r;
+      }),
+    );
+    if (!hidden) open += facing;
+  }
+  return 0.16 + (0.84 * open) / all;
+}
+
+/**
+ * A shape from points with their normals, and faces that count from 0. A part around the axis says at
+ * which height it is, and is darker where the discs keep the light away.
+ */
+function shape(points, normals, faces, uvs, height) {
   const [min, max] = [Math.min, Math.max].map((f) =>
     [0, 1, 2].map((a) =>
       points.reduce((m, p) => f(m, Math.fround(p[a])), Math.fround(points[0][a])),
     ),
   );
   const indices = points.length > 65535 ? Uint32Array : Uint16Array;
+  const colors = () =>
+    points.flatMap(([x, y, z], i) => {
+      const gray = Math.round(lightAt([x, y + height, z], normals[i]) * 255);
+      return [gray, gray, gray, 255];
+    });
   return {
     attributes: {
       POSITION: m.numbers(new Float32Array(points.flat()), "VEC3", { min, max }),
       NORMAL: m.numbers(new Float32Array(normals.flat()), "VEC3"),
-      ...(uvs && { TEXCOORD_0: m.numbers(new Float32Array(uvs.flat()), "VEC2") }),
+      TEXCOORD_0: m.numbers(new Float32Array(uvs.flat()), "VEC2"),
+      ...(height !== undefined && {
+        COLOR_0: m.numbers(new Uint8Array(colors()), "VEC4", { normalized: true }),
+      }),
     },
     indices: m.numbers(new indices(faces), "SCALAR"),
   };
@@ -39,27 +89,32 @@ function shape(points, normals, faces, uvs) {
 /**
  * Turns outlines around the Y axis. Each one is a list of [radius, height] from the bottom to the top
  * of the outside, and is smooth in itself. Between two of them is an edge. `repeat` is how often
- * the image of the material goes around.
+ * the image of the material goes around. Without it, the image is that of the wear, in its size.
  */
-function lathe(outlines, across = 72, repeat = 0) {
+function lathe(outlines, across = 72, { repeat, height } = {}) {
   const [points, normals, faces, uvs] = [[], [], [], []];
   for (const line of outlines) {
     const first = points.length;
+    const widest = Math.max(...line.map(([r]) => r));
+    const times = repeat ?? Math.max(Math.round(widest * TAU * WEAR), 1);
+    let along = 0;
     line.forEach(([r, y], j) => {
+      if (j > 0) along += Math.hypot(r - line[j - 1][0], y - line[j - 1][1]);
+      const v = repeat ? 1 - j / (line.length - 1) : along * WEAR;
       const [a, b] = [line[Math.max(j - 1, 0)], line[Math.min(j + 1, line.length - 1)]];
       const [nr, ny] = unit([b[1] - a[1], a[0] - b[0]]);
       for (let i = 0; i <= across; i++) {
         const [s, c] = [Math.sin((i / across) * TAU), Math.cos((i / across) * TAU)];
         points.push([r * s, y, r * c]);
         normals.push([nr * s, ny, nr * c]);
-        uvs.push([(i / across) * repeat, 1 - j / (line.length - 1)]);
+        uvs.push([(i / across) * times, v]);
         if (i === across || j === line.length - 1) continue;
         const k = first + j * (across + 1) + i;
         faces.push(k, k + 1, k + across + 2, k, k + across + 2, k + across + 1);
       }
     });
   }
-  return shape(points, normals, faces, repeat ? uvs : undefined);
+  return shape(points, normals, faces, uvs, height);
 }
 
 /** A part of a circle as an outline, from one angle to another. 0 is to the outside, a quarter is up. */
@@ -83,49 +138,83 @@ const disc = (r, y, height, edge = height / 4) => [
     [0, y + height],
   ],
 ];
-const ball = (r, across, steps) => lathe([arc(0, 0, r, -QUARTER, QUARTER, steps)], across, 1);
+const ball = (r, across, steps) =>
+  lathe([arc(0, 0, r, -QUARTER, QUARTER, steps)], across, { repeat: 1 });
 const torus = (r, thick, across = 96) => lathe([arc(r, 0, thick, -TAU / 2, TAU / 2, 10)], across);
+const rod = (r, from, to) =>
+  lathe(
+    [
+      [
+        [r, from],
+        [r, to],
+      ],
+    ],
+    16,
+  );
 
-function gear(teeth, r, height, hole) {
-  const depth = 0.0042;
-  const [points, normals, faces] = [[], [], []];
-  const rim = Array.from({ length: teeth * 4 }, (_, i) => {
-    const a = ((Math.floor(i / 4) + [0.06, 0.2, 0.44, 0.58][i % 4]) / teeth) * TAU;
-    const at = i % 4 === 1 || i % 4 === 2 ? r : r - depth;
-    return [Math.sin(a) * at, Math.cos(a) * at];
-  });
-  const inner = rim.map(([x, z]) => unit([x, z]).map((v) => v * hole));
+function gear({ teeth, r, height }) {
+  const [depth, hole, rings] = [0.0042, 0.006, 6];
+  const bevel = 0.00035;
+  const [points, normals, faces, uvs] = [[], [], [], []];
+  const outline = (inside) =>
+    Array.from({ length: teeth * 4 }, (_, i) => {
+      const [k, side] = [i % 4, i % 4 < 2 ? 1 : -1];
+      const a =
+        ((Math.floor(i / 4) + [0.06, 0.2, 0.44, 0.58][k]) / teeth) * TAU + (side * inside) / r;
+      const at = (k === 1 || k === 2 ? r : r - depth) - inside;
+      return [Math.sin(a) * at, Math.cos(a) * at];
+    });
+  const [rim, face] = [outline(0), outline(bevel)];
+  const count = rim.length;
+  const wearOffset = [teeth * 0.37, teeth * 0.23];
+  const put = ([x, y, z], normal) => {
+    uvs.push([x * WEAR + wearOffset[0], (z + y) * WEAR + wearOffset[1]]);
+    normals.push(normal);
+    return points.push([x, y, z]) - 1;
+  };
   for (const [y, up] of [
-    [height, 1],
+    [GEAR_THICKNESS, 1],
     [0, -1],
   ]) {
     const first = points.length;
-    for (const [x, z] of [...rim, ...inner]) {
-      points.push([x, y, z]);
-      normals.push([0, up, 0]);
-    }
-    rim.forEach((_, i) => {
-      const [a, b] = [i, (i + 1) % rim.length];
-      const quad = [a, b, b + rim.length, a, b + rim.length, a + rim.length].map((k) => k + first);
+    const root = r - depth - bevel;
+    for (let k = 0; k <= rings; k++)
+      for (const [x, z] of face) {
+        const to = k === 0 ? 1 : (root + ((hole - root) * k) / rings) / Math.hypot(x, z);
+        put([x * to, y, z * to], [0, up, 0]);
+      }
+    for (let i = 0; i < rings * count; i++) {
+      const [a, b] = [first + i, first + i - (i % count) + ((i + 1) % count)];
+      const quad = [a, b, b + count, a, b + count, a + count];
       faces.push(...(up > 0 ? quad : quad.reverse()));
-    });
+    }
   }
-  rim.forEach(([x, z], i) => {
-    const [x2, z2] = rim[(i + 1) % rim.length];
-    const normal = unit([z - z2, 0, x2 - x]);
-    const first = points.length;
-    points.push([x, 0, z], [x2, 0, z2], [x2, height, z2], [x, height, z]);
-    normals.push(normal, normal, normal, normal);
-    faces.push(...[0, 1, 2, 0, 2, 3].map((k) => k + first));
+  rim.forEach((a, i) => {
+    const j = (i + 1) % count;
+    const b = rim[j];
+    const out = unit([a[1] - b[1], 0, b[0] - a[0]]);
+    const band = ([from, low], [to, high], up) => {
+      const corners = [
+        [from[i], low],
+        [from[j], low],
+        [to[j], high],
+        [to[i], high],
+      ];
+      const k = corners.map(([[x, z], y]) => put([x, y, z], unit([out[0], up, out[2]])));
+      faces.push(k[0], k[1], k[2], k[0], k[2], k[3]);
+    };
+    band([face, 0], [rim, bevel], -1);
+    band([rim, bevel], [rim, GEAR_THICKNESS - bevel], 0);
+    band([rim, GEAR_THICKNESS - bevel], [face, GEAR_THICKNESS], 1);
   });
-  return shape(points, normals, faces);
+  return shape(points, normals, faces, uvs, height);
 }
 
 const materials = [];
 const textures = [];
 const images = [];
-function image(pixel) {
-  const bufferView = m.view(m.bytes(png(256, pixel)));
+function image(pixel, size = 256) {
+  const bufferView = m.view(m.bytes(png(size, pixel)));
   images.push({ bufferView, mimeType: "image/png" });
   return { index: textures.push({ source: images.length - 1 }) - 1 };
 }
@@ -139,15 +228,14 @@ const coated = (name, pbr) =>
     { metallicFactor: 0, roughnessFactor: 0.55, ...pbr },
     { KHR_materials_clearcoat: { clearcoatFactor: 1, clearcoatRoughnessFactor: 0.03 } },
   );
-// The thickness is that of a ball with a radius of 1, and is resized with it.
-const clear = (name, thicknessFactor, attenuationColor, attenuationDistance) =>
+// Without a thickness it is an empty ball of thin glass, and what is inside is seen as it is.
+const clear = (name, color) =>
   material(
     name,
-    { metallicFactor: 0, roughnessFactor: 0.02 },
+    { baseColorFactor: [...color, 1], metallicFactor: 0, roughnessFactor: 0.02 },
     {
       KHR_materials_transmission: { transmissionFactor: 1 },
-      KHR_materials_volume: { thicknessFactor, attenuationColor, attenuationDistance },
-      KHR_materials_ior: { ior: 1.45 },
+      KHR_materials_ior: { ior: 1.5 },
     },
   );
 
@@ -172,7 +260,50 @@ function dial(u, v) {
   return long || (v > 0.12 && v < 0.5 && near(5, 0.028)) ? [0.16, 0.12, 0.08] : [0.93, 0.78, 0.5];
 }
 
-const brass = metal("brass", [0.83, 0.56, 0.23], 0.24);
+let seed = 1;
+/** The same numbers from 0 to 1 each time the script runs */
+const random = () => {
+  seed = (seed * 48271) % 2147483647;
+  return seed / 2147483647;
+};
+/** Soft spots of chance, so many from side to side. They go on over the edges of the image. */
+function spots(n) {
+  const grid = Array.from({ length: n * n }, random);
+  const at = (x, y) => grid[(y % n) * n + (x % n)];
+  const mix = (a, b, t) => a + (b - a) * t * t * (3 - 2 * t);
+  return (u, v) => {
+    const [x, y] = [Math.floor(u * n), Math.floor(v * n)];
+    const [s, t] = [u * n - x, v * n - y];
+    return mix(mix(at(x, y), at(x + 1, y), s), mix(at(x, y + 1), at(x + 1, y + 1), s), t);
+  };
+}
+const [large, middle, small, grain] = [4, 8, 16, 96].map(spots);
+const scratches = Array.from({ length: 110 }, () => {
+  const a = random() * TAU;
+  const [x, y, along, deep] = [random(), random(), 0.03 + 0.16 * random(), random()];
+  return { x, y, c: Math.cos(a), s: Math.sin(a), along, deep };
+});
+/** How deep the scratches are here, from 0 to 1 */
+const scratched = (u, v) =>
+  scratches.reduce((most, { x, y, c, s, along, deep }) => {
+    const [dx, dy] = [u - x, v - y].map((d) => d - Math.round(d));
+    const end = 1 - Math.abs(dx * c + dy * s) / along;
+    const side = 1 - Math.abs(dy * c - dx * s) / 0.003;
+    return end > 0 && side > 0 ? Math.max(most, Math.min(side * 2, 1) * (0.4 + 0.6 * deep)) : most;
+  }, 0);
+/** Metal that hands have touched: green is how rough it is, and blue how much of a metal. */
+function worn(u, v) {
+  const dull = 0.55 * large(u, v) + 0.28 * middle(u, v) + 0.17 * small(u, v);
+  const rough = 0.2 + 0.65 * Math.max(dull - 0.42, 0) + 0.07 * (grain(u, v) - 0.5);
+  return [1, Math.min(rough + 0.11 * scratched(u, v), 1), 1];
+}
+
+const brass = material("brass", {
+  baseColorFactor: [0.86, 0.6, 0.27, 1],
+  metallicFactor: 1,
+  roughnessFactor: 1,
+  metallicRoughnessTexture: image(worn, 512),
+});
 const steel = metal("steel", [0.72, 0.74, 0.76], 0.16);
 const lacquer = coated("blue lacquer", { baseColorFactor: [0.008, 0.06, 0.085, 1] });
 const red = coated("red lacquer", { baseColorFactor: [0.62, 0.035, 0.012, 1] });
@@ -182,8 +313,8 @@ const scale = material("dial", {
   metallicFactor: 1,
   roughnessFactor: 0.34,
 });
-const lamp = clear("amber glass", 1.6, [1, 0.5, 0.1], 0.03);
-const sea = clear("green glass", 1.6, [0.08, 0.66, 0.5], 0.03);
+const lamp = clear("amber glass", [1, 0.8, 0.5]);
+const sea = clear("green glass", [0.5, 0.93, 0.82]);
 
 const mesh = (name, primitives) =>
   meshes.push({ name, primitives: primitives.map(([s, material]) => ({ ...s, material })) }) - 1;
@@ -212,25 +343,9 @@ const sphere = (name, material, r, more) =>
 const LYING = [0, 0, -Math.SQRT1_2, Math.SQRT1_2];
 
 /** An arm at a height, with its gear, a weight at the short end, and a planet on a pin */
-function arm({ name, height, reach, lift, turns, start, teeth, wheel, planet }) {
-  const rod = lathe(
-    [
-      arc(0.0026, 0, 0, 0, 0, 1)
-        .slice(0, 1)
-        .concat([[0.0026, reach + 0.045]]),
-    ],
-    16,
-  );
-  const pin = lathe(
-    [
-      [
-        [0.0022, 0],
-        [0.0022, lift],
-      ],
-    ],
-    16,
-  );
-  const hub = lathe(disc(0.0135, -0.0045, 0.009, 0.002), 40);
+function arm({ name, wheel, reach, lift, turns, start, planet }) {
+  const { height } = wheel;
+  const hub = lathe(disc(0.0135, -0.0045, 0.009, 0.002), 40, { height });
   const cup = lathe(disc(0.0062, -0.0062, 0.0115, 0.0024), 28);
   const weight = lathe(disc(0.0105, -0.007, 0.014, 0.004), 32);
   const turner = node(name, {
@@ -238,12 +353,12 @@ function arm({ name, height, reach, lift, turns, start, teeth, wheel, planet }) 
     children: [
       node(`${name} gear`, {
         mesh: mesh(`${name} gear`, [
-          [gear(teeth, wheel, 0.0042, 0.006), brass],
+          [gear(wheel), brass],
           [hub, brass],
         ]),
       }),
       node(`${name} rod`, {
-        mesh: mesh(`${name} rod`, [[rod, brass]]),
+        mesh: mesh(`${name} rod`, [[rod(0.0026, 0, reach + 0.045), brass]]),
         translation: [-0.045, 0, 0],
         rotation: LYING,
       }),
@@ -254,7 +369,7 @@ function arm({ name, height, reach, lift, turns, start, teeth, wheel, planet }) 
       }),
       node(`${name} pin`, {
         mesh: mesh(`${name} pin`, [
-          [pin, brass],
+          [rod(0.0022, 0, lift), brass],
           [cup, brass],
         ]),
         translation: [reach, 0, 0],
@@ -288,19 +403,19 @@ const feet = torus(0.0995, 0.0042);
 const plate = lathe(
   [
     [
-      [0.0755, 0.0325],
-      [0.0755, 0.0345],
+      [PLATE.r, 0.0325],
+      [PLATE.r, PLATE.top],
     ],
     [
-      [0.0755, 0.0345],
-      [0.052, 0.0345],
+      [PLATE.r, PLATE.top],
+      [0.052, PLATE.top],
     ],
   ],
   72,
-  36,
+  { repeat: 36 },
 );
-const collar = lathe(disc(0.05, 0.032, 0.0052, 0.0018));
-const column = lathe([
+const collar = lathe(disc(0.05, 0.032, 0.0052, 0.0018), 72, { height: 0 });
+const profile = [
   arc(0.02, 0.0415, 0.0045, -QUARTER, QUARTER, 8),
   [
     [0.019, 0.046],
@@ -321,7 +436,8 @@ const column = lathe([
     [0.0165, 0.1935],
     [0.0158, 0.1945],
   ],
-]);
+];
+const column = lathe(profile, 72, { height: 0 });
 const stand = node("stand", {
   mesh: mesh("stand", [
     [base, lacquer],
@@ -331,23 +447,21 @@ const stand = node("stand", {
   ]),
 });
 const foot = node("foot", { mesh: mesh("foot", [[feet, brass]]), translation: [0, 0.0135, 0] });
-const light = sphere("lamp", lamp, 0.0275, { translation: [0, 0.217, 0] });
-const core = sphere("core", brass, 0.009, { translation: [0, 0.217, 0] });
+const glass = sphere("lamp", lamp, 0.0275, { translation: [0, 0.217, 0] });
+const core = sphere("core", brass, 0.0085, { translation: [0, 0.217, 0] });
+const stem = node("stem", { mesh: mesh("stem", [[rod(0.0022, 0.19, 0.212), brass]]) });
 
 const arms = [
   arm({
-    ...{ name: "first", height: 0.1555, reach: 0.064, lift: 0.045, turns: 5, start: 0.6 },
-    ...{ teeth: 20, wheel: 0.0215 },
+    ...{ name: "first", wheel: WHEELS[0], reach: 0.064, lift: 0.045, turns: 5, start: 0.6 },
     planet: (translation) => [sphere("steel planet", steel, 0.0115, { translation })],
   }),
   arm({
-    ...{ name: "second", height: 0.1365, reach: 0.106, lift: 0.056, turns: 3, start: 3.7 },
-    ...{ teeth: 26, wheel: 0.0275 },
+    ...{ name: "second", wheel: WHEELS[1], reach: 0.106, lift: 0.056, turns: 3, start: 3.7 },
     planet: (translation) => [sphere("red planet", red, 0.0195, { translation })],
   }),
   arm({
-    ...{ name: "third", height: 0.1175, reach: 0.154, lift: 0.066, turns: 2, start: 5.35 },
-    ...{ teeth: 32, wheel: 0.0335 },
+    ...{ name: "third", wheel: WHEELS[2], reach: 0.154, lift: 0.066, turns: 2, start: 5.35 },
     planet(translation) {
       const moon = sphere("moon", steel, 0.0062, { translation: [0.0385, 0.004, 0] });
       const wire = node("wire", {
@@ -356,12 +470,19 @@ const arms = [
       });
       const around = node("moon path", { translation, children: [moon, wire] });
       turning(around, 7, 1);
-      return [sphere("glass planet", sea, 0.0245, { translation }), around];
+      const inside = node("planet stem", {
+        mesh: mesh("planet stem", [[rod(0.0018, -0.024, 0), brass]]),
+        translation,
+      });
+      return [
+        sphere("glass planet", sea, 0.0245, { translation }),
+        sphere("planet core", brass, 0.0075, { translation }),
+        ...[inside, around],
+      ];
     },
   }),
   arm({
-    ...{ name: "fourth", height: 0.0985, reach: 0.212, lift: 0.084, turns: 1, start: 2.35 },
-    ...{ teeth: 38, wheel: 0.0395 },
+    ...{ name: "fourth", wheel: WHEELS[3], reach: 0.212, lift: 0.084, turns: 1, start: 2.35 },
     planet(translation) {
       const ring = lathe([
         arc(0.0535, 0, 0.0012, -TAU / 2, TAU / 2, 8),
@@ -394,13 +515,8 @@ const arms = [
 
 const out = join(import.meta.dirname, "../demo/src/orrery.glb");
 const glb = m.glb({
-  extensionsUsed: [
-    "KHR_materials_clearcoat",
-    "KHR_materials_transmission",
-    "KHR_materials_volume",
-    "KHR_materials_ior",
-  ],
-  scenes: [{ nodes: [stand, foot, light, core, ...arms] }],
+  extensionsUsed: ["KHR_materials_clearcoat", "KHR_materials_transmission", "KHR_materials_ior"],
+  scenes: [{ nodes: [stand, foot, glass, core, stem, ...arms] }],
   nodes,
   meshes,
   materials,
