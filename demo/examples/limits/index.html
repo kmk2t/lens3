@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!--site:head-->
+    <link rel="stylesheet" href="../example.css" />
+    <script type="module" src="./main.ts"></script>
+    <script type="module" src="../../site/page.ts"></script>
+  </head>
+  <body>
+    <!--site:bar-->
+    <main class="example" id="example" tabindex="-1">
+      <!--example:above-->
+      <div class="view">
+        <canvas id="view" tabindex="0" role="img" aria-label="A chair" data-ja-label="いす"></canvas>
+      </div>
+      <form class="controls">
+        <label class="slider">
+          <span data-ja="左右に回せる幅">Turns this far to each side</span>
+          <input type="range" name="turn" min="10" max="180" step="10" value="40" />
+        </label>
+        <label class="slider">
+          <span data-ja="寄れる近さ">Comes this close</span>
+          <input type="range" name="near" min="0.2" max="1" step="0.1" value="0.5" />
+        </label>
+        <label class="switch">
+          <span data-ja="横にずらせる">Can be moved sideways</span>
+          <input type="checkbox" role="switch" name="pan" checked />
+        </label>
+        <label class="switch">
+          <span data-ja="矢印キーで回せる">Arrow keys turn it</span>
+          <input type="checkbox" role="switch" name="keys" checked />
+        </label>
+        <p class="hint" data-ja="止まるまで、いすを回してみてください。R キー（このページで足したもの）で最初の見え方に戻ります。">Drag the chair until it stops. R, a key of this page, brings the first view back.</p>
+      </form>
+      <!--example:below-->
+    </main>
+  </body>
+</html>

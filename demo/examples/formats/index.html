@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!--site:head-->
+    <link rel="stylesheet" href="../example.css" />
+    <script type="module" src="./main.ts"></script>
+    <script type="module" src="../../site/page.ts"></script>
+  </head>
+  <body>
+    <!--site:bar-->
+    <main class="example" id="example" tabindex="-1">
+      <!--example:above-->
+      <div class="view">
+        <canvas id="view" tabindex="0" role="img" aria-label="The same model in another format" data-ja-label="同じモデルを別の形式で"></canvas>
+      </div>
+      <form class="controls">
+        <fieldset>
+          <legend data-ja="形式">Format</legend>
+          <div class="chips">
+            <label translate="no"><input type="radio" name="file" value="tube.glb" data-importer="–" checked />GLB</label>
+            <label translate="no"><input type="radio" name="file" value="tube.fbx" data-importer="miru3d/importers/fbx" />FBX</label>
+            <label translate="no"><input type="radio" name="file" value="tube.usda" data-importer="miru3d/importers/usd" />USD</label>
+            <label translate="no"><input type="radio" name="file" value="tube.usdz" data-importer="miru3d/importers/usd" />USDZ</label>
+            <label translate="no"><input type="radio" name="file" value="tube.dae" data-importer="miru3d/importers/dae" />DAE</label>
+            <label translate="no"><input type="radio" name="file" value="tube.abc" data-importer="miru3d/importers/abc" />Alembic</label>
+            <label translate="no"><input type="radio" name="file" value="tube.obj" data-importer="miru3d/importers/mesh" />OBJ</label>
+            <label translate="no"><input type="radio" name="file" value="tube.stl" data-importer="miru3d/importers/mesh" />STL</label>
+            <label translate="no"><input type="radio" name="file" value="tube.ply" data-importer="miru3d/importers/mesh" />PLY</label>
+            <label translate="no"><input type="radio" name="file" value="tube.3mf" data-importer="miru3d/importers/3mf" />3MF</label>
+            <label translate="no"><input type="radio" name="file" value="tube.3ds" data-importer="miru3d/importers/3ds" />3DS</label>
+            <label translate="no"><input type="radio" name="file" value="tube.off" data-importer="miru3d/importers/off" />OFF</label>
+            <label translate="no"><input type="radio" name="file" value="tube.amf" data-importer="miru3d/importers/amf" />AMF</label>
+            <label translate="no"><input type="radio" name="file" value="tube.wrl" data-importer="miru3d/importers/x3d" />VRML</label>
+            <label translate="no"><input type="radio" name="file" value="tube.x3d" data-importer="miru3d/importers/x3d" />X3D</label>
+            <label translate="no"><input type="radio" name="file" value="tube.pcd" data-importer="miru3d/importers/points" />PCD</label>
+            <label translate="no"><input type="radio" name="file" value="tube.xyz" data-importer="miru3d/importers/points" />XYZ</label>
+            <label translate="no"><input type="radio" name="file" value="tube.bvh" data-importer="miru3d/importers/bvh" />BVH</label>
+            <label translate="no"><input type="radio" name="file" value="tube.pmx" data-importer="miru3d/importers/mmd" />PMX</label>
+            <label translate="no"><input type="radio" name="file" value="tube.pmd" data-importer="miru3d/importers/mmd" />PMD</label>
+          </div>
+        </fieldset>
+        <dl class="facts" aria-live="polite">
+          <div><dt data-ja="ファイル">File</dt><dd id="file" translate="no">–</dd></div>
+          <div><dt data-ja="読んだ形式">Read as</dt><dd id="format" translate="no">–</dd></div>
+          <div><dt data-ja="変換の部品">Importer</dt><dd id="importer" translate="no">–</dd></div>
+          <div><dt data-ja="大きさ">Size</dt><dd id="size" translate="no">–</dd></div>
+          <div><dt data-ja="三角形 / 点 / ボーン">Triangles / points / bones</dt><dd id="shape" translate="no">–</dd></div>
+        </dl>
+      </form>
+      <!--example:below-->
+    </main>
+  </body>
+</html>

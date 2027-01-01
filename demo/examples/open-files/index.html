@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!--site:head-->
+    <link rel="stylesheet" href="../example.css" />
+    <script type="module" src="./main.ts"></script>
+    <script type="module" src="../../site/page.ts"></script>
+  </head>
+  <body>
+    <!--site:bar-->
+    <main class="example" id="example" tabindex="-1">
+      <!--example:above-->
+      <div class="view">
+        <canvas id="view" tabindex="0" role="img" aria-label="The model of the file" data-ja-label="ファイルのモデル"></canvas>
+      </div>
+      <div class="controls">
+        <label class="file">
+          <span data-ja="ファイルかフォルダを、ページのどこにでも落とせます。選ぶこともできます">Drop files or a folder anywhere on the page, or choose them</span>
+          <input type="file" id="files" multiple />
+        </label>
+        <p><span data-ja="表示中:">Shown:</span> <b id="name" translate="no">–</b></p>
+        <button type="button" id="try" data-ja="ファイルの足りないモデルで試す">Try one without its files</button>
+        <div class="note" id="missing" role="status" hidden>
+          <p><span data-ja="足りないファイル:">These files are missing:</span> <b id="names" translate="no"></b></p>
+          <button type="button" id="add" class="main" data-ja="足す">Add them</button>
+          <input type="file" id="more" multiple hidden />
+        </div>
+        <p class="bad" id="problem" role="alert" hidden>
+          <span data-ja="このファイルは出せません:">This file cannot be shown:</span> <code id="problem-code"></code>
+        </p>
+      </div>
+      <!--example:below-->
+    </main>
+  </body>
+</html>

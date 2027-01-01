@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!--site:head-->
+    <link rel="stylesheet" href="../example.css" />
+    <script type="module" src="./main.ts"></script>
+    <script type="module" src="../../site/page.ts"></script>
+  </head>
+  <body>
+    <!--site:bar-->
+    <main class="example" id="example" tabindex="-1">
+      <!--example:above-->
+      <div class="view">
+        <canvas id="view" tabindex="0" role="img" aria-label="A model that mirrors the room" data-ja-label="部屋を映すモデル"></canvas>
+      </div>
+      <form class="controls">
+        <fieldset>
+          <legend data-ja="モデル">Model</legend>
+          <div class="segments">
+            <label><input type="radio" name="model" value="orrery" checked /><span data-ja="天球儀">Orrery</span></label>
+            <label><input type="radio" name="model" value="coat" /><span data-ja="塗り">Lacquer</span></label>
+            <label><input type="radio" name="model" value="glass" /><span data-ja="ガラス">Glass</span></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend data-ja="光る板">Lamps</legend>
+          <label class="switch">
+          <span data-ja="上">Above</span>
+          <input type="checkbox" role="switch" name="panel" value="above" checked />
+        </label>
+          <label class="switch">
+          <span data-ja="左（暖かい色）">Left, warm</span>
+          <input type="checkbox" role="switch" name="panel" value="left" checked />
+        </label>
+          <label class="switch">
+          <span data-ja="右（冷たい色）">Right, cool</span>
+          <input type="checkbox" role="switch" name="panel" value="right" checked />
+        </label>
+        </fieldset>
+        <label class="slider">
+          <span data-ja="壁の色">Walls</span>
+          <input type="color" name="walls" value="#8c8a86" />
+        </label>
+        <label class="slider">
+          <span data-ja="明るさ">Brightness</span>
+          <input type="range" name="intensity" min="0" max="2" step="0.05" value="1" />
+        </label>
+        <label class="file">
+          <span data-ja="または、場所の画像（.hdr か、横が縦の 2 倍の写真）">Or an image of a place: .hdr, or any picture twice as wide as high</span>
+          <input type="file" name="image" accept=".hdr,image/*" />
+        </label>
+        <p class="bad" id="unreadable" role="alert" hidden data-ja="この画像は読めません。">This image cannot be read.</p>
+        <button type="reset" data-ja="はじめに戻す">Start over</button>
+      </form>
+      <!--example:below-->
+    </main>
+  </body>
+</html>

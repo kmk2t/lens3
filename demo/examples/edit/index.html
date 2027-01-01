@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!--site:head-->
+    <link rel="stylesheet" href="../example.css" />
+    <script type="module" src="./main.ts"></script>
+    <script type="module" src="../../site/page.ts"></script>
+  </head>
+  <body>
+    <!--site:bar-->
+    <main class="example" id="example" tabindex="-1">
+      <!--example:above-->
+      <div class="view">
+        <canvas id="view" tabindex="0" role="img" aria-label="A chair to change" data-ja-label="直せるいす"></canvas>
+      </div>
+      <div class="controls">
+        <label class="slider">
+          <span data-ja="部品">Part</span>
+          <select id="parts"><option value="" data-ja="押すか、ここで選ぶ">Click one, or choose</option></select>
+        </label>
+        <fieldset id="tools" disabled>
+          <legend data-ja="直す">Change it</legend>
+          <div class="choices">
+            <button type="button" class="swatch" data-color="d9503f" aria-label="Red" data-ja-label="赤"></button>
+            <button type="button" class="swatch" data-color="ecb950" aria-label="Yellow" data-ja-label="黄"></button>
+            <button type="button" class="swatch" data-color="3f9c86" aria-label="Green" data-ja-label="緑"></button>
+            <button type="button" class="swatch" data-color="35688f" aria-label="Blue" data-ja-label="青"></button>
+            <button type="button" class="swatch" data-color="f4efe6" aria-label="White" data-ja-label="白"></button>
+          </div>
+          <div class="choices">
+            <button type="button" id="up" data-ja="上へ">Up</button>
+            <button type="button" id="down" data-ja="下へ">Down</button>
+            <button type="button" id="turn" data-ja="回す">Turn</button>
+            <button type="button" id="delete" data-ja="消す">Delete</button>
+          </div>
+        </fieldset>
+        <div class="choices">
+          <button type="button" id="undo" disabled data-ja="元に戻す">Undo</button>
+          <button type="button" id="redo" disabled data-ja="やり直す">Redo</button>
+          <button type="button" id="save" class="main" data-ja="GLB で保存">Save as GLB</button>
+        </div>
+      </div>
+      <!--example:below-->
+    </main>
+  </body>
+</html>
