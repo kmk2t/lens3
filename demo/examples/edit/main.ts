@@ -7,6 +7,7 @@ const canvas = get<HTMLCanvasElement>("canvas");
 const parts = get<HTMLSelectElement>("#parts");
 const undo = get<HTMLButtonElement>("#undo");
 const redo = get<HTMLButtonElement>("#redo");
+const save = get<HTMLButtonElement>("#save");
 const tools = get<HTMLFieldSetElement>("#tools");
 
 const viewer = await createViewer(canvas, { environment: {}, shadows: {}, toneMapping: {} });
@@ -24,6 +25,7 @@ function show() {
   tools.disabled = !selected;
   undo.disabled = !editor.canUndo;
   redo.disabled = !editor.canRedo;
+  save.disabled = editor.parts.length === 0; // a file needs a part
 }
 editor.addEventListener("change", show);
 show();
@@ -34,6 +36,7 @@ canvas.onpointerdown = (e) => {
   from = [e.offsetX, e.offsetY];
 };
 canvas.onpointerup = (e) => {
+  if (e.button !== 0) return;
   const [x = 0, y = 0] = from;
   if (Math.hypot(e.offsetX - x, e.offsetY - y) < 5)
     editor.select(editor.pick(e.offsetX, e.offsetY));
@@ -54,7 +57,7 @@ get("#delete").onclick = () => editor.remove();
 undo.onclick = () => editor.undo();
 redo.onclick = () => editor.redo();
 
-get("#save").onclick = () => {
+save.onclick = () => {
   const glb = editor.toGlb();
   const link = document.createElement("a");
   link.href = URL.createObjectURL(glb);

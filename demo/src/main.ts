@@ -43,7 +43,6 @@ const play = get("#play");
 const note = get("#note");
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
-// site/site.ts chooses the language, and writes all that is always the same.
 const currentLanguage = () => document.documentElement.lang as Language;
 let language = currentLanguage();
 let text: Words = words[language];
@@ -54,6 +53,8 @@ let open: { name: string; sample?: Sample; files?: ModelFiles; known?: boolean }
   ...SAMPLES.dinos,
   sample: "dinos",
 };
+/** What to show as soon as there is a viewer */
+let first = open;
 /** What the note says. It is a function, so that it can say it again in the other language. */
 let message: (() => string) | undefined;
 
@@ -114,7 +115,6 @@ const inRoom = (sample?: Sample) =>
 
 const stage = get("#viewer");
 const room = get("#room");
-/** How much of the canvas the room is: from left to right, and from top to bottom */
 function share() {
   const [all, free] = [canvas.getBoundingClientRect(), room.getBoundingClientRect()];
   return { across: free.width / all.width, down: free.height / all.height };
@@ -127,7 +127,6 @@ function placeCanvas() {
   for (const [edge, by] of Object.entries(edges))
     canvas.style.setProperty(`--${edge}`, `${Math.min(by, 0)}px`);
 }
-/** Shows a whole model that has no place of its own. `fit` puts it into the whole canvas. */
 function fitRoom() {
   if (!viewer) return;
   viewer.fit();
@@ -208,6 +207,7 @@ function moved() {
 canvas.addEventListener("pointerdown", moved);
 canvas.addEventListener("wheel", moved, { passive: true });
 canvas.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (/^(Arrow|[+=;-]$)/i.test(e.key)) moved();
 });
 function resized() {
@@ -298,7 +298,10 @@ function explain(name: string, error: unknown, hasModel: boolean) {
 
 let waiting: ModelFiles | undefined;
 async function show(next: typeof open) {
-  if (!viewer) return;
+  if (!viewer) {
+    first = next;
+    return;
+  }
   say();
   const slow = setTimeout(() => {
     get("#loading").hidden = false;
@@ -324,10 +327,10 @@ async function show(next: typeof open) {
   }
   if (mine !== turn) return;
   cancelAnimationFrame(flight);
-  if (!inRoom(next.sample)) fitRoom();
   open = next;
   waiting = next.files;
   untouched = true;
+  resized();
   for (const b of all("[data-sample]")) b.ariaPressed = `${b.dataset.sample === open.sample}`;
   get("#closer").hidden = open.sample !== "orrery";
   pressCloser("whole");
@@ -424,8 +427,9 @@ try {
   viewer.addEventListener("play", showPlaying);
   viewer.addEventListener("time", showTime);
   viewer.addEventListener("error", ({ detail }) => explain(open.name, detail, true));
-  await show(open);
+  await show(first);
 } catch (error) {
   console.error(error);
-  say(() => text.noWebgl, { bad: true });
+  const noPart = error instanceof ViewerError && error.code === "part";
+  say(() => (noPart ? text.noStart : text.noWebgl), { bad: true, reload: noPart });
 }

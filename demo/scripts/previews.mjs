@@ -8,7 +8,6 @@ import { chromium } from "@playwright/test";
 const demo = join(import.meta.dirname, "..");
 const repo = join(demo, "..");
 
-/** The light of src/look.ts that a picture has, unless it says more */
 const studio = { light: "studio", shadows: true, tone: true, exposure: 1 };
 const DINOS = { model: "demo/src/dinos.glb", time: 1.2, camera: { yaw: -0.08, pitch: 0.2 } };
 const ORRERY = { model: "demo/src/orrery.glb", time: 2, camera: { yaw: 0.5, pitch: 0.32 } };
@@ -88,7 +87,6 @@ async function draw({ base, model, name, width, height, look, ...picture }) {
     waitForImages: true,
   });
   if (target) {
-    // Looks at this point, from the side and the distance that it has now
     const { eye, target: middle, ...rest } = viewer.camera;
     viewer.setCamera({ ...rest, eye: eye.map((x, i) => x - middle[i] + target[i]), target });
   }

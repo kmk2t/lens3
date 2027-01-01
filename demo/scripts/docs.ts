@@ -26,7 +26,6 @@ import { REFERENCE, referenceOf } from "./reference.ts";
 
 const repo = join(import.meta.dirname, "../..");
 
-/** The guides, in the order to read them. Each is in ../docs and in ../docs/ja. */
 export const GUIDES = [
   "getting-started",
   "open-files",
@@ -40,10 +39,8 @@ export const GUIDES = [
 ];
 
 interface Doc {
-  /** The path of the page from the top of the site */
   path: string;
   markdown: string;
-  /** Of a guide: its language, the same guide in the other one, and its file in the repository */
   language?: Language;
   other?: string;
   source?: string;
@@ -51,7 +48,6 @@ interface Doc {
 
 const LANGUAGES = ["en", "ja"] as const;
 const folderOf = (language: Language) => (language === "ja" ? "ja/" : "");
-/** The first guide is what `docs/` shows. */
 const pathOf = (guide: string, language: Language) =>
   `docs/${folderOf(language)}${guide === GUIDES[0] ? "" : `${guide}.html`}`;
 
@@ -82,17 +78,15 @@ function textOf(tokens: Token[]): string {
     })
     .join("");
 }
-/** The text of the first heading, or of the first paragraph */
 function firstOf(markdown: string, type: "heading" | "paragraph") {
   const found = new Marked().lexer(markdown).find((token) => token.type === type);
   return textOf((found as Tokens.Generic | undefined)?.tokens ?? []);
 }
 
-// The languages of the code in the docs, by the name after the fence
 const CODE = { ts: typescript, js: javascript, html: xml, sh: bash };
 for (const [name, language] of Object.entries(CODE)) hljs.registerLanguage(name, language);
 
-/** A block of code with a button to copy it. Keys scroll it, which Safari needs the tabindex for. */
+// Keys scroll the block of code, which Safari needs the tabindex for.
 export function codeBlock(code: string, lang = "", language?: Language): string {
   const write = writer(language);
   const html = Object.hasOwn(CODE, lang)
@@ -102,7 +96,6 @@ export function codeBlock(code: string, lang = "", language?: Language): string 
   return `<div class="code${long}"><pre tabindex="0" role="region" ${write.label({ en: "Code", ja: "コード" })}><code translate="no">${html}</code></pre>${write.element("button", { en: "Copy", ja: "コピー" }, 'type="button" data-copy')}</div>\n`;
 }
 
-/** Where a link of the Markdown leads on the site: to the page of a file, or to the file on GitHub */
 export function linkOf(href: string, { path: page, source = "" }: Pick<Doc, "path" | "source">) {
   if (href.startsWith("#")) return href;
   const up = "../".repeat(page.split("/").length - 1);
@@ -154,7 +147,6 @@ function toHtml(doc: Doc): { html: string; headings: Heading[] } {
   return { html: marked.parse(doc.markdown, { async: false }), headings };
 }
 
-/** The pages of the docs, for the menu */
 export const docEntries = (): Pick<Lists, "guides" | "reference"> => ({
   guides: GUIDES.map((name): Entry => {
     const [en, ja] = [guide(name, "en"), guide(name, "ja")];
@@ -230,7 +222,6 @@ function layout(doc: Doc, lists: Lists, scriptOf: (path: string) => string): str
 `;
 }
 
-/** The HTML of every page of the docs, by its file on the site */
 export const renderDocs = (lists: Lists, scriptOf: (path: string) => string) =>
   new Map(
     allDocs().map((doc) => [

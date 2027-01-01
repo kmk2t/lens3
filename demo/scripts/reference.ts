@@ -40,10 +40,8 @@ export const REFERENCE = [
 interface Declaration {
   name: string;
   kind: string;
-  /** Its comment */
   about: string;
   code: string;
-  /** What the file takes from others, to tell what is not public */
   imported: readonly string[];
 }
 
@@ -78,7 +76,6 @@ function statements(text: string): { about: string; code: string }[] {
   return found;
 }
 
-/** What a file declares, and the files that it exports from */
 function declarations(file: string, seen = new Set<string>()): Declaration[] {
   if (seen.has(file)) return [];
   seen.add(file);
@@ -102,7 +99,6 @@ const tidy = (code: string) =>
     .replace(/^export (declare )?/, "")
     .replace(/^(\s+)/gm, (space) => space.replaceAll("    ", "  "));
 
-/** The members of an interface or a class, without what is only for the package itself */
 function members({ code, imported }: Declaration, names: readonly string[]) {
   const inner = code.slice(code.indexOf("{\n") + 2, code.lastIndexOf("}"));
   const internal = imported.filter((name) => !names.includes(name));
@@ -182,7 +178,6 @@ function importers(): string {
   ].join("\n\n");
 }
 
-/** A page of the reference, as Markdown */
 export function referenceOf(page: string): string {
   const found = REFERENCE.find(({ name }) => name === page);
   if (!found) throw new Error(`There is no reference of ${page}`);

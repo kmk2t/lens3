@@ -26,7 +26,9 @@ async function start() {
       pan: data.has("pan"),
       keys: {
         r: (viewer) => viewer.setCamera(camera),
-        ...(data.has("keys") ? {} : { ArrowLeft: false, ArrowRight: false }),
+        ...(data.has("keys")
+          ? {}
+          : { ArrowLeft: false, ArrowRight: false, ArrowUp: false, ArrowDown: false }),
       },
     },
   });

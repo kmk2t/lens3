@@ -59,6 +59,7 @@ interface Words {
   codeShort: string;
   codeBlock: string;
   noWebgl: string;
+  noStart: string;
   errors: Record<ErrorCode, string>;
   /** `format` when none of the files is a model at all */
   noModel: string;
@@ -117,6 +118,7 @@ const en: Words = {
   code: "The code for this",
   codeShort: "Code",
   codeBlock: "Code",
+  noStart: "miru3d could not be loaded. Check the connection, and load the page again.",
   noWebgl: "This browser cannot draw in 3D here: miru3d needs WebGL2. The rest of the page works.",
   errors: {
     truncated: "This file ends in the middle. It may not have been copied completely.",
@@ -194,6 +196,7 @@ const ja: Words = {
   code: "いまの見え方のコード",
   codeShort: "コード",
   codeBlock: "コード",
+  noStart: "miru3d を読み込めませんでした。通信を確かめて、ページを読み直してください。",
   noWebgl:
     "このブラウザでは 3D を表示できません。miru3d には WebGL2 が必要です。ページのほかの部分は読めます。",
   errors: {

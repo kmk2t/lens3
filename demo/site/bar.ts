@@ -15,17 +15,12 @@ export const escapeHtml = (text: string) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 
-/**
- * Writes texts into HTML: in one language, or without one in English with the Japanese next to it,
- * which site.ts changes to.
- */
 export function writer(language?: Language) {
   const attribute = (name: string, of: string, { en, ja }: Text) =>
     language
       ? `${name}="${escapeHtml(language === "ja" ? ja : en)}"`
       : `${name}="${escapeHtml(en)}" data-ja-${of}="${escapeHtml(ja)}"`;
   return {
-    /** An element with this text */
     element: (tag: string, { en, ja }: Text, attributes = "") => {
       const name = tag + (attributes && ` ${attributes}`);
       if (language) return `<${name}>${escapeHtml(language === "ja" ? ja : en)}</${tag}>`;
@@ -50,12 +45,9 @@ const THEME = svg(
 const MENU = svg('<path d="M4 7h16M4 12h16M4 17h16"/>');
 const CLOSE = svg('<path d="M6 6l12 12M18 6L6 18"/>');
 
-/** A page of the site, in the menu */
 export interface Entry {
-  /** From the top of the site */
   path: Text | string;
   title: Text;
-  /** Whether the title is the name of something in code */
   code?: boolean;
 }
 export interface Lists {
@@ -65,24 +57,19 @@ export interface Lists {
 }
 
 export interface PageOptions {
-  /** The way from the page to the top of the site: `./`, `../` and so on */
   up: string;
-  /** The path of the page from the top of the site, as in the menu */
   path: string;
   title: Text;
   description: Text;
   lists: Lists;
-  /** For a page in one language, and then `other` is the way to it in the other one */
   language?: Language;
   other?: string;
-  /** The id of what the page is about, to skip the bar */
   main: string;
 }
 
 const both = (text: Text | string): Text =>
   typeof text === "string" ? { en: text, ja: text } : text;
 
-/** A link to a page of the site. Without the language of the page, it follows the one that is chosen. */
 export function pageLink(
   { up, path: here, language }: Pick<PageOptions, "up" | "path" | "language">,
   { path, title, code }: Entry,
@@ -98,7 +85,6 @@ export function pageLink(
   return text ? `<a ${all}>${text}</a>` : write.element("a", title, all);
 }
 
-/** What is in the head of every page. `script` is the address of site.ts, as JavaScript. */
 export function siteHead(
   { up, path, title, description, language }: PageOptions,
   script: string,
@@ -142,7 +128,7 @@ export function siteBar(options: PageOptions): string {
     `<li>${write.element("a", text, `href="${href}"`)}</li>`;
   const languageButton = other
     ? `<a id="site-language" href="${other}" hreflang="${language === "ja" ? "en" : "ja"}" lang="${language === "ja" ? "en" : "ja"}">${language === "ja" ? "English" : "日本語"}</a>`
-    : '<button type="button" id="site-language" data-ja="English">日本語</button>';
+    : '<button type="button" id="site-language" lang="ja" data-ja-lang="en" data-ja="English">日本語</button>';
   const icon = (id: string, more = "") =>
     `<button type="button" class="icon" ${id ? `id="${id}"` : ""}${more}>`;
 

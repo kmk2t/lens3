@@ -24,14 +24,11 @@ export function headingIds() {
   };
 }
 
-/** Markdown without its blocks of code, where a # is no heading */
 const withoutCode = (/** @type {string} */ markdown) => markdown.replace(/^```[\s\S]*?^```$/gm, "");
 /** @param {string} markdown */
 const headingsOf = (markdown) => [...withoutCode(markdown).matchAll(/^(#+) +(.+)$/gm)];
 
 /**
- * The links that lead nowhere: to a page or a file that is not on the site, to a heading that the page
- * does not have, or to a file that is not in the repository.
  * @param {Iterable<string>} pages
  * @param {(path: string) => string | undefined} read a file of the site
  * @param {(path: string) => string | undefined} readRepo a file of the repository
@@ -69,8 +66,6 @@ export function brokenLinks(pages, read, readRepo = () => "") {
 }
 
 /**
- * What differs between the two languages of a guide: they have the same headings, in their own words,
- * and the same number of blocks of code.
  * @param {string | undefined} en
  * @param {string | undefined} ja
  */
@@ -88,7 +83,6 @@ export function unpaired(en, ja) {
 }
 
 /**
- * The English of a page that has no Japanese next to it
  * @param {string} html
  */
 export function untranslated(html) {
@@ -111,7 +105,6 @@ export function untranslated(html) {
 }
 
 /**
- * The names that a file of types exports, with those that it passes on from other files
  * @param {string} file
  * @param {(file: string) => string} read
  * @returns {string[]}

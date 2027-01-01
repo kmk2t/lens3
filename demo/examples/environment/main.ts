@@ -5,6 +5,7 @@ import orrery from "../../src/orrery.glb?url";
 
 const canvas = document.querySelector("canvas") as HTMLCanvasElement;
 const form = document.querySelector("form") as HTMLFormElement;
+const file = form.querySelector("[name=image]") as HTMLInputElement;
 const unreadable = document.querySelector("#unreadable") as HTMLElement;
 const viewer = await createViewer(canvas, { toneMapping: {} });
 
@@ -29,6 +30,8 @@ async function surround() {
   try {
     await viewer.setEnvironment({ image, intensity });
   } catch {
+    file.value = ""; // back to the panels
+    await surround();
     unreadable.hidden = false;
   }
 }

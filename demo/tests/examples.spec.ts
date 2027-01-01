@@ -9,7 +9,6 @@ const picture = (page: Page) => shoot(view(page));
 const colorful = async (page: Page) => (await pixels(page, await picture(page)))[0]?.colorful ?? 0;
 const visited = new Set<string>();
 
-/** Opens the page of an example, and waits until it has drawn something. */
 async function open(page: Page, name: string) {
   visited.add(name);
   await page.goto(`./examples/${name}/`);
@@ -19,7 +18,6 @@ async function open(page: Page, name: string) {
     code.trimEnd(),
   );
 }
-/** Waits for another picture than the one before. */
 async function changes(page: Page, act: () => Promise<unknown>) {
   const before = await picture(page);
   await act();
@@ -82,6 +80,8 @@ test("environment: changes the room, and takes an image", async ({ page }) => {
   await expect(unreadable).toBeHidden();
   await input.setInputFiles({ name: "no.hdr", mimeType: "", buffer: Buffer.from("no image") });
   await expect(unreadable).toBeVisible();
+  // The panels are back, and so are their switches.
+  await changes(page, () => page.getByRole("switch", { name: "Above" }).click());
   await changes(page, () => page.getByRole("button", { name: "Start over" }).click());
   await expect(unreadable).toBeHidden();
 });
@@ -192,7 +192,6 @@ test("formats: opens every one of them", async ({ page }) => {
     .evaluateAll((radios) => radios.map((radio) => (radio as HTMLInputElement).value));
   expect(files).toHaveLength(20);
   for (const file of files) {
-    // A radio button is the label around it.
     await page.locator(`label:has([value="${file}"])`).click();
     await expect(page.locator("#file")).toHaveText(file);
     await expect(page.locator("#format")).not.toHaveText("–");
@@ -262,7 +261,6 @@ test("the list shows the examples of one entry, with the keyboard too", async ({
     await expect(cards.filter({ visible: true })).toHaveCount(count);
     await expect(page.locator(`label:has(:checked) .count`)).toHaveText(`${count}`);
   }
-  // The way back from an example leads to the same list.
   await page.getByRole("link", { name: "Change parts and save" }).first().click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Change parts and save");
   await page.waitForLoadState("networkidle");

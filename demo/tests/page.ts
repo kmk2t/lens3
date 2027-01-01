@@ -78,7 +78,6 @@ export async function pixels(page: Page, image: Buffer, areas?: readonly Area[])
   return found;
 }
 
-/** Turns the model by a drag over the middle of an element. */
 export async function drag(page: Page, over: Locator, by: number) {
   const box = await over.boundingBox();
   if (!box) throw new Error("nothing to drag over");

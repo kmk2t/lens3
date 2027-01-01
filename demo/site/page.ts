@@ -19,6 +19,16 @@ for (const button of document.querySelectorAll<HTMLElement>("[data-copy]")) {
   button.ariaLive = "polite";
 }
 
+// The code of an example leaves out what happens without WebGL 2 or without its model.
+const failed = document.querySelector<HTMLElement>("#failed");
+if (failed) {
+  const tell = (error: unknown) => {
+    if (error instanceof Error && !(error instanceof DOMException)) failed.hidden = false;
+  };
+  addEventListener("error", ({ error }) => tell(error));
+  addEventListener("unhandledrejection", ({ reason }) => tell(reason));
+}
+
 const links = new Map(
   [...document.querySelectorAll<HTMLAnchorElement>(".here a")].map((link) => [
     decodeURIComponent(link.hash.slice(1)),

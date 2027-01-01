@@ -26,6 +26,7 @@
       "linter": {
         "rules": {
           "a11y": {
+            "noInteractiveElementToNoninteractiveRole": "off",
             "noLabelWithoutControl": "off",
             "useAnchorContent": "off",
             "useAriaPropsForRole": "off",

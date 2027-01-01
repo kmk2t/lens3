@@ -52,6 +52,12 @@ input.onchange = () => input.files?.length && open(modelFiles(input.files));
 const more = get<HTMLInputElement>("#more");
 more.onchange = () => add([...(more.files ?? [])]);
 
+// Without this, choosing the same file again would be no change.
+for (const field of [input, more])
+  field.onclick = () => {
+    field.value = "";
+  };
+
 // Dropped: files or whole folders
 document.body.ondragover = (event) => event.preventDefault();
 document.body.ondrop = async (event) => {

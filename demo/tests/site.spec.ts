@@ -16,7 +16,6 @@ const scheme = (page: Page) =>
     return dark ? "dark" : "light";
   });
 
-// Every page that the menu leads to, in the parts that the tests share out
 for (const [part, language] of [
   ["docs/", "en"],
   ["docs/", "ja"],
@@ -53,11 +52,26 @@ for (const [part, language] of [
     }
   });
 
+test("the way back shows what was chosen on another page", async ({ page }) => {
+  await page.goto("./examples/");
+  await menuButton(page).click();
+  await expect(menu(page)).toBeVisible();
+  // Playwright turns off the cache that browsers keep for the way back, so this only says it.
+  await page.evaluate(() => {
+    localStorage.setItem("miru3d-language", "ja");
+    localStorage.setItem("miru3d-theme", "dark");
+    dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+  });
+  await expect(menu(page)).toBeHidden();
+  await expect(html(page)).toHaveAttribute("lang", "ja");
+  await expect(page.locator("#site-language")).toHaveAttribute("lang", "en");
+  expect(await scheme(page)).toBe("dark");
+});
+
 test("the bar and the menu work with the keyboard alone", async ({ page, browserName }) => {
   await page.goto("./docs/");
   // Safari only stops at links with the Option key.
   const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
-  /** The name that a screen reader says */
   const focused = async () => {
     const snapshot = await page.locator(":focus").ariaSnapshot();
     return /"(.+)"/.exec(snapshot)?.[1];
@@ -131,7 +145,6 @@ test("the language stays from page to page", async ({ page }) => {
   await page.getByRole("link", { name: "寄るカメラ" }).first().click();
   await expect(page.locator("h1")).toHaveText("寄るカメラ");
   await expect(page).toHaveTitle(/寄るカメラ/);
-  // From an example to its guide in the same language, and from there to the code that runs
   await page.getByRole("link", { name: "Docs: カメラと操作" }).click();
   await expect(page).toHaveURL(/docs\/ja\/camera-and-controls\.html$/);
   await page.getByRole("link", { name: "動かしてみる: 寄るカメラ" }).click();

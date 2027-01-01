@@ -3,7 +3,7 @@
 // bar.ts puts there; the code of a page reads `lang` of the document and listens to its `language` event.
 //
 // The pages are in English. What changes has the Japanese next to it: `data-ja` for the text,
-// `data-ja-label`, `data-ja-content` and `data-ja-href` for the attribute of that name.
+// `data-ja-label`, `data-ja-content`, `data-ja-href` and `data-ja-lang` for the attribute of that name.
 (() => {
   const root = document.documentElement;
   const stored = (key: string) => {
@@ -41,7 +41,7 @@
   };
   if (!fixed) root.lang = chosen() ?? "en";
 
-  const ATTRIBUTES = { label: "aria-label", content: "content", href: "href" };
+  const ATTRIBUTES = { label: "aria-label", content: "content", href: "href", lang: "lang" };
   const english = new Map<Element, Record<string, string>>();
   const setText = () => {
     const ja = root.lang === "ja";
@@ -60,16 +60,19 @@
       }
   };
 
+  const setLanguage = (next: string) => {
+    root.lang = next;
+    setText();
+    document.dispatchEvent(new Event("language"));
+  };
+
   const ready = () => {
     if (!fixed) setText();
     const language = document.querySelector<HTMLElement>("#site-language");
     language?.addEventListener("click", () => {
       const next = root.lang === "ja" ? "en" : "ja";
       store(LANGUAGE, next);
-      if (fixed) return;
-      root.lang = next;
-      setText();
-      document.dispatchEvent(new Event("language"));
+      if (!fixed) setLanguage(next);
     });
     document.querySelector("#site-theme")?.addEventListener("click", () => {
       const now = scheme?.content;
@@ -81,6 +84,14 @@
     });
     addEventListener("storage", ({ key, newValue }) => {
       if (key === THEME) setTheme(newValue);
+    });
+    // The way back may show the page as it was left, while another one changed what is chosen.
+    addEventListener("pageshow", ({ persisted }) => {
+      if (!persisted) return;
+      document.querySelector<HTMLElement>("#site-menu:popover-open")?.hidePopover();
+      setTheme(stored(THEME));
+      const language = chosen() ?? "en";
+      if (!fixed && language !== root.lang) setLanguage(language);
     });
   };
   document.addEventListener("readystatechange", ready, { once: true });

@@ -9,7 +9,6 @@
     <!--site:bar-->
     <main class="stage" id="viewer">
       <div class="room" id="room"></div>
-      <!-- biome-ignore lint/a11y/noInteractiveElementToNoninteractiveRole: it has keys of its own -->
       <canvas id="view" tabindex="0" role="application" data-label="view"></canvas>
 
       <div class="intro">
@@ -53,23 +52,23 @@
           <fieldset>
             <legend data-text="light"></legend>
             <div class="segments">
-              <label><input type="radio" name="light" value="studio" checked /><span data-text="studio"></span></label>
-              <label><input type="radio" name="light" value="day" /><span data-text="day"></span></label>
-              <label><input type="radio" name="light" value="evening" /><span data-text="evening"></span></label>
-              <label><input type="radio" name="light" value="plain" /><span data-text="plain"></span></label>
+              <label><input type="radio" name="light" autocomplete="off" value="studio" checked /><span data-text="studio"></span></label>
+              <label><input type="radio" name="light" autocomplete="off" value="day" /><span data-text="day"></span></label>
+              <label><input type="radio" name="light" autocomplete="off" value="evening" /><span data-text="evening"></span></label>
+              <label><input type="radio" name="light" autocomplete="off" value="plain" /><span data-text="plain"></span></label>
             </div>
           </fieldset>
           <label class="switch">
             <span data-text="shadows"></span>
-            <input type="checkbox" role="switch" id="shadows" checked />
+            <input type="checkbox" role="switch" id="shadows" autocomplete="off" checked />
           </label>
           <label class="switch">
             <span data-text="tone"></span>
-            <input type="checkbox" role="switch" id="tone" checked />
+            <input type="checkbox" role="switch" id="tone" autocomplete="off" checked />
           </label>
           <label class="slider" id="exposure-row">
             <span data-text="exposure"></span>
-            <input type="range" id="exposure" min="0.4" max="2" step="0.1" value="1" />
+            <input type="range" id="exposure" autocomplete="off" min="0.4" max="2" step="0.1" value="1" />
             <output id="exposure-value" for="exposure">1.0</output>
           </label>
         </section>

@@ -1,6 +1,6 @@
 # Light and shadows
 
-Suns, a sky and a ground, soft shadows, a room or a photo for metal to mirror, and tone mapping, with the numbers of three.js.
+Suns, a sky and a ground, soft shadows, a room or an image of a place for metal to mirror, and tone mapping, with the numbers of three.js.
 
 [![](../examples/light-and-shadows/preview.webp) Run the example: Light and shadows](../examples/light-and-shadows/)
 

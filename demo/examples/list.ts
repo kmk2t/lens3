@@ -6,11 +6,8 @@ export const FROM = ["miru3d", "miru3d/importers", "miru3d/edit"] as const;
 export interface Example {
   name: string;
   title: Text;
-  /** What it shows, in one line */
   about: Text;
-  /** What it is the example of: an entry of the package */
   from: (typeof FROM)[number];
-  /** The guide to read next, in docs/ */
   guide: string;
 }
 
@@ -39,8 +36,8 @@ export const EXAMPLES: readonly Example[] = [
     name: "environment",
     title: { en: "The room around it", ja: "まわりの部屋" },
     about: {
-      en: "Lamps and photos that metal and glass mirror.",
-      ja: "金属とガラスに、光る板や写真を映す。",
+      en: "Lamps and places that metal and glass mirror.",
+      ja: "金属とガラスに、光る板や場所の画像を映す。",
     },
     from: "miru3d",
     guide: "light-and-shadows",
@@ -117,7 +114,6 @@ export const EXAMPLES: readonly Example[] = [
   },
 ];
 
-/** For the menu */
 export const exampleEntries: readonly Entry[] = EXAMPLES.map(({ name, title }) => ({
   path: `examples/${name}/`,
   title,

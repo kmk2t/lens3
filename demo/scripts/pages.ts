@@ -25,7 +25,6 @@ const write = writer();
 const lists = (): Lists => ({ examples: exampleEntries, ...docEntries() });
 const textOf = (key: string): Text => ({ en: words.en[key as Plain], ja: words.ja[key as Plain] });
 
-/** The elements of the first page name a text of src/text.ts. */
 const firstPage = (html: string) =>
   html
     .replace(/data-label="(\w+)"/g, (_, key) => write.label(textOf(key)))
@@ -70,6 +69,14 @@ const above = ({ title, about, name }: Example, options: PageOptions) => {
         ${write.element("h1", title)}
         ${write.element("p", about)}
         <p class="links">${guide ? pageLink(options, toGuide(guide), 'class="button"') : ""}<a class="button" href="${source}" ${write.label({ en: "Source on GitHub", ja: "GitHub のソース" })}>${write.element("span", { en: "Source", ja: "ソース" })}</a></p>
+        ${write.element(
+          "p",
+          {
+            en: "Something went wrong in this example. It needs WebGL 2 and a connection.",
+            ja: "この例でエラーが起きました。WebGL 2 の使えるブラウザと、通信が必要です。",
+          },
+          'class="bad" id="failed" role="alert" hidden',
+        )}
       </header>`;
 };
 const below = ({ name }: Example, options: PageOptions) => {

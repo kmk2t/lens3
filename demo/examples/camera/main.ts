@@ -46,4 +46,5 @@ for (const button of buttons)
     flyTo(PLACES[button.dataset.place ?? ""] ?? viewer.camera);
   };
 // Whoever takes the model in the hand stops the flight.
-canvas.addEventListener("pointerdown", () => cancelAnimationFrame(frame));
+for (const type of ["pointerdown", "wheel"])
+  canvas.addEventListener(type, () => cancelAnimationFrame(frame), { passive: true });

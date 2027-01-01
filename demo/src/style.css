@@ -467,7 +467,6 @@ canvas {
     padding: 0.5rem 1rem max(1rem, env(safe-area-inset-bottom));
     border-radius: 1.25rem 1.25rem 0 0;
     overflow: auto;
-    /* The model stays in sight while the switches change it. */
     &:popover-open::backdrop {
       background: none;
     }
@@ -489,7 +488,6 @@ canvas {
     }
   }
 }
-/* A phone on its side */
 @media (max-height: 34rem) {
   .stage {
     grid-template:
@@ -547,6 +545,17 @@ canvas {
     position: absolute;
     inset: calc(var(--bar) + 0.25rem) var(--pad) auto auto;
     flex-direction: column;
+  }
+  .tools {
+    margin-inline-end: 4rem;
+  }
+}
+/* Less than what lies on top of the model needs, as when the page is made much larger: it scrolls. */
+@media (max-height: 19.5rem) {
+  .stage {
+    position: absolute;
+    inset-block-end: auto;
+    block-size: 19.5rem;
   }
 }
 

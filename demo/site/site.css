@@ -28,7 +28,6 @@
   --bad-page: light-dark(#fdeae6, #43211c);
   --code: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --bar: 3.25rem;
-  /* Goes a little too far and comes back, for what was pressed or chosen */
   --spring: cubic-bezier(0.3, 1.5, 0.5, 1);
   font:
     1rem / 1.65 system-ui,
@@ -128,7 +127,6 @@ code {
   }
 }
 
-/* Buttons and what else is pressed */
 button,
 .button {
   display: inline-flex;
@@ -226,7 +224,6 @@ legend {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
-/* One of several: radio buttons whose mark slides to the chosen one */
 .segments {
   position: relative;
   display: grid;
@@ -343,7 +340,6 @@ legend {
   font-variant-numeric: tabular-nums;
 }
 
-/* Code: on the lacquer in both themes */
 .code,
 .install {
   border-radius: 0.875rem;
@@ -401,7 +397,6 @@ legend {
   padding-inline: 0.75rem;
   border-radius: 0.5rem;
 }
-/* On a phone, the code needs the whole width. */
 @media (max-width: 40rem) {
   .code.long {
     grid-template-columns: minmax(0, 1fr);
@@ -439,7 +434,6 @@ legend {
   color: #b9e3a8;
 }
 
-/* The way to the page before and the one after */
 .steps {
   display: flex;
   flex-wrap: wrap;
@@ -470,7 +464,6 @@ legend {
   }
 }
 
-/* The bar */
 .site-bar {
   position: sticky;
   inset-block-start: 0;
@@ -552,7 +545,6 @@ legend {
     fill: light-dark(var(--lacquer), #3f8ba0);
   }
 }
-/* The button of the theme has both names, and shows the one that it does now. */
 .to-light {
   display: none;
 }
@@ -575,7 +567,6 @@ legend {
   }
 }
 
-/* What opens over the page: the menu from the side, and sheets from below */
 .site-menu,
 .sheet[popover] {
   position: fixed;

@@ -237,6 +237,7 @@ for (const [width, height] of [
   [320, 568],
   [390, 844],
   [844, 390],
+  [667, 331],
   [768, 1024],
   [1280, 800],
   [1920, 1080],
@@ -250,6 +251,8 @@ for (const [width, height] of [
       "nothing to scroll",
     ).toBeLessThanOrEqual(0);
     await expect(page.getByRole("button", { name: "Open your file" })).toBeInViewport({ ratio: 1 });
+    for (const button of await page.locator("#fit, [data-sample], [data-do=open]").all())
+      await button.click({ trial: true });
 
     await page.getByRole("button", { name: "Pause", exact: true }).click();
     const tools: Area[] = await page.evaluate(() =>
@@ -274,7 +277,29 @@ for (const [width, height] of [
     }
   });
 
-/** How far the code is wider than the box that scrolls it */
+test("a window with very little room scrolls to all of the buttons", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 170 });
+  await start(page);
+  expect(await wider(page)).toBeLessThanOrEqual(0);
+  for (const button of await page.locator("#fit, [data-sample], [data-do=open]").all())
+    await button.click({ trial: true });
+});
+
+test("what is chosen before the viewer is ready opens first", async ({ page }) => {
+  let go = () => {};
+  const asked = new Promise<void>((resolve) => {
+    go = resolve;
+  });
+  await page.route("**/miru3d_web_bg-*.wasm", async (route) => {
+    await asked;
+    await route.continue();
+  });
+  await page.goto("./");
+  await page.getByRole("button", { name: "House" }).click();
+  go();
+  await expect(facts(page)).toContainText("house.vox", FIRST);
+});
+
 const codeSticksOut = (page: Page) =>
   page.locator("#codes pre").evaluate((pre) => {
     const box = pre.parentElement?.getBoundingClientRect();

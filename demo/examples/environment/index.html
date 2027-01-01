@@ -11,7 +11,7 @@
     <main class="example" id="example" tabindex="-1">
       <!--example:above-->
       <div class="view">
-        <canvas id="view" tabindex="0" role="img" aria-label="A model that mirrors the room" data-ja-label="部屋を映すモデル"></canvas>
+        <canvas id="view" tabindex="0" role="application" aria-label="A model that mirrors the room" data-ja-label="部屋を映すモデル"></canvas>
       </div>
       <form class="controls">
         <fieldset>
@@ -46,10 +46,10 @@
           <input type="range" name="intensity" min="0" max="2" step="0.05" value="1" />
         </label>
         <label class="file">
-          <span data-ja="または、場所の画像（.hdr か、横が縦の 2 倍の写真）">Or an image of a place: .hdr, or any picture twice as wide as high</span>
-          <input type="file" name="image" accept=".hdr,image/*" />
+          <span data-ja="または、場所の画像（.hdr）">Or an image of a place, as .hdr</span>
+          <input type="file" name="image" accept=".hdr" />
         </label>
-        <p class="bad" id="unreadable" role="alert" hidden data-ja="この画像は読めません。">This image cannot be read.</p>
+        <p class="bad" id="unreadable" role="alert" hidden data-ja="この画像は読めません。.hdr を選んでください。">This image cannot be read. It takes .hdr files.</p>
         <button type="reset" data-ja="はじめに戻す">Start over</button>
       </form>
       <!--example:below-->

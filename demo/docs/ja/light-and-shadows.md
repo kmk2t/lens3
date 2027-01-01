@@ -1,6 +1,6 @@
 # 光と影
 
-太陽・空・地面、やわらかい影、金属に映す部屋や写真、明るさの圧縮。数値は three.js と同じです。
+太陽・空・地面、やわらかい影、金属に映す部屋や場所の画像、明るさの圧縮。数値は three.js と同じです。
 
 [![](../../examples/light-and-shadows/preview.webp) 動かしてみる: 光と影](../../examples/light-and-shadows/)
 

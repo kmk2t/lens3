@@ -7,7 +7,6 @@ main {
   outline: none;
 }
 
-/* One of several, as chips */
 .chips label {
   display: inline-flex;
   align-items: center;
@@ -47,7 +46,6 @@ main {
   gap: 0.5rem;
 }
 
-/* The list */
 .examples {
   & > p {
     color: var(--muted);
@@ -115,7 +113,6 @@ main {
   }
 }
 
-/* A page: the model on the left, and what to do with it on the right */
 .example {
   display: grid;
   gap: 1.25rem 2rem;
@@ -132,6 +129,10 @@ main {
       flex-wrap: wrap;
       gap: 0.5rem;
       margin-block-start: 1rem;
+    }
+    & .bad {
+      margin-block-start: 1rem;
+      color: var(--bad);
     }
   }
   & .links .button {
@@ -274,7 +275,6 @@ main {
     border-radius: 50%;
     background: var(--page);
     box-shadow: none;
-    /* A triangle to play, and two bars to pause */
     &::before {
       content: "";
       inline-size: 0.875rem;
