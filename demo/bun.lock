@@ -5,7 +5,7 @@
     "": {
       "name": "miru3d-demo",
       "dependencies": {
-        "miru3d": "0.0.1",
+        "miru3d": "0.0.2",
       },
       "devDependencies": {
         "highlight.js": "11.13.0",
@@ -128,7 +128,7 @@
 
     "marked": ["marked@18.4.4", "", { "bin": { "marked": "bin/marked.js" } }, "sha512-ckL5Z3LCJOwBqkBvc8CyXeLTQEuudO3UPs7aqAt//ffRQX8vsX/T5aIHmyl4ppMXUwQbZCRzGCQVtlYRgPbGkA=="],
 
-    "miru3d": ["miru3d@0.0.1", "", {}, "sha512-XhQ2mcCejmLHUz8tjWJaZ3RtIM0QGIF3Hi6N32odMtbbCoMF7xlMVeReBjyBLXD5Osf8fLKDRzyQXuZyOFP2FA=="],
+    "miru3d": ["miru3d@0.0.2", "", {}, "sha512-2jB8GqdbfNW/dKMbJs7jPfFY24gpKKHvf0AsMbNKw5obHEqhFyImeUv1Ys8sxpHBSgV6TEleiO67T0FJvPcPYQ=="],
 
     "nanoid": ["nanoid@3.3.20", "", { "bin": { "nanoid": "bin/nanoid.cjs" } }, "sha512-uKdg2G3GNCKQn9byYOpxbGqrT2fGO5KRt5J/8b3pok8rT6qxGWF6hxMyJiEYtAf+FVyYuD9hRaDqX5uPFYJ4ZQ=="],
 
