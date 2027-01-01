@@ -4,7 +4,11 @@ Mac とブラウザで動く、小さな 3D モデルのビューア。ファイ
 
 [English](README.md)
 
-- **すぐ開く。** 描画は Rust を WebAssembly にしたもので、WebGL2 で描きます。
+[![npm](https://img.shields.io/npm/v/miru3d)](https://www.npmjs.com/package/miru3d) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+**[ブラウザで試す](https://kmk2t.github.io/miru3d/)** · **[例](https://kmk2t.github.io/miru3d/examples/)** · **[Docs](https://kmk2t.github.io/miru3d/docs/ja/)**
+
+- **すぐ開く。** 描画は WebAssembly と WebGL2 です。
 - **小さい。** Mac アプリは macOS の WebView を使い、ブラウザを同梱しません。GLB を表示するコードは gzip で 170 KB 未満です。
 - **ファイルを外に送らない。** ページが自分でファイルを開き、どのサーバーとも通信しません。
 - **ほかの部品は要るときだけ読む。** Draco・KTX2・FBX・USD・DAE・3MF・BVH・VOX・3DS・MMD・点群（PCD・XYZ）・OFF・AMF・VRML と X3D・Alembic・Gaussian splat の部品と、OBJ・STL・PLY をまとめた部品は、そのファイルを開いたときだけ読み込みます。
@@ -72,24 +76,61 @@ glTF の中身:
 
 Mac アプリとブラウザの画面は、モデルをビューアの[組み込みの部屋](demo/docs/ja/light-and-shadows.md#まわりの部屋)で照らすので、金属には部屋の壁と光るパネルが映ります。影は出ません。自分のページに入れたビューアでは、影を出せて、自分で作った部屋や景色の画像も映せます。どちらも、金属・ガラス・クリアコートにまわりの形は映りません。ファイルの中に表示できないものがあるときは、情報の欄に名前を出します。3ds Max・Maya・Cinema 4D・SketchUp・IFC のファイルを開くと、miru3d で開ける形式への書き出し方を案内します。
 
-## 使う
+## ページにビューアを入れる
 
-Xcode のコマンドラインツールの入った Mac と [mise](https://mise.jdx.dev) が要ります。残り（Rust・Bun・Node・Binaryen）は mise が、いつもの置き場所に入れます。ほかのプロジェクトからも同じものが見えます。
+ビューアは、npm のパッケージ [`miru3d`](https://www.npmjs.com/package/miru3d) として、アプリなしで使えます。
 
 ```sh
+npm install miru3d
+```
+
+```js
+import { createViewer } from "miru3d";
+
+const viewer = await createViewer(document.querySelector("canvas"));
+const info = await viewer.load("model.glb");
+console.log(info.triangles, viewer.animations);
+```
+
+モデルはマウス・指・キーで回せます。ほかの使い方は [Docs](https://kmk2t.github.io/miru3d/docs/ja/) にあります。コードを横に置いた、動く[例](https://kmk2t.github.io/miru3d/examples/)もあります。
+
+- [はじめる](https://kmk2t.github.io/miru3d/docs/ja/)。GLB だけの小さいビューアも
+- [ファイルを開く](https://kmk2t.github.io/miru3d/docs/ja/open-files.html)。落としたもの・選んだもの・足りないもの・読む量の上限
+- [開ける形式](https://kmk2t.github.io/miru3d/docs/ja/formats.html)。glTF のほかの形式と、変換の部品
+- [光と影](https://kmk2t.github.io/miru3d/docs/ja/light-and-shadows.html)。映す部屋と写真、トーンマッピング
+- [カメラと操作](https://kmk2t.github.io/miru3d/docs/ja/camera-and-controls.html)。最初の見え方・動かせる範囲・キー
+- [動き](https://kmk2t.github.io/miru3d/docs/ja/animation.html)。自分のボタンで再生する
+- [直して保存する](https://kmk2t.github.io/miru3d/docs/ja/edit.html)。GLB で書き出す
+- [エラー](https://kmk2t.github.io/miru3d/docs/ja/errors.html)とそのコード
+- [CSP と Electron](https://kmk2t.github.io/miru3d/docs/ja/csp-and-electron.html)。一緒に配るライセンス
+- API の一覧（英語）: [`miru3d`](https://kmk2t.github.io/miru3d/docs/reference/miru3d.html)・[`miru3d/edit`](https://kmk2t.github.io/miru3d/docs/reference/edit.html)・[`miru3d/glb`](https://kmk2t.github.io/miru3d/docs/reference/glb.html)・[`miru3d/importers`](https://kmk2t.github.io/miru3d/docs/reference/importers.html)
+
+ガイドは [`demo/docs/ja`](demo/docs/ja) でも読めます。
+
+バージョンごとの変更は [CHANGELOG.md](CHANGELOG.md)（英語）にあります。
+
+## Mac とブラウザのアプリ
+
+何も入れずにファイルを見るには、[ブラウザの miru3d](https://kmk2t.github.io/miru3d/) を開いて、ページにファイルを落とします。
+
+アプリには、モデルの数字が出る欄と[編集](#モデルを直す)があります。配布ファイルは無いので、ソースから組み立てます。Xcode のコマンドラインツールの入った Mac と [mise](https://mise.jdx.dev) が要ります。残り（Rust・Bun・Node・Binaryen）は mise が、いつもの置き場所に入れます。ほかのプロジェクトからも同じものが見えます。
+
+```sh
+git clone https://github.com/kmk2t/miru3d.git
+cd miru3d
 mise install
 mise exec -- bun install
 mise exec -- bun run app      # target/miru3d.app を作る
-mise exec -- bun run models   # .artifacts/models に見本のモデルを作る
-
-open -a "$PWD/target/miru3d.app" .artifacts/models/crate/crate.obj
+open target/miru3d.app
 ```
 
-ファイルやフォルダを窓に落とす、⌘O で選ぶ、Finder の「このアプリケーションで開く」から開くこともできます。既定のアプリは変えません（VRM のようにほかに開けるアプリが無い形式だけは、macOS が miru3d を選びます）。アプリは約 7 MB です。署名は、組み立てた Mac の中だけで使えるものです。
+ファイルやフォルダを窓に落とす、⌘O で選ぶ、Finder の「このアプリケーションで開く」から開きます。既定のアプリは変えません（VRM のようにほかに開けるアプリが無い形式だけは、macOS が miru3d を選びます）。アプリは約 7 MB です。署名は、組み立てた Mac の中だけで使えるものです。
 
 開いているファイルに同じ名前で書き出すと、Mac アプリは向き・動き・再生の位置を保ったまま新しい版に替えます。
 
-ブラウザで使うときは、`mise exec -- bun run wasm` を 1 回実行してから `mise exec -- bun run dev`。`.gltf` や OBJ はほかのファイルも要ることが多いので、まとめて落とすか、フォルダごと落としてください。足りないファイルがあるときは、出せるところまで表示して名前を並べます。あとから足せます。モデルが書いている場所に無いファイルは名前で探し、見つけたことを欄に出します。手元にモデルが無いときは、最初の画面の「見本を開く」で、ページに入っている小さな椅子を開けます。
+同じアプリはブラウザでも動きます。ソースのフォルダで `mise exec -- bun run wasm` を 1 回実行してから `mise exec -- bun run dev`。`.gltf` や OBJ はほかのファイルも要ることが多いので、まとめて落とすか、フォルダごと落としてください。足りないファイルがあるときは、出せるところまで表示して名前を並べます。あとから足せます。モデルが書いている場所に無いファイルは名前で探し、見つけたことを欄に出します。手元にモデルが無いときは、最初の画面の「見本を開く」で、ページに入っている小さな椅子を開けます。
+
+アプリが読めるのは、開いたモデルと、同じフォルダとその下のファイルだけです。
 
 | すること       | マウス                           | タッチ     | キー（モデルを選んでいるとき） |
 | -------------- | -------------------------------- | ---------- | ------------------------------ |
@@ -128,42 +169,14 @@ open -a "$PWD/target/miru3d.app" .artifacts/models/crate/crate.obj
 - もとのファイルの中の作者名・パスなども、そのまま残ります。人に渡す前に確かめてください。
 - GLB の単位はメートルです。STL のように単位の無い形式では、もとの数字の単位を 1 回だけ聞きます。
 
-## ページにビューアを入れる
-
-ビューアは、npm のパッケージ [`miru3d`](https://www.npmjs.com/package/miru3d) として、アプリなしで使えます。
-
-```sh
-npm install miru3d
-```
-
-```js
-import { createViewer } from "miru3d";
-
-const viewer = await createViewer(document.querySelector("canvas"));
-const info = await viewer.load("model.glb");
-console.log(info.triangles, viewer.animations);
-```
-
-モデルはマウス・指・キーで回せます。ほかの使い方は [Docs](https://kmk2t.github.io/miru3d/docs/ja/) にあります。コードを横に置いた、動く[例](https://kmk2t.github.io/miru3d/examples/)もあります。
-
-- [はじめる](https://kmk2t.github.io/miru3d/docs/ja/)。GLB だけの小さいビューアも
-- [ファイルを開く](https://kmk2t.github.io/miru3d/docs/ja/open-files.html)。落としたもの・選んだもの・足りないもの・読む量の上限
-- [開ける形式](https://kmk2t.github.io/miru3d/docs/ja/formats.html)。glTF のほかの形式と、変換の部品
-- [光と影](https://kmk2t.github.io/miru3d/docs/ja/light-and-shadows.html)。映す部屋と写真、トーンマッピング
-- [カメラと操作](https://kmk2t.github.io/miru3d/docs/ja/camera-and-controls.html)。最初の見え方・動かせる範囲・キー
-- [動き](https://kmk2t.github.io/miru3d/docs/ja/animation.html)。自分のボタンで再生する
-- [直して保存する](https://kmk2t.github.io/miru3d/docs/ja/edit.html)。GLB で書き出す
-- [エラー](https://kmk2t.github.io/miru3d/docs/ja/errors.html)とそのコード
-- [CSP と Electron](https://kmk2t.github.io/miru3d/docs/ja/csp-and-electron.html)。一緒に配るライセンス
-- API の一覧（英語）: [`miru3d`](https://kmk2t.github.io/miru3d/docs/reference/miru3d.html)・[`miru3d/edit`](https://kmk2t.github.io/miru3d/docs/reference/edit.html)・[`miru3d/glb`](https://kmk2t.github.io/miru3d/docs/reference/glb.html)・[`miru3d/importers`](https://kmk2t.github.io/miru3d/docs/reference/importers.html)
-
-ガイドは [`demo/docs/ja`](demo/docs/ja) でも読めます。
-
-バージョンごとの変更は [CHANGELOG.md](CHANGELOG.md)（英語）にあります。
-
 ## Rust から使う
 
-クレートは crates.io にはまだありません。`importers` のクレートは、それぞれの形式を GLB に変えます。ブラウザも窓も要りません。
+[`importers`](importers) のクレートは、それぞれの形式を GLB に変えます。ブラウザも窓も要りません。クレートは crates.io には無いので、このリポジトリから取ります。OBJ・STL・PLY のクレートの例です。
+
+```toml
+[dependencies]
+miru3d-import-mesh = { git = "https://github.com/kmk2t/miru3d" }
+```
 
 ```rust
 use miru3d_import_mesh::{Code, convert_file};
@@ -179,7 +192,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`convert_file` は、モデルと、モデルが名前を書いているファイル（OBJ の MTL など）を読みます。読むのはモデルのフォルダの下だけです。モデル自身は、ほかの場所へのリンクでもかまいません。パイプやデバイスは読みません。`convert_with(name, read)` は、ほかの場所にあるファイルで同じことをします（名前ごとに `read` を呼びます）。`Converted` からは、形式、数値に単位があるか、GLB に入らなかったものも分かります。`wasm32` 以外に向けて組み立てるとき、変換の部品は `wasm-bindgen` に依存しません。
+`convert_file` は、モデルと、モデルが名前を書いているファイル（OBJ の MTL など）を読みます。読むのはモデルのフォルダの下だけです。
 
 ### 他人のファイルを扱う
 
@@ -193,7 +206,7 @@ limits.files = 20;
 let done = convert_file_within("upload-1/crate.obj", &limits)?;
 ```
 
-上限を超えるものは、メモリを取る前に `Code::TooLarge` で失敗します。`convert_within(name, &limits, open)` は、上限の付いた `convert_with` です。`open` は `File` など、`Read` のものを返します。上限だけでは足りません。次も守ってください。
+上限を超えるものは、メモリを取る前に `Code::TooLarge` で失敗します。上限だけでは足りません。次も守ってください。
 
 - 1 件ごとに別のフォルダに置き、変換の間は中身を変えない。モデルは、自分のフォルダとその下をすべて読めます。`Limits::untrusted()` では、モデル自身がフォルダの外へのリンクのときも失敗します（`limits.links`）。
 - 別のプロセスで変換し、そのプロセスのメモリにも上限を付ける。ここの上限は、ファイルの中身から見積もったもので、測ったものではありません。プロセスが落ちても、失うのはそのファイルだけです。
@@ -203,52 +216,6 @@ let done = convert_file_within("upload-1/crate.obj", &limits)?;
 ### 描く
 
 `miru3d-core` は glTF を読み、[glow](https://crates.io/crates/glow) で描きます。`gltf::Loader` がファイルから `Scene` を作り、`Viewer` が描きます。失敗の `Error` の `code` は `miru3d_core::codes` のどれかです。ブラウザでの使い方は `crates/web` にあります。
-
-## 構成
-
-| フォルダ                                                            | 中身                                                                          |
-| ------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `crates/core`                                                       | glTF を読んで描く。ブラウザのことも Mac のことも知らない                      |
-| `crates/web`                                                        | `core` と JavaScript の境目                                                   |
-| `crates/draco`                                                      | Draco を展開する部品。別の WebAssembly                                        |
-| `packages/viewer`                                                   | canvas に付けるビューア。操作・ファイル・画像・GPU の復帰                     |
-| `packages/app`                                                      | 画面。ブラウザと Mac アプリで同じもの                                         |
-| `apps/desktop`                                                      | Mac アプリ。`WKWebView` の入った窓。BLEND では Blender を動かします           |
-| `crates/glb-writer`                                                 | GLB を書く。変換の部品に共通のものもここ                                      |
-| `importers/mesh`                                                    | OBJ・STL・PLY を GLB に変える                                                 |
-| `importers/splat`                                                   | スプラットの PLY・SPLAT・SPZ を GLB に変える                                  |
-| `importers/fbx`                                                     | FBX を GLB に変える（[ufbx](https://github.com/ufbx/ufbx)）                   |
-| `importers/usd`・`dae`・`3mf`                                       | USD・DAE・3MF を GLB に変える（[baozi](https://crates.io/crates/baozi-core)） |
-| `crates/uri`                                                        | モデルの中の URI を読む                                                       |
-| `crates/meshopt`                                                    | meshopt を展開する。`core` が使う                                             |
-| `crates/memory`                                                     | WebAssembly の部品がメモリを増やす方法                                        |
-| `crates/scene-writer`                                               | その 3 つに共通の、baozi のシーンを GLB に変える部分                          |
-| `crates/packed-text`                                                | 圧縮したテキストと XML を読む                                                 |
-| `crates/splats`                                                     | スプラットを GPU 用に詰める。`core` と `importers/splat` が使う               |
-| `importers/bvh`                                                     | BVH を GLB に変える                                                           |
-| `importers/vox`・`3ds`・`mmd`・`points`・`off`・`amf`・`x3d`・`abc` | VOX・3DS・PMX・PMD・PCD・XYZ・OFF・AMF・VRML・X3D・Alembic を GLB に変える    |
-| `demo`                                                              | サイト（トップ・例・Docs）。npm の miru3d を使う                              |
-| `fixtures`                                                          | テスト用の小さなモデル。`scripts` のスクリプトが作る                          |
-
-Mac アプリは、専用の URL でページにファイルを渡します。ページが読めるのは、開いたモデルと、同じフォルダとその下のファイルだけです。
-
-## 開発
-
-`mise exec -- bun run check` で、lint・型・テスト・ライセンス・ビルド・Chromium と WebKit でのテストを実行します。ブラウザは、先に 1 回 `mise exec -- bunx playwright install chromium webkit` で入れます。WASM は、早く済む軽い最適化で作ります。`mise exec -- bun run check:size` は、配るときと同じ設定で作り、読み込む大きさを確かめます。
-
-`mise exec -- bun run bench` は、ファイルを開く時間・1 コマの時間・メモリを、three.js の同じページと並べて計ります。今の数字と計り方は [bench](bench/README.md) にあります。
-
-`mise exec -- bun run package` は、npm 用のパッケージ（`.tgz`）を `.artifacts` に作り、このフォルダの外の空のプロジェクトに入れて、型と Vite での組み立てを確かめます。自分のプロジェクトには `npm install <ファイル>` で入ります。`package:light` は、もうある WASM で同じことをします（テスト専用）。
-
-`packages/viewer/package.json` のバージョンは 0.0.0 のままにします。リリースのバージョンはタグで決まります。`release.yml` の workflow が全部のテストを回し、次のタグを作り、`publish.yml` を起動します。`publish.yml` が npm に出し、GitHub Release を作ります。使う人に関わる変更は、`CHANGELOG.md` の `## Unreleased` に書きます。その中身が Release に出るので、リリースのあとに見出しを `## [0.0.1]` のようなバージョンに変え、上に新しい `## Unreleased` を足します。
-
-形式を足すときは、`importers` にクレートを作り、2 つの関数を `importer!` で公開します。`deps` は変換に要るほかのファイルの名前を返し、`convert` は GLB に変えます。そのあと `scripts/importers.mjs`・`packages/viewer/src/importers`（`all.ts` にも）・`packages/viewer/src/format.ts` に名前を足します。ファイルの名前は、`packages/app/src/text.ts` の `FORMATS`・`apps/desktop/src/server.rs` の `is_model`・`apps/desktop/Info.plist` にもあります。
-
-`fixtures/tube.*` は、同じモデルを全部の形式で書き出したものです。`scripts/make-tube.py` が Blender で作り、Blender が書き出せない形式は `scripts/make-more-tubes.py` が作ります。`fixtures/bracket.glb` は `scripts/make-bracket.py`、`fixtures/house.vox` は `scripts/make-vox.py`、`fixtures/splats*` は `scripts/splats.mjs` が作ります。
-
-依存に使えるライセンスは `license-allowlist.json` にあるものだけです。npm のパッケージとクレートの両方を調べ、ほかのものがあれば失敗します。依存を変えたら `mise exec -- bun run notices` を実行します。
-
-本物のアプリをスクリプトから確かめるときは、`node scripts/build-app.mjs --probe` で組み立てます。使い方は `apps/desktop/src/probe.rs` にあります。
 
 ## 要望と弱点の連絡
 
