@@ -69,6 +69,7 @@ struct DracoMesh {
     values: Vec<f32>,
 }
 
+/// Reads one glTF file, in the steps that the [module](self) describes
 pub struct Loader {
     file: Vec<u8>,
     glb: bool,
@@ -125,6 +126,7 @@ fn packed(view: &Json) -> &Json {
 }
 
 impl Loader {
+    /// Starts with the bytes of a `.glb`, `.gltf` or `.vrm` file.
     pub fn new(file: Vec<u8>) -> Res<Loader> {
         let glb = file.starts_with(b"glTF");
         let (json, mut chunk) = if glb {
@@ -218,6 +220,7 @@ impl Loader {
         out
     }
 
+    /// Hands over the bytes of a file that [`Loader::needs`] named.
     pub fn provide(&mut self, name: &str, bytes: Vec<u8>) {
         if let Some(b) = self
             .buffers
@@ -246,6 +249,7 @@ impl Loader {
         })
     }
 
+    /// The Draco meshes, which have to be decoded elsewhere before [`Loader::finish`]
     pub fn draco(&self) -> &[DracoJob] {
         &self.draco
     }
@@ -256,6 +260,8 @@ impl Loader {
         Ok(self.view(job.view)?.0)
     }
 
+    /// Hands over what a Draco decoder made of job number `job`: `values` has the attributes one after
+    /// another, in the order of [`DracoJob::attributes`].
     pub fn provide_draco(
         &mut self,
         job: usize,
@@ -283,6 +289,7 @@ impl Loader {
         Ok(())
     }
 
+    /// Reads everything into a [`Scene`].
     pub fn finish(mut self) -> Res<Scene> {
         self.unpack()?;
         let mut scene = Scene {

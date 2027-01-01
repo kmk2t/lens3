@@ -5,7 +5,9 @@ use std::fmt;
 /// `code: detail`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Error {
+    /// One of [`codes`](crate::codes)
     pub code: &'static str,
+    /// What exactly went wrong, in English
     pub detail: String,
 }
 
@@ -26,6 +28,7 @@ pub const MISSING: &str = "missing";
 /// WebGL refused something.
 pub const GPU: &str = "gpu";
 
+/// What the parts of this crate return
 pub type Res<T> = Result<T, Error>;
 
 pub fn fail<T>(code: &'static str, detail: &str) -> Res<T> {

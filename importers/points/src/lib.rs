@@ -1,4 +1,20 @@
 //! Turns PCD and XYZ, which hold nothing but points, into GLB.
+//!
+//! [`convert_file`] converts a file and what it refers to. [`convert_with`] takes the files from
+//! anywhere else, and for files from others there are [`convert_file_within`] and
+//! [`convert_within`], with [`Limits`].
+//!
+//! ```
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! # let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/tube.pcd");
+//! // `path` is a PCD or XYZ file.
+//! let done = miru3d_import_points::convert_file(path)?;
+//! assert!(done.glb.starts_with(b"glTF"));
+//! println!("{}: {} bytes of GLB", done.format, done.glb.len());
+//! # Ok(())
+//! # }
+//! ```
+#![warn(missing_docs)]
 
 mod lzf;
 mod pcd;
@@ -22,14 +38,18 @@ const MOST: usize = 30_000_000;
 /// counts meters from the equator.
 const FAR: f64 = 10_000.0;
 
+/// One point of a cloud
 #[derive(Clone, Copy, Default)]
 pub struct Point {
+    /// As the file has it
     pub place: [f64; 3],
+    /// Used when [`Cloud::has_normals`]
     pub normal: [f32; 3],
     /// sRGB, from 0 to 1
     pub color: [f32; 3],
 }
 
+/// The points of one model, as they are read
 #[derive(Default)]
 pub struct Cloud {
     /// What was taken from all places, when the first one was far away
@@ -37,7 +57,9 @@ pub struct Cloud {
     positions: Vec<f32>,
     normals: Vec<f32>,
     colors: Vec<f32>,
+    /// Whether the file has normals
     pub has_normals: bool,
+    /// Whether the file has colors
     pub has_colors: bool,
     /// How strong the light came back, which is not shown
     pub has_intensity: bool,
@@ -76,6 +98,7 @@ impl Cloud {
     }
 }
 
+/// Turns the model `main` into a GLB. `files` has it and what [`deps`] named, by their names.
 pub fn convert(main: &str, files: &Files) -> Result<Converted, Failure> {
     let bytes = files
         .get(main)

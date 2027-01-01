@@ -1,4 +1,20 @@
 //! Turns Alembic into GLB: the shapes as they are at the start.
+//!
+//! [`convert_file`] converts a file and what it refers to. [`convert_with`] takes the files from
+//! anywhere else, and for files from others there are [`convert_file_within`] and
+//! [`convert_within`], with [`Limits`].
+//!
+//! ```
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! # let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/tube.abc");
+//! // `path` is an Alembic file.
+//! let done = miru3d_import_abc::convert_file(path)?;
+//! assert!(done.glb.starts_with(b"glTF"));
+//! println!("{}: {} bytes of GLB", done.format, done.glb.len());
+//! # Ok(())
+//! # }
+//! ```
+#![warn(missing_docs)]
 
 mod ogawa;
 
@@ -24,6 +40,7 @@ const DEPTH: usize = 250;
 /// How many corners and points all shapes may have together
 const MOST: usize = 30_000_000;
 
+/// Turns the model `main` into a GLB. `files` has it and what [`deps`] named, by their names.
 pub fn convert(main: &str, files: &Files) -> Result<Converted, Failure> {
     let bytes = files
         .get(main)

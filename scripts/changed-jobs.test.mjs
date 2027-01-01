@@ -9,13 +9,18 @@ import { changedFiles, FULL_JOBS, JOBS, skippedJobs, unrelated } from "./changed
 const jobs = (...files) => JOBS.filter((job) => !unrelated(files).includes(job));
 
 test("only documents: none of the heavy jobs", () => {
-  assert.deepEqual(jobs("README.md", "README.ja.md", "CONTRIBUTING.md", "LICENSE"), []);
+  assert.deepEqual(jobs("CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "LICENSE"), []);
+});
+
+test("the README: the tests of the crates, which compile its Rust examples", () => {
+  assert.deepEqual(jobs("README.md"), ["test"]);
+  assert.deepEqual(jobs("README.ja.md", "CONTRIBUTING.md"), ["test"]);
 });
 
 test("only the web part: types and build", () => {
   assert.deepEqual(jobs("packages/viewer/src/index.ts"), ["web"]);
   assert.deepEqual(
-    jobs("packages/app/index.html", "tests/app.spec.ts", "bench/run.mjs", "README.md"),
+    jobs("packages/app/index.html", "tests/app.spec.ts", "bench/run.mjs", "CHANGELOG.md"),
     ["web"],
   );
   assert.deepEqual(jobs("tsconfig.json"), ["web"]);
@@ -75,7 +80,7 @@ test("a file that no rule knows, or no list: everything", () => {
 });
 
 test("only a pull request skips by its files, and a full run skips nothing", () => {
-  const files = () => ["README.md"];
+  const files = () => ["CHANGELOG.md"];
   const never = () => assert.fail("asks for the files");
   assert.deepEqual(skippedJobs({ event: "pull_request", full: false, files }), [
     ...JOBS,

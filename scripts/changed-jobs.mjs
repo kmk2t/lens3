@@ -11,6 +11,8 @@ export const FULL_JOBS = ["size", "browser"];
 // The first rule that fits a file counts.
 const RULES = [
   [/(^|\/)Cargo\.toml$/, JOBS],
+  // Its Rust examples are compiled with the tests of the crates.
+  [/^README[^/]*\.md$/, ["test"]],
   [/^([^/]+\.md|LICENSE)$/, []],
   [/^(packages|tests|bench)\//, ["web"]],
   [

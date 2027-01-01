@@ -17,7 +17,7 @@ jobs:
   build:
     name: build and test the page
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       MISE_DISABLE_TOOLS: aqua:WebAssembly/binaryen
     steps:
@@ -29,6 +29,8 @@ jobs:
       - run: mise exec -- bunx playwright install chromium webkit
       # Builds it too
       - run: mise exec -- bun run demo:test
+      - name: Put the reference of the Rust crates on main at /rust/
+        run: mise exec -- node scripts/build-docs.mjs --site demo/dist/rust
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: demo/dist

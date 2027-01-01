@@ -1,0 +1,13 @@
+[package]
+name = "miru3d-readme"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+doc = false
+test = false
+
+[dev-dependencies]
+miru3d-import-mesh = { path = "../../importers/mesh" }

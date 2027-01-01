@@ -1,4 +1,20 @@
 //! Turns COLLADA into GLB, with its bones, weights, morph targets, animations and materials.
+//!
+//! [`convert_file`] converts a file and what it refers to. [`convert_with`] takes the files from
+//! anywhere else, and for files from others there are [`convert_file_within`] and
+//! [`convert_within`], with [`Limits`].
+//!
+//! ```
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! # let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/tube.dae");
+//! // `path` is a DAE file.
+//! let done = miru3d_import_dae::convert_file(path)?;
+//! assert!(done.glb.starts_with(b"glTF"));
+//! println!("{}: {} bytes of GLB", done.format, done.glb.len());
+//! # Ok(())
+//! # }
+//! ```
+#![warn(missing_docs)]
 
 use baozi_format_collada::ColladaImporter;
 use miru3d_glb_writer::importer;
@@ -6,10 +22,12 @@ use miru3d_scene_writer::{Diagnostic, Reader};
 
 importer!(deps, convert);
 
+/// The other files that this one refers to and that [`convert`] needs
 pub fn deps(name: &str, bytes: &[u8]) -> Vec<String> {
     miru3d_scene_writer::deps(ColladaImporter, name, bytes)
 }
 
+/// Turns the model `main` into a GLB. `files` has it and what [`deps`] named, by their names.
 pub fn convert(main: &str, files: &Files) -> Result<Converted, Failure> {
     let about = Reader {
         format: format!("COLLADA {}", version(files.get(main)))

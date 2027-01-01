@@ -1,4 +1,20 @@
 //! Turns X3D and VRML into GLB. Both have the same nodes, and only write them in other ways.
+//!
+//! [`convert_file`] converts a file and what it refers to. [`convert_with`] takes the files from
+//! anywhere else, and for files from others there are [`convert_file_within`] and
+//! [`convert_within`], with [`Limits`].
+//!
+//! ```
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! # let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/tube.x3d");
+//! // `path` is an X3D or VRML file.
+//! let done = miru3d_import_x3d::convert_file(path)?;
+//! assert!(done.glb.starts_with(b"glTF"));
+//! println!("{}: {} bytes of GLB", done.format, done.glb.len());
+//! # Ok(())
+//! # }
+//! ```
+#![warn(missing_docs)]
 
 mod motion;
 mod shape;
@@ -28,6 +44,7 @@ pub fn deps(_name: &str, _bytes: &[u8]) -> Vec<String> {
 /// How many nodes are placed at most. One that is used in two places counts twice.
 const PLACES: usize = 200_000;
 
+/// Turns the model `main` into a GLB. `files` has it and what [`deps`] named, by their names.
 pub fn convert(main: &str, files: &Files) -> Result<Converted, Failure> {
     let bytes = files
         .get(main)
