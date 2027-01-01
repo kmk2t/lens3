@@ -150,7 +150,13 @@ open -a "$PWD/target/lens3.app" .artifacts/models/crate/crate.obj
 
 ## ページにビューアを入れる
 
-ビューアは、パッケージ `lens3` として、アプリなしで使えます。npm にはまだありません（最初の版の準備中です）。それまでは、`mise exec -- bun run package` でパッケージ（`.artifacts` の中の `.tgz`）を作れます。`npm install <ファイル>` でプロジェクトに入ります。CAD 以外の全部が入っています。CAD を入れると約 50 倍の大きさになるためです。バージョンごとの変更は [CHANGELOG.md](CHANGELOG.md)（英語）にあります。
+ビューアは、npm のパッケージ [`lens3`](https://www.npmjs.com/package/lens3) として、アプリなしで使えます。
+
+```sh
+npm install lens3
+```
+
+CAD 以外の全部が入っています。CAD を入れると約 50 倍の大きさになるためです。バージョンごとの変更は [CHANGELOG.md](CHANGELOG.md)（英語）にあります。
 
 ```js
 import { createViewer } from "lens3";

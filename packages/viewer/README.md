@@ -4,8 +4,9 @@ A small viewer for 3D models on a canvas. The renderer is Rust compiled to WebAs
 WebGL2. It has no buttons of its own and no dependencies, and the code that shows a GLB is less than
 170 KB with gzip.
 
-It is not on npm yet: the first version is being prepared. Until then, the
-[repository](https://github.com/kmk2t/lens3#use-the-viewer-in-a-page) says how to make the package.
+```sh
+npm install lens3
+```
 
 ```js
 import { createViewer } from "lens3";
