@@ -1,13 +1,14 @@
 // Makes the reference of the crates with rustdoc, in target/doc. A warning, such as a link that leads
 // nowhere, fails it.
 //   node scripts/build-docs.mjs            every crate, and the Mac app on a Mac
-//   node scripts/build-docs.mjs <folder>   the libraries only, copied to <folder> with a first page
+//   node scripts/build-docs.mjs --site <folder>   the libraries only, copied there with a first page
 import { execFileSync } from "node:child_process";
 import { cpSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { importers } from "./importers.mjs";
 
-const [to] = process.argv.slice(2);
+const [flag, to] = process.argv.slice(2);
+if (flag && (flag !== "--site" || !to)) throw new Error("usage: build-docs.mjs [--site <folder>]");
 // What an earlier run left there would be copied too.
 if (to) rmSync("target/doc", { recursive: true, force: true });
 

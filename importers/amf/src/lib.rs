@@ -7,7 +7,7 @@
 //! ```
 //! # fn main() -> Result<(), Box<dyn std::error::Error>> {
 //! # let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/tube.amf");
-//! // `path` is a AMF file.
+//! // `path` is an AMF file.
 //! let done = miru3d_import_amf::convert_file(path)?;
 //! assert!(done.glb.starts_with(b"glTF"));
 //! println!("{}: {} bytes of GLB", done.format, done.glb.len());

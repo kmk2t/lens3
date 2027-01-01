@@ -8,7 +8,8 @@
 //! # let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/tube.glb");
 //! use miru3d_core::gltf::Loader;
 //!
-//! // `path` is a .glb, .gltf or .vrm file.
+//! // `path` is a .glb file with everything in it. Other files and Draco meshes are handed over
+//! // before `finish`: see the `gltf` module.
 //! let scene = Loader::new(std::fs::read(path)?)?.finish()?;
 //! let [points, lines, triangles] = scene.counts();
 //! assert!(triangles > 0 && points == 0 && lines == 0);
@@ -157,9 +158,9 @@ pub struct Camera {
     pub target: Vec3,
     /// Vertical field of view, in degrees
     pub fov: f32,
-    /// What is closer than this is not drawn.
+    /// The near plane. Moved parts can bring it closer.
     pub near: f32,
-    /// What is farther than this is not drawn.
+    /// The far plane. Moved parts can push it away.
     pub far: f32,
 }
 
@@ -309,7 +310,8 @@ pub struct Viewer {
     pub counts: [usize; 3],
     /// How many splats the model has
     pub splat_count: usize,
-    /// How many draw calls the last [`Viewer::render`] made
+    /// How many draw calls the last [`Viewer::render`] made for the shapes and the grid. Those for
+    /// shadows, glass and outlines are not all counted.
     pub draw_calls: usize,
     told: Told,
     marks: edit::Marks,
@@ -805,7 +807,8 @@ impl Viewer {
         Ok(())
     }
 
-    /// The model that is shown. The shapes themselves are on the GPU and no longer in it.
+    /// The model that is shown. The shapes are on the GPU and no longer in it, except for the
+    /// positions, normals and targets of those with morph targets.
     pub fn scene(&self) -> &Scene {
         &self.scene
     }

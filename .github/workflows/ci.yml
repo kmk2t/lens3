@@ -127,7 +127,6 @@ jobs:
         with:
           cargo-cache: clippy
       - run: mise exec -- cargo clippy -q --locked --workspace --exclude miru3d-desktop --all-targets --all-features -- -D warnings
-      # A warning of rustdoc, such as a link that leads nowhere, fails it. It uses what clippy built.
       - run: mise exec -- cargo doc -q --no-deps --locked --workspace --exclude miru3d-desktop --all-features
         env:
           RUSTDOCFLAGS: -D warnings

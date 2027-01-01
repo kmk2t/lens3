@@ -8,7 +8,7 @@
 //! ```
 //! # fn main() -> Result<(), Box<dyn std::error::Error>> {
 //! # let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/tube.fbx");
-//! // `path` is a FBX file.
+//! // `path` is an FBX file.
 //! let done = miru3d_import_fbx::convert_file(path)?;
 //! assert!(done.glb.starts_with(b"glTF"));
 //! println!("{}: {} bytes of GLB", done.format, done.glb.len());

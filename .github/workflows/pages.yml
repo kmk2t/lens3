@@ -1,5 +1,4 @@
 # Puts the demo page on GitHub Pages: https://kmk2t.github.io/miru3d/
-# and the reference of the Rust crates: https://kmk2t.github.io/miru3d/rust/
 # Only by hand, since the page shows a version of the package that is on npm already, and not what is on main.
 name: Pages
 
@@ -30,8 +29,8 @@ jobs:
       - run: mise exec -- bunx playwright install chromium webkit
       # Builds it too
       - run: mise exec -- bun run demo:test
-      # The reference of the Rust crates, at /rust/. Unlike the page, it is what is on main.
-      - run: mise exec -- node scripts/build-docs.mjs demo/dist/rust
+      - name: Put the reference of the Rust crates on main at /rust/
+        run: mise exec -- node scripts/build-docs.mjs --site demo/dist/rust
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: demo/dist

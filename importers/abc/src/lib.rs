@@ -7,7 +7,7 @@
 //! ```
 //! # fn main() -> Result<(), Box<dyn std::error::Error>> {
 //! # let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/tube.abc");
-//! // `path` is a Alembic file.
+//! // `path` is an Alembic file.
 //! let done = miru3d_import_abc::convert_file(path)?;
 //! assert!(done.glb.starts_with(b"glTF"));
 //! println!("{}: {} bytes of GLB", done.format, done.glb.len());
