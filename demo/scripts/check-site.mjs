@@ -86,16 +86,15 @@ export function unpaired(en, ja) {
  * @param {string} html
  */
 export function untranslated(html) {
-  const body = html
-    .replace(/<(script|style|svg|article|pre|title)\b[\s\S]*?<\/\1>/g, "")
-    .replace(/<(\w+) lang="en">[\s\S]*?<\/\1>/g, "")
-    .replace(/<!--[\s\S]*?-->/g, "");
+  // Each match is a tag, or a part that needs no Japanese, with the text that follows it.
+  const parts =
+    /(?:<!--[\s\S]*?-->|<(script|style|svg|article|pre|title)\b[\s\S]*?<\/\1>|<(\w+) lang="en">[\s\S]*?<\/\2>|<([a-z]\w*)((?:\s[^<>]*)?)>)([^<]*)/g;
   const words = /[a-z]{2}/i;
   const problems = [];
-  for (const [, tag = "", attributes = "", text = ""] of body.matchAll(
-    /<([a-z]\w*)((?:\s[^<>]*)?)>([^<]*)/g,
-  )) {
-    const own = /\sdata-ja=|\stranslate="no"|\slang="ja"/.test(attributes) || tag === "code";
+  let own = false;
+  for (const [, , , tag, attributes = "", text = ""] of html.matchAll(parts)) {
+    // The text after a part that needs no Japanese belongs to the tag before it.
+    if (tag) own = /\sdata-ja=|\stranslate="no"|\slang="ja"/.test(attributes) || tag === "code";
     if (words.test(text) && !own) problems.push(text.trim());
     const label = /\saria-label="([^"]*)"/.exec(attributes)?.[1] ?? "";
     if (words.test(label) && label !== "GitHub" && !attributes.includes("data-ja-label="))

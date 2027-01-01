@@ -75,6 +75,9 @@ test("English without Japanese next to it is found", () => {
   );
   expect(untranslated('<ul lang="en"><li><a>Functions</a></li></ul>')).toEqual([]);
   expect(untranslated("<p>One</p>")).toEqual(["One"]);
+  expect(untranslated("<button><svg><path /></svg>Open</button>")).toEqual(["Open"]);
+  expect(untranslated("<p><!-- a note --></p><script>const one = 1;</script>")).toEqual([]);
+  expect(untranslated("<!-- <script> --><p>Two</p><script></script>")).toEqual(["Two"]);
   expect(untranslated('<button aria-label="Close"></button>')).toEqual(["Close"]);
   expect(untranslated('<button aria-label="Close" data-ja-label="閉じる"></button>')).toEqual([]);
 });
