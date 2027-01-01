@@ -24,13 +24,19 @@ const PLACES: Record<Light, Pick<ViewerOptions, "environment" | "lights" | "shad
     },
     shadows: { blur: 0.03 },
   },
-  // Large soft lamps above and at the left
+  // Soft lamps in a dark room. Metal looks like metal where what it mirrors goes from bright to dark.
   studio: {
     environment: {
-      color: 0xb0acaa,
+      color: 0x3a3d42,
       panels: [
-        { at: [0, 6, 1], size: [7, 5], intensity: 4 },
-        { at: [-6, 2, 3], size: [3, 6], intensity: 3 },
+        { at: [0, 6, 1], size: [6, 4], intensity: 6 },
+        { at: [-6, 2, 3], size: [1.6, 6], intensity: 9 },
+        { at: [6, 2.5, 1], size: [1.2, 6], intensity: 6 },
+        { at: [-2, 2.5, -6], size: [7, 3], intensity: 1.6 },
+        { at: [3.5, 3, -5], size: [1, 5], intensity: 8 },
+        { at: [0, -5, 2], size: [10, 8], color: 0xffe9d0, intensity: 0.35 },
+        { at: [3, 1, 7], size: [4, 2.5], intensity: 1.2 },
+        { at: [-3, -0.5, 7], size: [3, 1.5], intensity: 0.6 },
       ],
     },
     lights: { suns: [{ intensity: 0.9, from: [-1, 7, 1.5] }] },
