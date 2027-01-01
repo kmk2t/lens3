@@ -31,6 +31,9 @@ and WebKit. For those, run `mise exec -- bunx playwright install chromium webkit
 WASM with few optimizations, which takes less time. `mise exec -- bun run check:size` builds it as it
 is shipped, and checks how much a visitor loads.
 
+`mise exec -- bun run doc` makes the reference of the crates with rustdoc, and fails on a warning. Its
+examples, and the Rust examples of the README files, run or compile with `cargo test`.
+
 `mise exec -- bun run bench` measures how long it takes to open files and to draw a frame, and the
 memory, next to a page that does the same with three.js. [bench](bench/README.md) has the numbers of
 now and how they are measured.
@@ -66,6 +69,7 @@ The site, with its examples and docs, is a project of its own: see [demo](demo/R
 | `crates/scene-writer`                                               | What those three share: a scene of baozi becomes a GLB                            |
 | `crates/packed-text`                                                | Reads text that may be packed, and XML                                            |
 | `crates/splats`                                                     | Packs splats for the GPU, for `core` and for `importers/splat`                    |
+| `crates/readme`                                                     | Compiles the Rust examples of the README files, as tests                          |
 | `importers/bvh`                                                     | Turns BVH into GLB                                                                |
 | `importers/vox`, `3ds`, `mmd`, `points`, `off`, `amf`, `x3d`, `abc` | Turn VOX, 3DS, PMX, PMD, PCD, XYZ, OFF, AMF, VRML, X3D and Alembic into GLB       |
 | `demo`                                                              | The site: the first page, the examples and the docs. It uses miru3d from npm      |

@@ -238,6 +238,8 @@ Every crate in [`importers`](importers) turns its formats into a GLB, with no br
 The crates are not on crates.io, so take them from this repository, such as the one for OBJ, STL and
 PLY:
 
+The [reference of the crates](https://kmk2t.github.io/miru3d/rust/), with examples, is what is on `main`.
+
 ```toml
 [dependencies]
 miru3d-import-mesh = { git = "https://github.com/kmk2t/miru3d" }
