@@ -5,6 +5,8 @@ canvas. While it is 0.x, any version may change how it is called; such a change 
 
 ## Unreleased
 
+## [0.0.1]
+
 The first version on npm.
 
 - **The viewer.** `createViewer(canvas)` shows a 3D model on a canvas, with WebGL2 and a renderer in
