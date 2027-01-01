@@ -1,6 +1,6 @@
 //! Reads Ogawa, the container of Alembic: groups of groups and of data, by their place in the file.
 
-use lens3_glb_writer::{Bytes, Failure, charge, room};
+use miru3d_glb_writer::{Bytes, Failure, charge, room};
 use std::cell::Cell;
 
 /// Set when a place is that of data, and not of a group
@@ -409,7 +409,7 @@ fn half(v: u16) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lens3_glb_writer::Code;
+    use miru3d_glb_writer::Code;
 
     #[test]
     fn reads_small_numbers_and_notes() {

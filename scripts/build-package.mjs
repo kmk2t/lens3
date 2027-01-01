@@ -48,7 +48,7 @@ for (const file of globSync("**/*.{js,d.ts}", { cwd: js })) {
 mkdirSync(join(dist, "pkg"));
 for (const name of ["web", "draco", ...importers.map((n) => `import_${n}`)]) {
   for (const end of [".js", ".d.ts", "_bg.wasm"]) {
-    const file = `lens3_${name}${end}`;
+    const file = `miru3d_${name}${end}`;
     const from = join(viewer, "pkg", file);
     if (!existsSync(from)) fail(`there is no pkg/${file}: build the WASM first`);
     const to = join(dist, "pkg", file);

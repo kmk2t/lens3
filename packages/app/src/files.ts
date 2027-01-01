@@ -1,4 +1,4 @@
-import type { ModelFiles } from "lens3";
+import type { ModelFiles } from "miru3d";
 
 /** A model with the number that the Mac app has for it */
 export interface Opened extends ModelFiles {

@@ -10,7 +10,7 @@ use baozi_import::{
     AssetPath, DependencyKind, FormatImporter, FormatRegistry, ImageLoadPolicy, ImportError,
     ImportErrorKind, ImportOptions, Importer, MemoryAssetIo,
 };
-use lens3_glb_writer::{Code, Converted, Failure, Files, Glb, Node, check};
+use miru3d_glb_writer::{Code, Converted, Failure, Files, Glb, Node, check};
 use std::collections::HashMap;
 
 pub use baozi_import::Diagnostic;
@@ -110,7 +110,7 @@ fn open(reader: impl FormatImporter, name: &str) -> Result<(Importer, AssetPath)
 /// has for files from others.
 #[cfg(not(target_arch = "wasm32"))]
 fn limits() -> baozi_import::ImportLimits {
-    use lens3_glb_writer::{most, reading, unpacked};
+    use miru3d_glb_writer::{most, reading, unpacked};
     let all = baozi_import::ImportLimits::new();
     // As text, a file takes a few times of its size.
     let bytes = |each| unpacked(most(usize::MAX, each)) as u64;

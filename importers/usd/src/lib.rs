@@ -2,14 +2,14 @@
 //! (USDA), the binary (USDC) and the package with the images (USDZ).
 
 use baozi_format_usd::UsdImporter;
-use lens3_glb_writer::importer;
-use lens3_scene_writer::{Diagnostic, Reader};
+use miru3d_glb_writer::importer;
+use miru3d_scene_writer::{Diagnostic, Reader};
 
 importer!(deps, convert);
 
 /// The layers that this one is made of
 pub fn deps(name: &str, bytes: &[u8]) -> Vec<String> {
-    lens3_scene_writer::deps(UsdImporter, name, bytes)
+    miru3d_scene_writer::deps(UsdImporter, name, bytes)
 }
 
 pub fn convert(main: &str, files: &Files) -> Result<Converted, Failure> {
@@ -29,7 +29,7 @@ pub fn convert(main: &str, files: &Files) -> Result<Converted, Failure> {
         plain_colors: true,
         skipped: &skipped,
     };
-    lens3_scene_writer::convert(UsdImporter, main, files, about)
+    miru3d_scene_writer::convert(UsdImporter, main, files, about)
 }
 
 fn skipped(d: &Diagnostic) -> Option<&'static str> {

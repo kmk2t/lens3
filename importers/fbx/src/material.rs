@@ -1,4 +1,4 @@
-use lens3_glb_writer::{Glb, Material, Texture, beside};
+use miru3d_glb_writer::{Glb, Material, Texture, beside};
 use std::collections::HashMap;
 use ufbx::{MaterialMap, Mesh, TextureType, WrapMode};
 

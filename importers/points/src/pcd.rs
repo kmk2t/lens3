@@ -1,7 +1,7 @@
 //! PCD, from the Point Cloud Library: a header of text, and the points as text or as bytes
 
 use crate::{Cloud, Point, lzf};
-use lens3_glb_writer::{Bytes, Failure, most, room, unpacked as allowed};
+use miru3d_glb_writer::{Bytes, Failure, most, room, unpacked as allowed};
 
 pub fn is(bytes: &[u8]) -> bool {
     bytes.starts_with(b"# .PCD") || bytes.starts_with(b"VERSION ") || bytes.starts_with(b"FIELDS ")
@@ -266,7 +266,7 @@ fn put(point: &mut Point, f: &Field, v: f64, bits: u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lens3_glb_writer::Code;
+    use miru3d_glb_writer::Code;
 
     const TEXT: &str = "# .PCD v0.7 - Point Cloud Data file format
 VERSION 0.7

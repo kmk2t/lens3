@@ -10,7 +10,7 @@ pub mod meshopt;
 pub mod scene;
 mod shader;
 mod shadow;
-use lens3_uri as uri;
+use miru3d_uri as uri;
 
 pub use around::{Panel, Picture, Room};
 pub use error::{Error, Res};
@@ -22,7 +22,7 @@ pub use glam;
 use glam::{Mat3, Mat4, Vec3};
 pub use glow;
 use glow::HasContext;
-pub use lens3_splats::Splats;
+pub use miru3d_splats::Splats;
 use scene::*;
 use shader::*;
 pub use shadow::{Floor, Shadows};

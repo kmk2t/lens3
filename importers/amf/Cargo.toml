@@ -1,5 +1,5 @@
 [package]
-name = "lens3-import-amf"
+name = "miru3d-import-amf"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,8 +9,8 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-lens3-glb-writer = { path = "../../crates/glb-writer" }
-lens3-packed-text = { path = "../../crates/packed-text" }
+miru3d-glb-writer = { path = "../../crates/glb-writer" }
+miru3d-packed-text = { path = "../../crates/packed-text" }
 roxmltree.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]

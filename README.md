@@ -1,4 +1,4 @@
-# lens3
+# miru3d
 
 A small viewer for 3D models, for the Mac and the browser. Open a file, look at it from all sides,
 and check its size, triangles, bones, animations and textures before you put it into a game.
@@ -43,7 +43,7 @@ Only Blender can read all of a BLEND file. So the Mac app starts the Blender of 
 background, has it export the scene as a GLB, and shows that. Scripts inside the file do not run, and
 neither the file nor the settings of Blender are changed. As always in Blender, the file can use
 images and parts from anywhere on this Mac. The panel names the ones from outside of its folder,
-since a save has them too. In a browser, or without Blender, lens3 says how to export the file.
+since a save has them too. In a browser, or without Blender, miru3d says how to export the file.
 
 Before it starts Blender, the app checks that the Blender Foundation signed it. For any other one,
 such as a Blender that you built yourself, it shows where that is and asks, once until the app ends.
@@ -77,7 +77,7 @@ Not shown:
   to a mesh with shape keys. Drivers that need a script stand still.
 - **PCD, XYZ:** how strong the light came back, and all other measured numbers. A model that is far
   from its origin, such as a survey, is moved there. An XYZ does not say what its numbers are, so
-  lens3 tells colors and normals from their size.
+  miru3d tells colors and normals from their size.
 - **OFF:** the binary kind does not open, and neither do shapes with more than 3 dimensions.
 - **AMF:** images, colors made by a formula, mixes of materials, and curved triangles, which stay
   flat.
@@ -109,7 +109,7 @@ The Mac app and the page light models with the [built-in room](#use-the-viewer-i
 viewer, so metal mirrors its walls and its glowing panels. They show no shadows. The viewer in a page of your own
 can throw them, and can mirror a room of your own or an image of a place. Metal, glass and clear coats
 never mirror the shapes around them. A part of a file that cannot be shown is named in the panel. For
-files of 3ds Max, Maya, Cinema 4D, SketchUp and for IFC, lens3 says how to export a model that it can
+files of 3ds Max, Maya, Cinema 4D, SketchUp and for IFC, miru3d says how to export a model that it can
 open.
 
 ## Use it
@@ -120,14 +120,14 @@ the rest (Rust, Bun, Node, Binaryen) in its usual places, where your other proje
 ```sh
 mise install
 mise exec -- bun install
-mise exec -- bun run app      # builds target/lens3.app
+mise exec -- bun run app      # builds target/miru3d.app
 mise exec -- bun run models   # makes a few models in .artifacts/models
 
-open -a "$PWD/target/lens3.app" .artifacts/models/crate/crate.obj
+open -a "$PWD/target/miru3d.app" .artifacts/models/crate/crate.obj
 ```
 
 You can also drop files or a folder on the window, press ⌘O, or use "Open With" in the Finder.
-lens3 does not make itself the default app for any file type; macOS picks it on its own only for a
+miru3d does not make itself the default app for any file type; macOS picks it on its own only for a
 type that no other app opens, such as VRM. The app is about 7 MB, and is signed only for the
 machine it was built on.
 
@@ -136,7 +136,7 @@ animation and the time.
 
 For the browser, run `mise exec -- bun run wasm` once and then `mise exec -- bun run dev`. A
 `.gltf` or an OBJ often needs other files: drop them together, or drop the folder. When something
-is missing, lens3 shows what it can, names the files, and you can add them later. A file that is not
+is missing, miru3d shows what it can, names the files, and you can add them later. A file that is not
 where the model says is found by its name, and the panel says so. Without a model
 at hand, "Try a sample" on the first screen opens a small chair that comes with the page.
 
@@ -175,28 +175,28 @@ or edit animations and images. Gaussian splats cannot be edited.
 
 What a save keeps:
 
-- **Of a GLB, glTF or VRM:** everything that you did not change, also what lens3 does not show.
+- **Of a GLB, glTF or VRM:** everything that you did not change, also what miru3d does not show.
   Images and animations stay as they are. A VRM stays a VRM. Only an image that was found by its
   name in another place, and that nothing in the model uses, is not put into the GLB.
-- **Of any other format:** what lens3 shows. The panel names what does not get into the GLB, such as
+- **Of any other format:** what miru3d shows. The panel names what does not get into the GLB, such as
   lights.
 - What the file says about itself stays in it as well, such as the name of its author and paths on
   their computer. Look at that before you pass a file on.
-- A GLB is in meters. For a format without a unit, such as STL, lens3 asks once what its numbers
+- A GLB is in meters. For a format without a unit, such as STL, miru3d asks once what its numbers
   are.
 
 ## Use the viewer in a page
 
-The viewer works without the app, as the package [`lens3`](https://www.npmjs.com/package/lens3) on npm:
+The viewer works without the app, as the package [`miru3d`](https://www.npmjs.com/package/miru3d) on npm:
 
 ```sh
-npm install lens3
+npm install miru3d
 ```
 
 [CHANGELOG.md](CHANGELOG.md) has what changed in each version.
 
 ```js
-import { createViewer } from "lens3";
+import { createViewer } from "miru3d";
 
 const viewer = await createViewer(document.querySelector("canvas"));
 const info = await viewer.load("model.glb");
@@ -207,34 +207,34 @@ It opens glTF. For the other formats, give it their importers. Each of them is a
 WebAssembly module of its own, and nothing of it is fetched before the first file that needs it:
 
 ```js
-import fbx from "lens3/importers/fbx";
-import mesh from "lens3/importers/mesh"; // OBJ, STL and PLY
+import fbx from "miru3d/importers/fbx";
+import mesh from "miru3d/importers/mesh"; // OBJ, STL and PLY
 
 const viewer = await createViewer(canvas, { importers: [mesh, fbx] });
 ```
 
-`lens3/importers/all` is the list of all of them. The others are `3ds`, `3mf`, `abc`, `amf`, `bvh`,
+`miru3d/importers/all` is the list of all of them. The others are `3ds`, `3mf`, `abc`, `amf`, `bvh`,
 `dae`, `mmd` (PMX and PMD), `off`, `points` (PCD and XYZ), `splat` (SPLAT, SPZ, and PLY with splats),
 `usd`, `vox` and `x3d` (VRML and X3D). A page that mostly shows glTF can leave the list out of its
-first load: `importers: () => import("lens3/importers/all").then((m) => m.default)` is called when
+first load: `importers: () => import("miru3d/importers/all").then((m) => m.default)` is called when
 the first model needs an importer.
 
-A page that shows nothing but plain GLB and glTF can take the viewer from `lens3/glb`. It is the same,
+A page that shows nothing but plain GLB and glTF can take the viewer from `miru3d/glb`. It is the same,
 without the decoders for Draco and KTX2 and without Gaussian splats, so that a bundler does not put
 their files (more than 700 KB) next to the page:
 
 ```js
-import { createViewer } from "lens3/glb";
+import { createViewer } from "miru3d/glb";
 ```
 
-There, a model that needs one of them is a `ViewerError` with the code `part`. With `lens3`, they are
+There, a model that needs one of them is a `ViewerError` with the code `part`. With `miru3d`, they are
 fetched only when a model needs them.
 
 `load` takes a URL, the bytes of a file, or the files that a user chose or dropped. With several
 files, it opens the model among them and finds the others by the names that the model has for them:
 
 ```js
-import { filesFromDrop, modelFiles, withFiles } from "lens3";
+import { filesFromDrop, modelFiles, withFiles } from "miru3d";
 
 input.onchange = () => input.files.length && viewer.load(input.files);
 canvas.ondrop = async (e) => {
@@ -256,13 +256,13 @@ server redirects the request for one, it is in `info.missing` and in `info.redir
 itself may be redirected.
 
 `info.elsewhere` names the files that were found by their name only, not where the model says. For
-one model, lens3 looks for up to 10,000 names and stops after about 4 GB, or after 512 MB of files
+one model, miru3d looks for up to 10,000 names and stops after about 4 GB, or after 512 MB of files
 that it already has under another name. The rest counts as missing.
 
 What goes wrong has a code, so that a page can say it in its own words:
 
 ```js
-import { ViewerError } from "lens3";
+import { ViewerError } from "miru3d";
 
 try {
   const info = await viewer.load(url, { signal });
@@ -394,7 +394,7 @@ does not show the model itself in the metal, and its light throws no shadows. `i
 ground.
 
 An image of the page's own can take the place of the room: a Radiance file (`.hdr`, with or without
-compression) of all around, mapped like an equirectangular texture of three.js. lens3 comes with no
+compression) of all around, mapped like an equirectangular texture of three.js. miru3d comes with no
 image, and what reads them is loaded only when there is one.
 
 ```js
@@ -449,12 +449,12 @@ protocol.registerSchemesAsPrivileged([
 The package has the licenses of the code of others in `NOTICE`. Ship it with your app, together with
 `LICENSE`.
 
-`lens3/edit` changes the model that a viewer shows. Like the viewer, it has no buttons of its own.
+`miru3d/edit` changes the model that a viewer shows. Like the viewer, it has no buttons of its own.
 Here, a click turns a part by 90°:
 
 ```js
-import { createViewer } from "lens3";
-import { startEditor } from "lens3/edit";
+import { createViewer } from "miru3d";
+import { startEditor } from "miru3d/edit";
 
 const canvas = document.querySelector("canvas");
 const viewer = await createViewer(canvas);
@@ -487,7 +487,7 @@ The crates are not on crates.io yet. Every crate in `importers` turns its format
 no browser and no window:
 
 ```rust
-use lens3_import_mesh::{Code, convert_file};
+use miru3d_import_mesh::{Code, convert_file};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     match convert_file("models/crate.obj") {
@@ -513,7 +513,7 @@ depend on `wasm-bindgen`.
 you did not make, such as uploads, set limits:
 
 ```rust
-use lens3_import_mesh::{Limits, convert_file_within};
+use miru3d_import_mesh::{Limits, convert_file_within};
 
 let mut limits = Limits::untrusted(); // 256 files, 128 MiB, unpacked 256 MiB, about 1 GiB of memory
 limits.files = 20;
@@ -535,8 +535,8 @@ else that is `Read`. The limits are not all that is needed:
 
 ### Drawing
 
-`lens3-core` reads glTF and draws it with [glow](https://crates.io/crates/glow): `gltf::Loader`
-makes a `Scene` of the files, and `Viewer` draws it. Its `Error` has one of `lens3_core::codes` as
+`miru3d-core` reads glTF and draws it with [glow](https://crates.io/crates/glow): `gltf::Loader`
+makes a `Scene` of the files, and `Viewer` draws it. Its `Error` has one of `miru3d_core::codes` as
 `code`. `crates/web` shows how they are used in a browser.
 
 ## What is where

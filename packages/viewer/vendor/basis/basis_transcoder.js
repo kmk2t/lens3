@@ -1,7 +1,7 @@
 // The transcoder of Basis Universal (Apache-2.0, see LICENSE), as in three.js 0.188.
 // https://github.com/BinomialLLC/basis_universal
-// CHANGED for lens3: the two places that made functions from text are closures now, the imports of
-// Node.js are gone, and the end is an ES module export. The changes are marked with "lens3". The .wasm file is unchanged.
+// CHANGED for miru3d: the two places that made functions from text are closures now, the imports of
+// Node.js are gone, and the end is an ES module export. The changes are marked with "miru3d". The .wasm file is unchanged.
 
 var BASIS = (() => {
   var _scriptName = typeof document != "undefined" ? document.currentScript?.src : undefined;
@@ -38,7 +38,7 @@ var BASIS = (() => {
     }
     var readAsync, readBinary;
     if (ENVIRONMENT_IS_NODE) {
-      /* lens3: no Node.js */ var fs, nodePath;
+      /* miru3d: no Node.js */ var fs, nodePath;
       scriptDirectory = __dirname + "/";
       readBinary = (filename) => {
         filename = isFileURI(filename) ? new URL(filename) : nodePath.normalize(filename);
@@ -1364,7 +1364,7 @@ var BASIS = (() => {
           }
         }
       }
-      /* lens3: a closure instead of code made from text, for pages whose CSP forbids eval */
+      /* miru3d: a closure instead of code made from text, for pages whose CSP forbids eval */
       var invokerFn = function (...given) {
         if (given.length !== argCount - 2) {
           throwBindingError(
@@ -2192,7 +2192,7 @@ var BASIS = (() => {
       var types = emval_lookupTypes(argCount, argTypes);
       var retType = types.shift();
       argCount--;
-      /* lens3: a closure, as above */
+      /* miru3d: a closure, as above */
       var invokerFunction = (obj, func, destructorsRef, args) => {
         var offset = 0;
         var given = types.map((t) => {

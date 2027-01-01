@@ -1,6 +1,6 @@
 //! Reads the chunks of a VOX file.
 
-use lens3_glb_writer::{Bytes, Failure, charge};
+use miru3d_glb_writer::{Bytes, Failure, charge};
 use std::collections::HashMap;
 
 pub type Dict = HashMap<String, String>;

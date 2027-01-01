@@ -3,7 +3,7 @@
 use crate::shape::{MOST, turn};
 use crate::tree::{Id, Tree};
 use glam::{Quat, Vec3};
-use lens3_glb_writer::{Channel, Curve, Failure, Glb, Path, charge, check, most};
+use miru3d_glb_writer::{Channel, Curve, Failure, Glb, Path, charge, check, most};
 use std::collections::{HashMap, HashSet};
 
 /// Where a node of the file ended up

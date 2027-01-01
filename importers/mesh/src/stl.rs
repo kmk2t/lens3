@@ -1,6 +1,6 @@
 //! STL is short enough to be read here: triangles, as text or as numbers.
 
-use lens3_glb_writer::{Converted, Failure, Glb, Node, Primitive, room};
+use miru3d_glb_writer::{Converted, Failure, Glb, Node, Primitive, room};
 
 pub fn convert(name: &str, bytes: &[u8]) -> Result<Converted, Failure> {
     let mut out = Converted {

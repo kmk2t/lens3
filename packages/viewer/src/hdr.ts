@@ -52,7 +52,7 @@ export function readHdr(file: Uint8Array): Picture {
     at = end + 1;
     return text.trimEnd();
   };
-  const not = (why: string) => failure("format", `not a .hdr file that lens3 reads: ${why}`);
+  const not = (why: string) => failure("format", `not a .hdr file that miru3d reads: ${why}`);
   if (!line().startsWith("#?")) throw not("it does not start with #?");
   for (let text = line(); text; text = line()) {
     if (text.startsWith("FORMAT=") && text !== "FORMAT=32-bit_rle_rgbe") throw not(text);

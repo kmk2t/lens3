@@ -1,5 +1,5 @@
 {
-  "name": "lens3-workspace",
+  "name": "miru3d-workspace",
   "private": true,
   "type": "module",
   "workspaces": [
@@ -10,8 +10,8 @@
     "wasm:light": "node scripts/build-wasm.mjs --light",
     "package": "bun run wasm && node scripts/build-package.mjs && node scripts/try-package.mjs",
     "package:light": "node scripts/build-package.mjs --light && node scripts/try-package.mjs --light",
-    "dev": "bun run --filter lens3-app dev",
-    "build": "bun run --filter lens3-app build",
+    "dev": "bun run --filter miru3d-app dev",
+    "build": "bun run --filter miru3d-app build",
     "app": "bun run wasm && bun run build && node scripts/build-app.mjs",
     "models": "node scripts/make-models.mjs",
     "fixtures": "node scripts/make-fixtures.mjs",

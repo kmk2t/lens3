@@ -4,8 +4,8 @@ mod ply;
 mod splat;
 mod spz;
 
-use lens3_glb_writer::{Glb, Node, extension, importer, most};
-use lens3_splats::Splats;
+use miru3d_glb_writer::{Glb, Node, extension, importer, most};
+use miru3d_splats::Splats;
 
 importer!(deps, convert);
 
@@ -36,7 +36,7 @@ fn room(degree: usize, count: usize) -> Result<Splats, Failure> {
 /// The colors of the spherical harmonics after the first one, for `degree` of them or fewer. Gives
 /// the degree that is shown.
 fn degree_of(coefficients: usize) -> usize {
-    let all = lens3_splats::COEFFICIENTS;
+    let all = miru3d_splats::COEFFICIENTS;
     all.iter().rposition(|n| *n <= coefficients).unwrap_or(0)
 }
 
@@ -81,8 +81,8 @@ pub fn convert(main: &str, files: &Files) -> Result<Converted, Failure> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lens3_core::gltf;
-    use lens3_core::scene::Scene;
+    use miru3d_core::gltf;
+    use miru3d_core::scene::Scene;
 
     fn fixture(name: &str) -> Vec<u8> {
         let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/");

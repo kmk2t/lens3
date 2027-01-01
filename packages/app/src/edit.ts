@@ -1,7 +1,7 @@
 // The editing screen: press a part, pull a handle, paint or delete it, take it back, save a GLB. The
 // page loads this only when someone wants to edit.
-import type { Info, Viewer } from "lens3";
-import { add, type Change, cross, dot, mul, norm, startEditor, sub, type Vec } from "lens3/edit";
+import type { Info, Viewer } from "miru3d";
+import { add, type Change, cross, dot, mul, norm, startEditor, sub, type Vec } from "miru3d/edit";
 import { askToLeave, askUnit } from "./ask.ts";
 import { type AllWords, editWords } from "./edit-text.ts";
 import { painter } from "./material.ts";

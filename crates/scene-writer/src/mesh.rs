@@ -3,7 +3,7 @@ use baozi_core::{
     AttributeDomain, ColorInterpretation, InfluenceRows, LogicalMesh, MeshInstance, MorphDelta,
     MorphMode, Primitive, Scene, TexcoordValues, TopologyKind,
 };
-use lens3_glb_writer::{Glb, Shape, Target, most, poly, to_linear};
+use miru3d_glb_writer::{Glb, Shape, Target, most, poly, to_linear};
 use std::collections::HashMap;
 
 /// What makes a vertex: its number in the file, and the values that can differ at every corner
@@ -213,8 +213,8 @@ impl<'a> Writer<'a> {
     }
 }
 
-fn primitive(p: &Part) -> lens3_glb_writer::Primitive<'_> {
-    lens3_glb_writer::Primitive {
+fn primitive(p: &Part) -> miru3d_glb_writer::Primitive<'_> {
+    miru3d_glb_writer::Primitive {
         shape: p.shape,
         positions: &p.positions,
         normals: &p.normals,

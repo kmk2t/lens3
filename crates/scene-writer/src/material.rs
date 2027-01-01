@@ -2,7 +2,7 @@ use baozi_core::{
     AlphaMode, ImageData, ImageId, MaterialId, Scene, TextureAddressMode, TextureBinding,
     TextureChannel, TextureChannelSwizzle, TextureRole, TextureTransform,
 };
-use lens3_glb_writer::{Glb, Material, Texture, beside};
+use miru3d_glb_writer::{Glb, Material, Texture, beside};
 use std::collections::HashMap;
 
 /// What was written so far, so that nothing is written twice

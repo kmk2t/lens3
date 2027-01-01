@@ -2,8 +2,8 @@
 //! and images.
 
 use baozi_format_3mf::ThreeMfImporter;
-use lens3_glb_writer::importer;
-use lens3_scene_writer::{Diagnostic, Reader};
+use miru3d_glb_writer::importer;
+use miru3d_scene_writer::{Diagnostic, Reader};
 
 importer!(deps, convert);
 
@@ -19,7 +19,7 @@ pub fn convert(main: &str, files: &Files) -> Result<Converted, Failure> {
         plain_colors: false,
         skipped: &skipped,
     };
-    lens3_scene_writer::convert(ThreeMfImporter, main, files, about)
+    miru3d_scene_writer::convert(ThreeMfImporter, main, files, about)
 }
 
 fn skipped(d: &Diagnostic) -> Option<&'static str> {

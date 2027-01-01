@@ -2,12 +2,12 @@ import { type Kept, ViewerError } from "./files.ts";
 import { detect, type Format, type Importable } from "./format.ts";
 
 /**
- * What reads a format other than glTF: the default export of `lens3/importers/…`. Its worker, with
+ * What reads a format other than glTF: the default export of `miru3d/importers/…`. Its worker, with
  * the WASM, is fetched with the first file that needs it.
  */
 export interface Importer {
   /**
-   * What it reads. lens3 has nothing for `blend`: only Blender can read that, so it is for apps
+   * What it reads. miru3d has nothing for `blend`: only Blender can read that, so it is for apps
    * that can run it.
    */
   readonly formats: readonly (Importable | "blend")[];

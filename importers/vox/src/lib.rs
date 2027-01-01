@@ -3,7 +3,7 @@
 mod mesh;
 mod scene;
 
-use lens3_glb_writer::{Glb, Material, Node, Primitive, charge, check, importer, most, to_linear};
+use miru3d_glb_writer::{Glb, Material, Node, Primitive, charge, check, importer, most, to_linear};
 use scene::{Dict, Vox};
 
 importer!(deps, convert);

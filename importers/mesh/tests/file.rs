@@ -1,5 +1,5 @@
-use lens3_core::gltf::Loader;
-use lens3_import_mesh::{
+use miru3d_core::gltf::Loader;
+use miru3d_import_mesh::{
     Code, Converted, Failure, Limits, convert_file, convert_file_within, convert_with,
     convert_within,
 };
@@ -10,7 +10,7 @@ fn fixtures() -> PathBuf {
 }
 
 fn folder(name: &str, files: &[(&str, &str)]) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("lens3-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("miru3d-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     for (from, to) in files {
         let to = dir.join(to);

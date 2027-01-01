@@ -281,12 +281,12 @@ test("every handle moves the part, and one undo takes a pull back", async ({ pag
     await page.mouse.up();
     await expect(amount).toBeHidden();
     await isOn(undo(page));
-    await expect(page).toHaveTitle("● chair.glb – lens3");
+    await expect(page).toHaveTitle("● chair.glb – miru3d");
     await expect.poll(async () => before.equals(await look(page)), handle).toBe(false);
     await undo(page).click();
     await isOff(undo(page));
     await expect.poll(async () => before.equals(await look(page)), handle).toBe(true);
-    await expect(page).toHaveTitle("chair.glb – lens3");
+    await expect(page).toHaveTitle("chair.glb – miru3d");
   }
 });
 
@@ -371,20 +371,20 @@ test("keys, a quarter turn, and an edit that goes on later", async ({ page }) =>
   await expect(page.locator(".tools:not(.editing) .unsaved")).toHaveText("Unsaved");
   await expect(page.locator("#edit")).toBeHidden();
   await expect(page.locator("#info")).toBeVisible();
-  await expect(page).toHaveTitle("● chair.glb – lens3");
+  await expect(page).toHaveTitle("● chair.glb – miru3d");
   await press(page, "Edit");
   await isOn(undo(page));
   const download = page.waitForEvent("download");
   await page.keyboard.press("ControlOrMeta+s");
   expect((await download).suggestedFilename()).toBe("chair-edited.glb");
-  await expect(page).toHaveTitle("chair.glb – lens3");
+  await expect(page).toHaveTitle("chair.glb – miru3d");
   await isOff(page.getByRole("button", { name: "Save as GLB" }));
   // Another model has edits of its own.
   await undo(page).click();
-  await expect(page).toHaveTitle("● chair.glb – lens3");
+  await expect(page).toHaveTitle("● chair.glb – miru3d");
   await page.locator("#files").setInputFiles(fixture("quad.glb"));
   await press(page, "Don’t save");
-  await expect(page).toHaveTitle("quad.glb – lens3");
+  await expect(page).toHaveTitle("quad.glb – miru3d");
   await expect(page.locator("#edit")).toBeHidden();
   await press(page, "Edit");
   await expect(page.getByText("This model is one shape, so it moves as a whole.")).toBeVisible();
@@ -714,7 +714,7 @@ test("does not save a model without parts, and says why", async ({ page }) => {
   await page.getByRole("dialog").getByRole("button", { name: "Save as GLB" }).click();
   await gone(page);
   await expect(page.locator("#error")).toContainText("There are no parts left to save.");
-  await expect(page).toHaveTitle("● quad.glb – lens3");
+  await expect(page).toHaveTitle("● quad.glb – miru3d");
   await undo(page).click();
   await expect(why).toBeHidden();
   await expect(page.getByRole("button", { name: "Turn 90° Y" })).toBeVisible();
@@ -793,7 +793,7 @@ test("shows only what a material has", async ({ page }) => {
   await expect(page.getByLabel("Metal")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Only this part" })).toHaveCount(0);
   await page.locator("#files").setInputFiles(fixture("tube.pcd"));
-  await expect(page).toHaveTitle("tube.pcd – lens3");
+  await expect(page).toHaveTitle("tube.pcd – miru3d");
   await press(page, "Edit");
   await page.keyboard.press("Tab");
   await expect(page.locator("#edit .material")).toHaveCount(0);
@@ -847,7 +847,7 @@ test("after the WASM stopped, nothing is offered that cannot be done", async ({ 
   await page.evaluate(() => Object.assign(globalThis, { boom: true }));
   // A resize draws the next picture, which is the next call into the WASM.
   await page.setViewportSize({ width: 1000, height: 700 });
-  const alert = page.getByRole("alert").filter({ hasText: "lens3 stopped on this file" });
+  const alert = page.getByRole("alert").filter({ hasText: "miru3d stopped on this file" });
   await expect(alert).toContainText("can no longer be saved");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await isOff(undo(page));
@@ -857,7 +857,7 @@ test("after the WASM stopped, nothing is offered that cannot be done", async ({ 
   await expect(alert.getByRole("button")).toBeFocused();
   await expect(alert.getByRole("button")).toHaveAccessibleDescription(/can no longer be saved/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page).toHaveTitle("● chair.glb – lens3");
+  await expect(page).toHaveTitle("● chair.glb – miru3d");
 });
 
 test("asks before another file takes the place of changes", async ({ page }) => {
@@ -871,7 +871,7 @@ test("asks before another file takes the place of changes", async ({ page }) => 
   };
   const stays = async () => {
     await gone(page);
-    await expect(page).toHaveTitle("● chair.glb – lens3");
+    await expect(page).toHaveTitle("● chair.glb – miru3d");
     await expect(page.locator("body")).toHaveAttribute("data-editing", "");
     await isOn(undo(page));
   };
@@ -886,7 +886,7 @@ test("asks before another file takes the place of changes", async ({ page }) => 
   await stays();
   await ask();
   await press(page, "Don’t save");
-  await expect(page).toHaveTitle("quad.glb – lens3");
+  await expect(page).toHaveTitle("quad.glb – miru3d");
 
   await edit(page);
   await press(page, "Turn 90° Y");
@@ -895,7 +895,7 @@ test("asks before another file takes the place of changes", async ({ page }) => 
   const download = page.waitForEvent("download");
   await question.getByRole("button", { name: "Save as GLB" }).click();
   expect((await download).suggestedFilename()).toBe("chair-edited.glb");
-  await expect(page).toHaveTitle("balls.glb – lens3");
+  await expect(page).toHaveTitle("balls.glb – miru3d");
 });
 
 test("asks nothing when there is nothing to lose", async ({ page }) => {
@@ -905,7 +905,7 @@ test("asks nothing when there is nothing to lose", async ({ page }) => {
   const opens = async (name: string) => {
     expect(await asks()).toBe(false);
     await drop(page, name);
-    await expect(page).toHaveTitle(`${name} – lens3`);
+    await expect(page).toHaveTitle(`${name} – miru3d`);
     await expect(page.getByRole("dialog")).toHaveCount(0);
   };
   await edit(page);
@@ -935,7 +935,7 @@ test("the browser asks before the page is closed", async ({ page }) => {
 
 test("asks once what the numbers of a file stand for", async ({ page }) => {
   await page.locator("#files").setInputFiles(box());
-  await expect(page).toHaveTitle("box.stl – lens3");
+  await expect(page).toHaveTitle("box.stl – miru3d");
   await press(page, "Edit");
   await press(page, "Turn 90° Y");
   const question = page.getByRole("dialog", { name: "What are the numbers in this file?" });
@@ -950,7 +950,7 @@ test("asks once what the numbers of a file stand for", async ({ page }) => {
   await expect(size).toHaveText("Height 50 inches");
   await page.keyboard.press("Escape");
   await gone(page);
-  await expect(page).toHaveTitle("● box.stl – lens3");
+  await expect(page).toHaveTitle("● box.stl – miru3d");
 
   await save();
   await expect(size).toHaveText("Height 50 inches");
@@ -958,7 +958,7 @@ test("asks once what the numbers of a file stand for", async ({ page }) => {
   const first = page.waitForEvent("download");
   await question.getByRole("button", { name: "Save as GLB" }).click();
   const buffer = await saved(await first);
-  await expect(page).toHaveTitle("box.stl – lens3");
+  await expect(page).toHaveTitle("box.stl – miru3d");
   await press(page, "Turn 90° Y");
   const second = page.waitForEvent("download");
   await save();
@@ -966,7 +966,7 @@ test("asks once what the numbers of a file stand for", async ({ page }) => {
   await expect(question).toHaveCount(0);
 
   await page.locator("#files").setInputFiles({ name: "saved.glb", mimeType: "", buffer });
-  await expect(page).toHaveTitle("saved.glb – lens3");
+  await expect(page).toHaveTitle("saved.glb – miru3d");
   await expect(page.locator("#facts")).toContainText("5.00 × 5.00 × 2.00 cm");
 });
 
@@ -1063,13 +1063,13 @@ test.describe("on a phone", () => {
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Save as GLB" }).tap();
     const file = await (await download).path();
-    await expect(page).toHaveTitle("chair.glb – lens3");
+    await expect(page).toHaveTitle("chair.glb – miru3d");
     await page.locator("#files").setInputFiles({
       name: "again.glb",
       mimeType: "",
       buffer: await import("node:fs/promises").then((fs) => fs.readFile(file)),
     });
-    await expect(page).toHaveTitle("again.glb – lens3");
+    await expect(page).toHaveTitle("again.glb – miru3d");
   });
 });
 
@@ -1230,7 +1230,7 @@ for (const [width, height] of [
       ["English", "編集", "編集を閉じる"],
     ] as const) {
       await page.locator("#files").setInputFiles(fixture("chair.glb"));
-      await expect(page).toHaveTitle("chair.glb – lens3");
+      await expect(page).toHaveTitle("chair.glb – miru3d");
       await press(page, editing);
       await expect(page.locator("body")).toHaveAttribute("data-editing", "");
       await page.mouse.click(...(await middle(page)));
@@ -1243,7 +1243,7 @@ for (const [width, height] of [
       await expect(page.locator(".material")).toHaveCount(3);
       await fits();
       await page.locator("#files").setInputFiles(fixture("quad.glb"));
-      await expect(page).toHaveTitle("quad.glb – lens3");
+      await expect(page).toHaveTitle("quad.glb – miru3d");
       await press(page, editing);
       await expect(page.locator("body")).toHaveAttribute("data-editing", "");
       await page.mouse.click(...(await middle(page)));
@@ -1255,7 +1255,7 @@ for (const [width, height] of [
       await speak(language);
     }
     await page.locator("#files").setInputFiles(box());
-    await expect(page).toHaveTitle("box.stl – lens3");
+    await expect(page).toHaveTitle("box.stl – miru3d");
     for (const [language, editing, done] of [
       ["日本語", "Edit", "Close editor"],
       ["English", "編集", "編集を閉じる"],
@@ -1274,7 +1274,7 @@ for (const [width, height] of [
 }
 
 test.describe("what is saved looks the same", () => {
-  test.use({ baseURL: `http://localhost:${process.env.LENS3_TEST_PORT ?? 5391}` });
+  test.use({ baseURL: `http://localhost:${process.env.MIRU3D_TEST_PORT ?? 5391}` });
 
   for (const name of [
     ...["chair.glb", "bones.glb", "tube.glb", "moves.glb", "meshopt.glb", "draco.glb", "ktx2.glb"],
@@ -1445,7 +1445,7 @@ test.describe("what is saved looks the same", () => {
     const code = (name: string) =>
       readFileSync(join(import.meta.dirname, "..", name), "utf8")
         .split("```")
-        .filter((c) => c.includes('"lens3/edit"'));
+        .filter((c) => c.includes('"miru3d/edit"'));
     expect(code("README.md")).toHaveLength(1);
     expect(code("README.ja.md")).toEqual(code("README.md"));
     await page.route("**/model.glb", (route) => route.fulfill({ path: fixture("chair.glb") }));

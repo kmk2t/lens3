@@ -2,7 +2,7 @@
 //! first lines have to tell.
 
 use crate::{Cloud, Point};
-use lens3_glb_writer::Failure;
+use miru3d_glb_writer::Failure;
 
 /// How many lines are looked at
 const LOOK: usize = 1000;
@@ -143,7 +143,7 @@ fn three(all: impl Iterator<Item = [f64; 3]> + Clone) -> Option<Three> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lens3_glb_writer::Code;
+    use miru3d_glb_writer::Code;
 
     #[test]
     fn tells_what_the_numbers_are() {

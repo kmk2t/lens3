@@ -1,6 +1,6 @@
 //! Turns AMF, a format for 3D printing, into GLB.
 
-use lens3_glb_writer::{Corner, Corners, Glb, Material, Node, check, importer, to_linear};
+use miru3d_glb_writer::{Corner, Corners, Glb, Material, Node, check, importer, to_linear};
 use roxmltree::Node as Element;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -23,8 +23,8 @@ pub fn convert(main: &str, files: &Files) -> Result<Converted, Failure> {
     let bytes = files
         .get(main)
         .ok_or_else(|| Failure::read("the model is missing"))?;
-    let text = lens3_packed_text::text(bytes, &["amf", "xml"])?;
-    let doc = lens3_packed_text::xml(&text)?;
+    let text = miru3d_packed_text::text(bytes, &["amf", "xml"])?;
+    let doc = miru3d_packed_text::xml(&text)?;
     let root = doc.root_element();
     if !root.has_tag_name("amf") {
         return Err(Failure::format("the XML is not an AMF"));

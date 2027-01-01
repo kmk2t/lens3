@@ -2,7 +2,7 @@
 
 mod parse;
 
-use lens3_glb_writer::{
+use miru3d_glb_writer::{
     Channel, Curve, Glb, Material, Node, Path, Primitive, Shape, importer, room,
 };
 use parse::{Axis, Joint, Motion};

@@ -1,8 +1,8 @@
 //! SPLAT: 32 bytes for every splat, and nothing else, not even something to know the format by.
 
 use crate::room;
-use lens3_glb_writer::{Bytes, Failure};
-use lens3_splats::{Splat, Splats};
+use miru3d_glb_writer::{Bytes, Failure};
+use miru3d_splats::{Splat, Splats};
 
 const SIZE: usize = 32;
 

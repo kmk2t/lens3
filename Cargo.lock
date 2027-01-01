@@ -999,243 +999,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "lens3-core"
-version = "0.0.0"
-dependencies = [
- "glam",
- "glow",
- "lens3-draco",
- "lens3-splats",
- "lens3-uri",
-]
-
-[[package]]
-name = "lens3-desktop"
-version = "0.0.0"
-dependencies = [
- "block2",
- "lens3-core",
- "lens3-packed-text",
- "objc2",
- "objc2-app-kit",
- "objc2-foundation",
- "objc2-web-kit",
- "tao",
-]
-
-[[package]]
-name = "lens3-draco"
-version = "0.0.0"
-dependencies = [
- "draco-core",
- "wasm-bindgen",
-]
-
-[[package]]
-name = "lens3-glb-writer"
-version = "0.0.0"
-dependencies = [
- "lens3-splats",
-]
-
-[[package]]
-name = "lens3-import-3ds"
-version = "0.0.0"
-dependencies = [
- "lens3-glb-writer",
- "wasm-bindgen",
-]
-
-[[package]]
-name = "lens3-import-3mf"
-version = "0.0.0"
-dependencies = [
- "baozi-format-3mf",
- "lens3-glb-writer",
- "lens3-scene-writer",
- "wasm-bindgen",
-]
-
-[[package]]
-name = "lens3-import-abc"
-version = "0.0.0"
-dependencies = [
- "glam",
- "lens3-glb-writer",
- "wasm-bindgen",
-]
-
-[[package]]
-name = "lens3-import-amf"
-version = "0.0.0"
-dependencies = [
- "lens3-glb-writer",
- "lens3-packed-text",
- "roxmltree",
- "wasm-bindgen",
-]
-
-[[package]]
-name = "lens3-import-bvh"
-version = "0.0.0"
-dependencies = [
- "lens3-glb-writer",
- "wasm-bindgen",
-]
-
-[[package]]
-name = "lens3-import-dae"
-version = "0.0.0"
-dependencies = [
- "baozi-format-collada",
- "lens3-glb-writer",
- "lens3-scene-writer",
- "wasm-bindgen",
-]
-
-[[package]]
-name = "lens3-import-fbx"
-version = "0.0.0"
-dependencies = [
- "glam",
- "lens3-core",
- "lens3-glb-writer",
- "lens3-import-3ds",
- "lens3-import-3mf",
- "lens3-import-abc",
- "lens3-import-amf",
- "lens3-import-bvh",
- "lens3-import-dae",
- "lens3-import-mesh",
- "lens3-import-mmd",
- "lens3-import-off",
- "lens3-import-points",
- "lens3-import-splat",
- "lens3-import-usd",
- "lens3-import-vox",
- "lens3-import-x3d",
- "lens3-packed-text",
- "miniz_oxide",
- "ufbx",
- "wasm-bindgen",
-]
-
-[[package]]
-name = "lens3-import-mesh"
-version = "0.0.0"
-dependencies = [
- "lens3-core",
- "lens3-glb-writer",
- "ply-rs-bw",
- "tobj",
- "wasm-bindgen",
-]
-
-[[package]]
-name = "lens3-import-mmd"
-version = "0.0.0"
-dependencies = [
- "encoding_rs",
- "lens3-glb-writer",
- "wasm-bindgen",
-]
-
-[[package]]
-name = "lens3-import-off"
-version = "0.0.0"
-dependencies = [
- "lens3-glb-writer",
- "wasm-bindgen",
-]
-
-[[package]]
-name = "lens3-import-points"
-version = "0.0.0"
-dependencies = [
- "lens3-glb-writer",
- "wasm-bindgen",
-]
-
-[[package]]
-name = "lens3-import-splat"
-version = "0.0.0"
-dependencies = [
- "lens3-core",
- "lens3-glb-writer",
- "lens3-packed-text",
- "lens3-splats",
- "ruzstd",
- "wasm-bindgen",
-]
-
-[[package]]
-name = "lens3-import-usd"
-version = "0.0.0"
-dependencies = [
- "baozi-format-usd",
- "lens3-glb-writer",
- "lens3-scene-writer",
- "wasm-bindgen",
-]
-
-[[package]]
-name = "lens3-import-vox"
-version = "0.0.0"
-dependencies = [
- "lens3-glb-writer",
- "wasm-bindgen",
-]
-
-[[package]]
-name = "lens3-import-x3d"
-version = "0.0.0"
-dependencies = [
- "glam",
- "lens3-glb-writer",
- "lens3-packed-text",
- "lens3-uri",
- "roxmltree",
- "wasm-bindgen",
-]
-
-[[package]]
-name = "lens3-packed-text"
-version = "0.0.0"
-dependencies = [
- "lens3-glb-writer",
- "miniz_oxide",
- "roxmltree",
-]
-
-[[package]]
-name = "lens3-scene-writer"
-version = "0.0.0"
-dependencies = [
- "baozi-core",
- "baozi-import",
- "lens3-glb-writer",
-]
-
-[[package]]
-name = "lens3-splats"
-version = "0.0.0"
-
-[[package]]
-name = "lens3-uri"
-version = "0.0.0"
-
-[[package]]
-name = "lens3-web"
-version = "0.0.0"
-dependencies = [
- "glam",
- "glow",
- "lens3-core",
- "wasm-bindgen",
- "web-sys",
-]
-
-[[package]]
 name = "libc"
 version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1294,6 +1057,243 @@ checksum = "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c"
 dependencies = [
  "adler2",
  "simd-adler32",
+]
+
+[[package]]
+name = "miru3d-core"
+version = "0.0.0"
+dependencies = [
+ "glam",
+ "glow",
+ "miru3d-draco",
+ "miru3d-splats",
+ "miru3d-uri",
+]
+
+[[package]]
+name = "miru3d-desktop"
+version = "0.0.0"
+dependencies = [
+ "block2",
+ "miru3d-core",
+ "miru3d-packed-text",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "objc2-web-kit",
+ "tao",
+]
+
+[[package]]
+name = "miru3d-draco"
+version = "0.0.0"
+dependencies = [
+ "draco-core",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "miru3d-glb-writer"
+version = "0.0.0"
+dependencies = [
+ "miru3d-splats",
+]
+
+[[package]]
+name = "miru3d-import-3ds"
+version = "0.0.0"
+dependencies = [
+ "miru3d-glb-writer",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "miru3d-import-3mf"
+version = "0.0.0"
+dependencies = [
+ "baozi-format-3mf",
+ "miru3d-glb-writer",
+ "miru3d-scene-writer",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "miru3d-import-abc"
+version = "0.0.0"
+dependencies = [
+ "glam",
+ "miru3d-glb-writer",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "miru3d-import-amf"
+version = "0.0.0"
+dependencies = [
+ "miru3d-glb-writer",
+ "miru3d-packed-text",
+ "roxmltree",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "miru3d-import-bvh"
+version = "0.0.0"
+dependencies = [
+ "miru3d-glb-writer",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "miru3d-import-dae"
+version = "0.0.0"
+dependencies = [
+ "baozi-format-collada",
+ "miru3d-glb-writer",
+ "miru3d-scene-writer",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "miru3d-import-fbx"
+version = "0.0.0"
+dependencies = [
+ "glam",
+ "miniz_oxide",
+ "miru3d-core",
+ "miru3d-glb-writer",
+ "miru3d-import-3ds",
+ "miru3d-import-3mf",
+ "miru3d-import-abc",
+ "miru3d-import-amf",
+ "miru3d-import-bvh",
+ "miru3d-import-dae",
+ "miru3d-import-mesh",
+ "miru3d-import-mmd",
+ "miru3d-import-off",
+ "miru3d-import-points",
+ "miru3d-import-splat",
+ "miru3d-import-usd",
+ "miru3d-import-vox",
+ "miru3d-import-x3d",
+ "miru3d-packed-text",
+ "ufbx",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "miru3d-import-mesh"
+version = "0.0.0"
+dependencies = [
+ "miru3d-core",
+ "miru3d-glb-writer",
+ "ply-rs-bw",
+ "tobj",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "miru3d-import-mmd"
+version = "0.0.0"
+dependencies = [
+ "encoding_rs",
+ "miru3d-glb-writer",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "miru3d-import-off"
+version = "0.0.0"
+dependencies = [
+ "miru3d-glb-writer",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "miru3d-import-points"
+version = "0.0.0"
+dependencies = [
+ "miru3d-glb-writer",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "miru3d-import-splat"
+version = "0.0.0"
+dependencies = [
+ "miru3d-core",
+ "miru3d-glb-writer",
+ "miru3d-packed-text",
+ "miru3d-splats",
+ "ruzstd",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "miru3d-import-usd"
+version = "0.0.0"
+dependencies = [
+ "baozi-format-usd",
+ "miru3d-glb-writer",
+ "miru3d-scene-writer",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "miru3d-import-vox"
+version = "0.0.0"
+dependencies = [
+ "miru3d-glb-writer",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "miru3d-import-x3d"
+version = "0.0.0"
+dependencies = [
+ "glam",
+ "miru3d-glb-writer",
+ "miru3d-packed-text",
+ "miru3d-uri",
+ "roxmltree",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "miru3d-packed-text"
+version = "0.0.0"
+dependencies = [
+ "miniz_oxide",
+ "miru3d-glb-writer",
+ "roxmltree",
+]
+
+[[package]]
+name = "miru3d-scene-writer"
+version = "0.0.0"
+dependencies = [
+ "baozi-core",
+ "baozi-import",
+ "miru3d-glb-writer",
+]
+
+[[package]]
+name = "miru3d-splats"
+version = "0.0.0"
+
+[[package]]
+name = "miru3d-uri"
+version = "0.0.0"
+
+[[package]]
+name = "miru3d-web"
+version = "0.0.0"
+dependencies = [
+ "glam",
+ "glow",
+ "miru3d-core",
+ "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]

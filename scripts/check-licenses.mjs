@@ -1,4 +1,4 @@
-// Checks that the license of every package lens3 is built with is in license-allowlist.json, or is an
+// Checks that the license of every package miru3d is built with is in license-allowlist.json, or is an
 // exception with a reason there:  node scripts/check-licenses.mjs
 // npm packages: all the installed ones, also devDependencies, because a build bundles those too.
 // Crates: the ones for the Mac app and for WebAssembly, also build dependencies and tests.

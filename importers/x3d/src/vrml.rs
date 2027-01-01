@@ -1,7 +1,7 @@
 //! Reads VRML 2.0, and X3D when it is written in the same way.
 
 use crate::tree::{DEPTH, Id, Item, Tree};
-use lens3_glb_writer::Failure;
+use miru3d_glb_writer::Failure;
 use std::collections::HashSet;
 
 /// Nodes with programs in them, which declare fields of their own
@@ -283,7 +283,7 @@ fn is_flag(word: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lens3_glb_writer::Code;
+    use miru3d_glb_writer::Code;
 
     #[test]
     fn reads_nodes_and_leaves_programs_out() {

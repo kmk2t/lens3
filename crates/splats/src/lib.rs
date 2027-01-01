@@ -11,7 +11,7 @@
 //! - 5 to 7: six halves: the size as three powers of two, and the color
 
 /// What an importer puts below `KHR_gaussian_splatting` in a GLB
-pub const EXTENSION: &str = "LENS3_packed_splats";
+pub const EXTENSION: &str = "MIRU3D_packed_splats";
 
 /// Of the first spherical harmonic, which is the same in all directions
 pub const FLAT: f32 = 0.282_094_8;

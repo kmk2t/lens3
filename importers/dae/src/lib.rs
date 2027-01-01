@@ -1,13 +1,13 @@
 //! Turns COLLADA into GLB, with its bones, weights, morph targets, animations and materials.
 
 use baozi_format_collada::ColladaImporter;
-use lens3_glb_writer::importer;
-use lens3_scene_writer::{Diagnostic, Reader};
+use miru3d_glb_writer::importer;
+use miru3d_scene_writer::{Diagnostic, Reader};
 
 importer!(deps, convert);
 
 pub fn deps(name: &str, bytes: &[u8]) -> Vec<String> {
-    lens3_scene_writer::deps(ColladaImporter, name, bytes)
+    miru3d_scene_writer::deps(ColladaImporter, name, bytes)
 }
 
 pub fn convert(main: &str, files: &Files) -> Result<Converted, Failure> {
@@ -22,9 +22,9 @@ pub fn convert(main: &str, files: &Files) -> Result<Converted, Failure> {
     if let Some(named) = files.get(main).and_then(|b| name_columns(b)) {
         let mut files = files.clone();
         files.insert(main.into(), named);
-        return lens3_scene_writer::convert(ColladaImporter, main, &files, about);
+        return miru3d_scene_writer::convert(ColladaImporter, main, &files, about);
     }
-    lens3_scene_writer::convert(ColladaImporter, main, files, about)
+    miru3d_scene_writer::convert(ColladaImporter, main, files, about)
 }
 
 /// A column without a name is to be skipped. But 3ds Max and Maya write the weights of morph targets

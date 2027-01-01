@@ -19,7 +19,7 @@ const LOOK: Duration = Duration::from_millis(50);
 /// The program inside the Blender that macOS would open
 pub fn find() -> Option<PathBuf> {
     #[cfg(feature = "probe")]
-    if let Some(path) = std::env::var_os("LENS3_PROBE_BLENDER") {
+    if let Some(path) = std::env::var_os("MIRU3D_PROBE_BLENDER") {
         return Some(PathBuf::from(path)).filter(|p| p.is_file());
     }
     let id = ns_string!("org.blenderfoundation.blender");
@@ -52,7 +52,7 @@ fn is_signed(program: &Path, stop: &AtomicBool) -> io::Result<Option<bool>> {
 }
 
 /// The start of the names of the folders that Blender writes to
-const FOLDER: &str = "lens3-blender-";
+const FOLDER: &str = "miru3d-blender-";
 
 /// Takes away what is left of an app that could not do so itself.
 pub fn tidy() {
@@ -216,7 +216,7 @@ fn said(folder: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lens3_core::gltf::Loader;
+    use miru3d_core::gltf::Loader;
     use std::sync::mpsc;
 
     /// `None` on a machine without Blender
@@ -236,7 +236,7 @@ mod tests {
     /// A program that does not stop by itself, and that nobody signed
     fn endless(name: &str) -> PathBuf {
         use std::os::unix::fs::PermissionsExt;
-        let program = std::env::temp_dir().join(format!("lens3-{name}-{}", std::process::id()));
+        let program = std::env::temp_dir().join(format!("miru3d-{name}-{}", std::process::id()));
         fs::write(&program, "#!/bin/sh\ntouch \"$0.ran\"\nexec sleep 60\n").unwrap();
         fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
         program
@@ -262,7 +262,7 @@ mod tests {
         let Some(blender) = find() else {
             return;
         };
-        let dir = std::env::temp_dir().join(format!("lens3-elsewhere-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("miru3d-elsewhere-{}", std::process::id()));
         fs::create_dir_all(dir.join("scene/tex")).unwrap();
         let image = fixture("outside/images/four colors.png");
         for name in ["scene/tex/own", "private", "sky", "packed"] {
@@ -304,7 +304,7 @@ mod tests {
         assert_eq!(ours.bone_count(), 2);
         assert_eq!(ours.animations.len(), 1);
         assert_eq!(ours.images.len(), 1);
-        let long = |s: &lens3_core::scene::Scene| s.animations[0].duration;
+        let long = |s: &miru3d_core::scene::Scene| s.animations[0].duration;
         assert!((long(&ours) - long(&theirs)).abs() < 1e-3);
         for time in [None, Some((0, 0.5)), Some((0, 1.0))] {
             let (a, b) = (
@@ -321,7 +321,7 @@ mod tests {
         let Some(blender) = find() else {
             return;
         };
-        let file = std::env::temp_dir().join(format!("lens3-nodes-{}.blend", std::process::id()));
+        let file = std::env::temp_dir().join(format!("miru3d-nodes-{}.blend", std::process::id()));
         let made = Command::new(blender)
             .args([
                 "--background",
@@ -356,7 +356,7 @@ mod tests {
 
     #[test]
     fn says_why_a_broken_file_does_not_open() {
-        let file = std::env::temp_dir().join(format!("lens3-broken-{}.blend", std::process::id()));
+        let file = std::env::temp_dir().join(format!("miru3d-broken-{}.blend", std::process::id()));
         fs::write(&file, "BLENDER-v405 and nothing else").unwrap();
         let result = open(&file);
         fs::remove_file(&file).unwrap();

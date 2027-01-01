@@ -1,4 +1,4 @@
-//! The Mac app: a window with the web page of lens3 in it. It opens files and hands them to the
+//! The Mac app: a window with the web page of miru3d in it. It opens files and hands them to the
 //! page; everything that is shown is done by the page.
 #![cfg(target_os = "macos")]
 
@@ -60,7 +60,7 @@ fn main() {
 
     let event_loop = EventLoopBuilder::<Message>::with_user_event().build();
     let window = WindowBuilder::new()
-        .with_title("lens3")
+        .with_title("miru3d")
         .with_inner_size(LogicalSize::new(1100.0, 700.0))
         .with_min_inner_size(LogicalSize::new(360.0, 420.0))
         .build(&event_loop)

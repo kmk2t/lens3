@@ -1,7 +1,7 @@
 import { defineConfig, type Project } from "@playwright/test";
 
 // The built pages, with the policy of the app: code from text and other servers are refused.
-const viewer = Number(process.env.LENS3_TEST_PORT ?? 5391);
+const viewer = Number(process.env.MIRU3D_TEST_PORT ?? 5391);
 const app = viewer + 1;
 const packageBuilt = viewer + 2;
 const packageDev = viewer + 3;

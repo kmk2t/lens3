@@ -2,8 +2,8 @@
 //! PlayCanvas, whose splats are in groups of 256 with whole numbers.
 
 use crate::{degree_of, room};
-use lens3_glb_writer::Failure;
-use lens3_splats::{COEFFICIENTS, FLAT, Splat, Splats};
+use miru3d_glb_writer::Failure;
+use miru3d_splats::{COEFFICIENTS, FLAT, Splat, Splats};
 use std::borrow::Cow;
 use std::f32::consts::LOG2_E;
 
@@ -113,7 +113,7 @@ fn tables(bytes: &[u8]) -> Result<Vec<Table<'_>>, Failure> {
     let end = bytes.windows(end.len()).position(|w| w == end);
     let end = end.ok_or_else(|| Failure::truncated("the header of the PLY has no end"))? + 10;
     // A line takes far more memory than its letters.
-    lens3_glb_writer::room(end, 20)?;
+    miru3d_glb_writer::room(end, 20)?;
     let header = String::from_utf8_lossy(&bytes[..end]);
     // The body starts behind the end of the line, which has one or two characters.
     let mut body = &bytes[end..];

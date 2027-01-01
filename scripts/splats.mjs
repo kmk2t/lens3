@@ -1,4 +1,4 @@
-// Writes Gaussian splats in every format that lens3 opens, for the scripts that make models.
+// Writes Gaussian splats in every format that miru3d opens, for the scripts that make models.
 //
 // A splat is { place, turn, size, color, opacity, shine }. The turn is x, y, z, w, the size is that of
 // one sigma, the color is sRGB, and `shine` has the colors of the spherical harmonics after the flat

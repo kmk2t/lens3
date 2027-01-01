@@ -1,5 +1,5 @@
 [package]
-name = "lens3-web"
+name = "miru3d-web"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,7 +9,7 @@ publish.workspace = true
 crate-type = ["cdylib"]
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-lens3-core = { path = "../core" }
+miru3d-core = { path = "../core" }
 glow.workspace = true
 glam.workspace = true
 wasm-bindgen.workspace = true

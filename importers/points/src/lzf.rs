@@ -1,6 +1,6 @@
 //! Unpacks LZF, the compression in a PCD.
 
-use lens3_glb_writer::Failure;
+use miru3d_glb_writer::Failure;
 
 /// `size` is how much has to come out.
 pub fn unpack(packed: &[u8], size: usize) -> Result<Vec<u8>, Failure> {

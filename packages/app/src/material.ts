@@ -1,5 +1,5 @@
 // The part of the panel for the materials of the selected parts.
-import type { Editor, Look, Material } from "lens3/edit";
+import type { Editor, Look, Material } from "miru3d/edit";
 import type { AllWords } from "./edit-text.ts";
 import { button } from "./page.ts";
 

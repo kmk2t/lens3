@@ -1,15 +1,15 @@
-# lens3
+# miru3d
 
 A small viewer for 3D models on a canvas. The renderer is Rust compiled to WebAssembly, drawn with
 WebGL2. It has no buttons of its own and no dependencies, and the code that shows a GLB is less than
 170 KB with gzip.
 
 ```sh
-npm install lens3
+npm install miru3d
 ```
 
 ```js
-import { createViewer } from "lens3";
+import { createViewer } from "miru3d";
 
 const viewer = await createViewer(document.querySelector("canvas"));
 const info = await viewer.load("model.glb");
@@ -25,27 +25,27 @@ It opens GLB, glTF and VRM. For the other formats, give it their importers. Each
 a WebAssembly module of its own, and nothing of it is fetched before the first file that needs it:
 
 ```js
-import fbx from "lens3/importers/fbx";
-import mesh from "lens3/importers/mesh"; // OBJ, STL and PLY
+import fbx from "miru3d/importers/fbx";
+import mesh from "miru3d/importers/mesh"; // OBJ, STL and PLY
 
 const viewer = await createViewer(canvas, { importers: [mesh, fbx] });
 ```
 
-`lens3/importers/all` is the list of all of them: `3ds`, `3mf`, `abc`, `amf`, `bvh`, `dae`, `fbx`,
+`miru3d/importers/all` is the list of all of them: `3ds`, `3mf`, `abc`, `amf`, `bvh`, `dae`, `fbx`,
 `mesh`, `mmd` (PMX and PMD), `off`, `points` (PCD and XYZ), `splat` (SPLAT, SPZ, and PLY with splats),
 `usd`, `vox` and `x3d` (VRML and X3D).
 
 ## Only GLB
 
-A page that shows nothing but plain GLB and glTF can take the viewer from `lens3/glb`. It is the same,
+A page that shows nothing but plain GLB and glTF can take the viewer from `miru3d/glb`. It is the same,
 without the decoders for Draco and KTX2 and without Gaussian splats, so that a bundler does not put
 their files (more than 700 KB) next to the page:
 
 ```js
-import { createViewer } from "lens3/glb";
+import { createViewer } from "miru3d/glb";
 ```
 
-There, a model that needs one of them is a `ViewerError` with the code `part`. With `lens3`, they are
+There, a model that needs one of them is a `ViewerError` with the code `part`. With `miru3d`, they are
 fetched only when a model needs them.
 
 ## The first view and the controls
@@ -165,7 +165,7 @@ does not show the model itself in the metal, and its light throws no shadows. `i
 ground.
 
 An image of the page's own can take the place of the room: a Radiance file (`.hdr`, with or without
-compression) of all around, mapped like an equirectangular texture of three.js. lens3 comes with no
+compression) of all around, mapped like an equirectangular texture of three.js. miru3d comes with no
 image, and what reads them is loaded only when there is one.
 
 ```js
@@ -215,7 +215,7 @@ rougher the glass is, and tinted. It is what the canvas shows there:
 
 ## Edit a model
 
-`lens3/edit` moves, paints and deletes parts of the model that a viewer shows, and saves it as a GLB.
+`miru3d/edit` moves, paints and deletes parts of the model that a viewer shows, and saves it as a GLB.
 
 ## Bundlers
 
@@ -250,12 +250,12 @@ The types are in the package, for `moduleResolution` `bundler`, `node16`, `noden
 
 ## More
 
-The [README of the repository](https://github.com/kmk2t/lens3#use-the-viewer-in-a-page) shows how to
+The [README of the repository](https://github.com/kmk2t/miru3d#use-the-viewer-in-a-page) shows how to
 open dropped files and folders, what goes wrong and with which code, how to edit, and what of each
 format is not shown.
 
 ## License
 
-[MIT](https://github.com/kmk2t/lens3/blob/main/LICENSE). The licenses of the code of others,
+[MIT](https://github.com/kmk2t/miru3d/blob/main/LICENSE). The licenses of the code of others,
 most of it inside the `.wasm` files, are in `NOTICE`. **Ship `LICENSE` and `NOTICE` with your app.** Tools that
 collect the licenses of packages find them by these names; check that yours takes `NOTICE` too.

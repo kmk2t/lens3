@@ -33,17 +33,17 @@ jobs:
             echo "::error::The tag $TAG is not a version like v1.2.3"
             exit 1
           fi
-          mise exec -- npm version "$version" --no-git-tag-version --workspace lens3 --no-workspaces-update
+          mise exec -- npm version "$version" --no-git-tag-version --workspace miru3d --no-workspaces-update
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - run: mise exec -- bun run package
       - name: Show the checksum
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: (cd .artifacts && sha256sum "lens3-$VERSION.tgz") | tee -a "$GITHUB_STEP_SUMMARY"
+        run: (cd .artifacts && sha256sum "miru3d-$VERSION.tgz") | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package
-          path: .artifacts/lens3-${{ steps.version.outputs.version }}.tgz
+          path: .artifacts/miru3d-${{ steps.version.outputs.version }}.tgz
           if-no-files-found: error
           retention-days: 14
 
@@ -74,10 +74,10 @@ jobs:
         env:
           VERSION: ${{ needs.pack.outputs.version }}
         run: |
-          if [ "$(npm view "lens3@$VERSION" version 2> /dev/null)" = "$VERSION" ]; then
-            echo "::notice::lens3@$VERSION is on npm already"
+          if [ "$(npm view "miru3d@$VERSION" version 2> /dev/null)" = "$VERSION" ]; then
+            echo "::notice::miru3d@$VERSION is on npm already"
           else
-            npm publish "./lens3-$VERSION.tgz"
+            npm publish "./miru3d-$VERSION.tgz"
           fi
 
   release:
@@ -101,7 +101,7 @@ jobs:
           TAG: ${{ github.ref_name }}
           VERSION: ${{ needs.pack.outputs.version }}
         run: |
-          file="package/lens3-$VERSION.tgz"
+          file="package/miru3d-$VERSION.tgz"
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "$file" --clobber
           else

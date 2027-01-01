@@ -8,7 +8,7 @@ const cargo = process.env.CARGO_HOME ?? join(homedir(), ".cargo");
 // Of these, the last one that fits is used.
 const flags = [
   `--remap-path-prefix=${homedir()}=/home`,
-  `--remap-path-prefix=${root}=/lens3`,
+  `--remap-path-prefix=${root}=/miru3d`,
   `--remap-path-prefix=${cargo}=/cargo`,
 ];
 export const releaseEnv = { ...process.env, CARGO_ENCODED_RUSTFLAGS: flags.join("\x1f") };

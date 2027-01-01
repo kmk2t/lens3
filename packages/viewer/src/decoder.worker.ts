@@ -1,5 +1,5 @@
 // Runs the two decoders that few models need. Each one is loaded when the first job for it comes.
-import initDraco, { decode } from "../pkg/lens3_draco.js";
+import initDraco, { decode } from "../pkg/miru3d_draco.js";
 import BASIS, { type Basis } from "../vendor/basis/basis_transcoder.js";
 import type { Answer, Job } from "./decoder.ts";
 

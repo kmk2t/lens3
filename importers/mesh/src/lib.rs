@@ -5,7 +5,7 @@ mod obj;
 mod ply;
 mod stl;
 
-use lens3_glb_writer::{extension, importer};
+use miru3d_glb_writer::{extension, importer};
 
 importer!(deps, convert);
 
@@ -38,7 +38,7 @@ pub fn convert(main: &str, files: &Files) -> Result<Converted, Failure> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lens3_core::scene::Scene;
+    use miru3d_core::scene::Scene;
 
     const OBJ: &str = "mtllib mat/box 1.mtl\no quad\nv 0 0 0\nv 2 0 0\nv 2 1 0\nv 0 1 0\n\
         vt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nusemtl paint\nf 1/1 2/2 3/3 4/4\n";
@@ -60,7 +60,7 @@ mod tests {
     }
 
     fn read(done: Converted) -> Scene {
-        let loader = lens3_core::gltf::Loader::new(done.glb).unwrap();
+        let loader = miru3d_core::gltf::Loader::new(done.glb).unwrap();
         loader.finish().unwrap()
     }
 

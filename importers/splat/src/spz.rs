@@ -3,8 +3,8 @@
 //! https://github.com/nianticlabs/spz
 
 use crate::{degree_of, limit, room};
-use lens3_glb_writer::{Bytes, Failure, unpacked as allowed};
-use lens3_splats::{COEFFICIENTS, FLAT, Splat, Splats};
+use miru3d_glb_writer::{Bytes, Failure, unpacked as allowed};
+use miru3d_splats::{COEFFICIENTS, FLAT, Splat, Splats};
 use std::borrow::Cow;
 use std::io::Read;
 
@@ -56,7 +56,7 @@ pub fn read(bytes: &[u8]) -> Result<(u32, Splats), Failure> {
         if !bytes.starts_with(&[0x1f, 0x8b]) {
             return Err(Failure::broken("this is not an SPZ"));
         }
-        unpacked = lens3_packed_text::gunzip(bytes)?;
+        unpacked = miru3d_packed_text::gunzip(bytes)?;
         b = Bytes::new(&unpacked);
     }
     let h = head(&mut b)?;

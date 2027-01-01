@@ -1,4 +1,4 @@
-use lens3_glb_writer::{Failure, room};
+use miru3d_glb_writer::{Failure, room};
 
 /// More than any body has, and few enough to draw
 const JOINTS: usize = 20_000;

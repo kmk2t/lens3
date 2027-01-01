@@ -1,7 +1,7 @@
 //! What a file from someone else may take: small files that become very large, and what is left of
 //! the memory that `Limits` allow.
 
-use lens3_glb_writer::{Code, Converted, Failure, Limits};
+use miru3d_glb_writer::{Code, Converted, Failure, Limits};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::path::PathBuf;
@@ -68,21 +68,21 @@ fn within(name: &str, bytes: &[u8], limits: &Limits) -> Result<Converted, Failur
         };
     }
     match name.rsplit_once('.').unwrap().1 {
-        "fbx" => by!(lens3_import_fbx),
-        "usda" | "usdc" | "usdz" => by!(lens3_import_usd),
-        "dae" => by!(lens3_import_dae),
-        "3mf" => by!(lens3_import_3mf),
-        "bvh" => by!(lens3_import_bvh),
-        "vox" => by!(lens3_import_vox),
-        "3ds" => by!(lens3_import_3ds),
-        "pmx" | "pmd" => by!(lens3_import_mmd),
-        "pcd" | "xyz" => by!(lens3_import_points),
-        "off" => by!(lens3_import_off),
-        "amf" => by!(lens3_import_amf),
-        "abc" => by!(lens3_import_abc),
-        "x3d" | "x3dz" | "wrl" | "wrz" => by!(lens3_import_x3d),
-        "spz" | "splat" => by!(lens3_import_splat),
-        _ => by!(lens3_import_mesh),
+        "fbx" => by!(miru3d_import_fbx),
+        "usda" | "usdc" | "usdz" => by!(miru3d_import_usd),
+        "dae" => by!(miru3d_import_dae),
+        "3mf" => by!(miru3d_import_3mf),
+        "bvh" => by!(miru3d_import_bvh),
+        "vox" => by!(miru3d_import_vox),
+        "3ds" => by!(miru3d_import_3ds),
+        "pmx" | "pmd" => by!(miru3d_import_mmd),
+        "pcd" | "xyz" => by!(miru3d_import_points),
+        "off" => by!(miru3d_import_off),
+        "amf" => by!(miru3d_import_amf),
+        "abc" => by!(miru3d_import_abc),
+        "x3d" | "x3dz" | "wrl" | "wrz" => by!(miru3d_import_x3d),
+        "spz" | "splat" => by!(miru3d_import_splat),
+        _ => by!(miru3d_import_mesh),
     }
 }
 

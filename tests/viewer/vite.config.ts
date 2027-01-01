@@ -12,7 +12,7 @@ const readme: Plugin = {
     if (id !== "virtual:readme") return undefined;
     const text = readFileSync(join(root, "README.md"), "utf8");
     const all = [...text.matchAll(/^```js\n(.*?)^```$/gms)].map((m) => m[1] ?? "");
-    const code = all.find((c) => c.includes('"lens3/edit"'));
+    const code = all.find((c) => c.includes('"miru3d/edit"'));
     return code ?? this.error("the README has no example for editing");
   },
 };
@@ -45,13 +45,13 @@ export default defineConfig({
   plugins: [readme, moved],
   resolve: {
     alias: [
-      { find: /^lens3$/, replacement: join(root, "packages/viewer/src/index.ts") },
+      { find: /^miru3d$/, replacement: join(root, "packages/viewer/src/index.ts") },
       {
-        find: /^lens3\/edit$/,
+        find: /^miru3d\/edit$/,
         replacement: join(root, "packages/viewer/src/edit/index.ts"),
       },
       {
-        find: /^lens3\/importers\/(.*)$/,
+        find: /^miru3d\/importers\/(.*)$/,
         replacement: join(root, "packages/viewer/src/importers/$1.ts"),
       },
     ],

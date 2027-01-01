@@ -1,5 +1,5 @@
 {
-  "name": "lens3",
+  "name": "miru3d",
   "version": "0.0.0",
   "description": "A small 3D model viewer for a canvas: GLB, glTF, VRM, FBX, USD, OBJ, STL, PLY, Gaussian splats and more.",
   "keywords": [
@@ -13,11 +13,11 @@
     "webgl",
     "webassembly"
   ],
-  "homepage": "https://github.com/kmk2t/lens3#readme",
-  "bugs": "https://github.com/kmk2t/lens3/issues",
+  "homepage": "https://github.com/kmk2t/miru3d#readme",
+  "bugs": "https://github.com/kmk2t/miru3d/issues",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/kmk2t/lens3.git",
+    "url": "git+https://github.com/kmk2t/miru3d.git",
     "directory": "packages/viewer"
   },
   "license": "MIT",

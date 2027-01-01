@@ -33,7 +33,7 @@ const press = (page: Page, name: string) => page.getByRole("button", { name, exa
 test("opens a chosen file and tells about it", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Drop a 3D model here" })).toBeVisible();
   await choose(page, "#files", "bones.glb");
-  await expect(page).toHaveTitle("bones.glb – lens3");
+  await expect(page).toHaveTitle("bones.glb – miru3d");
   await expect(page.getByRole("heading", { name: "Drop a 3D model here" })).toBeHidden();
   await expect(fact(page, "Bones")).toHaveText("2");
   await expect(fact(page, "W × H × D")).toHaveText(/ m$/);
@@ -72,11 +72,11 @@ test("the first screen has a sample, and names the formats when asked", async ({
   });
   await press(page, "Try a sample");
   await choose(page, "#files", "quad.glb");
-  await expect(page).toHaveTitle("quad.glb – lens3");
+  await expect(page).toHaveTitle("quad.glb – miru3d");
   const got = page.waitForResponse(/sample.*\.glb$/);
   late();
   await (await got).finished();
-  await expect(page).toHaveTitle("quad.glb – lens3");
+  await expect(page).toHaveTitle("quad.glb – miru3d");
   await page.unroute(/sample.*\.glb$/);
   await page.reload();
   // When it does not come, that is said, and it can be asked for again.
@@ -85,10 +85,10 @@ test("the first screen has a sample, and names the formats when asked", async ({
   await press(page, "Try a sample");
   const again = page.getByRole("alert").getByRole("button", { name: "Try again" });
   await expect(again).toBeVisible();
-  await expect(page).toHaveTitle("lens3");
+  await expect(page).toHaveTitle("miru3d");
   fails = false;
   await again.click();
-  await expect(page).toHaveTitle("sample.glb – lens3");
+  await expect(page).toHaveTitle("sample.glb – miru3d");
   await expect(fact(page, "Triangles")).toHaveText(/^\d+$/);
   expect(elsewhere).toEqual([]);
 });
@@ -218,7 +218,7 @@ test("says why a file cannot be opened, and keeps the model", async ({ page }) =
   for (const [name, content, reason] of cases) {
     await write(page, name, content as string);
     await expect(error).toHaveText(reason);
-    await expect(page).toHaveTitle("quad.glb – lens3");
+    await expect(page).toHaveTitle("quad.glb – miru3d");
   }
   await press(page, "Close the error");
   await expect(page.locator("#error")).toBeEmpty();
@@ -241,12 +241,12 @@ test("shows that it is loading, and can be stopped", async ({ page }) => {
   await press(page, "Cancel");
   await expect(page.locator("#loading")).toBeEmpty();
   await choose(page, "#files", "quad.glb");
-  await expect(page).toHaveTitle("quad.glb – lens3");
+  await expect(page).toHaveTitle("quad.glb – miru3d");
 });
 
 test("offers a new start when the GPU does not come back", async ({ page }) => {
   await choose(page, "#files", "quad.glb");
-  await expect(page).toHaveTitle("quad.glb – lens3");
+  await expect(page).toHaveTitle("quad.glb – miru3d");
   await page.locator("#view").evaluate((canvas) => {
     const context = (canvas as HTMLCanvasElement).getContext("webgl2");
     context?.getExtension("WEBGL_lose_context")?.loseContext();
@@ -296,7 +296,7 @@ test("counts the splats, and saves them as an image", async ({ page }) => {
 
 test("saves what is on the canvas as a PNG", async ({ page }) => {
   await choose(page, "#files", "quad.glb");
-  await expect(page).toHaveTitle("quad.glb – lens3");
+  await expect(page).toHaveTitle("quad.glb – miru3d");
   const download = page.waitForEvent("download");
   await press(page, "Save image");
   const file = await download;
@@ -312,7 +312,7 @@ test("saves what is on the canvas as a PNG", async ({ page }) => {
 
 test("metal mirrors the glowing panels of a room", async ({ page }) => {
   await choose(page, "#files", "balls.glb");
-  await expect(page).toHaveTitle("balls.glb – lens3");
+  await expect(page).toHaveTitle("balls.glb – miru3d");
   await press(page, "Grid");
   const download = page.waitForEvent("download");
   await press(page, "Save image");
@@ -385,7 +385,7 @@ test("one Tab stop for the tools, and arrows inside", async ({ page }) => {
 
 test("keeps the model on the screen when one that was opened after it fails", async ({ page }) => {
   await choose(page, "#files", "quad.glb");
-  await expect(page).toHaveTitle("quad.glb – lens3");
+  await expect(page).toHaveTitle("quad.glb – miru3d");
   await page.evaluate(() => {
     const real = createImageBitmap;
     const gate = new Promise((go) => Object.assign(window, { go }));
@@ -400,7 +400,7 @@ test("keeps the model on the screen when one that was opened after it fails", as
   await write(page, "bad.glb", "no");
   await expect(page.locator("#error")).not.toBeEmpty();
   await page.evaluate(() => (window as unknown as { go: () => void }).go());
-  await expect(page).toHaveTitle("webp.glb – lens3");
+  await expect(page).toHaveTitle("webp.glb – miru3d");
   await expect(page.locator("#textures")).toContainText(/ × \d+ webp/i);
   await expect(page.locator("#error")).not.toBeEmpty();
 });
@@ -421,7 +421,7 @@ test("tells how to turn the model until that was done once", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "Controls" })).toBeVisible();
   await page.reload();
   await choose(page, "#files", "quad.glb");
-  await expect(page).toHaveTitle("quad.glb – lens3");
+  await expect(page).toHaveTitle("quad.glb – miru3d");
   await expect(how).toBeHidden();
 });
 
@@ -441,7 +441,7 @@ test.describe("a phone", () => {
 
   test("has what does not fit in the row behind More", async ({ page }) => {
     await choose(page, "#files", "quad.glb");
-    await expect(page).toHaveTitle("quad.glb – lens3");
+    await expect(page).toHaveTitle("quad.glb – miru3d");
     const grid = page.getByRole("button", { name: "Grid" });
     await expect(grid).toBeHidden();
     await page.getByRole("button", { name: "More" }).focus();

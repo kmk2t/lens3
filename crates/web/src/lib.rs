@@ -3,8 +3,8 @@
 #![cfg(target_arch = "wasm32")]
 
 use glam::{Mat4, Vec3};
-use lens3_core::scene::Scene;
-use lens3_core::{Error, Splats, Viewer, gltf};
+use miru3d_core::scene::Scene;
+use miru3d_core::{Error, Splats, Viewer, gltf};
 use wasm_bindgen::prelude::*;
 use web_sys::{ImageBitmap, WebGl2RenderingContext};
 
@@ -223,7 +223,7 @@ impl WebViewer {
     pub fn set_view(&mut self, view: &[f32]) {
         if let [yaw, pitch, distance, x, y, z] = *view {
             let target = [x, y, z].into();
-            self.0.set_view(lens3_core::View {
+            self.0.set_view(miru3d_core::View {
                 yaw,
                 pitch,
                 distance,
@@ -246,7 +246,7 @@ impl WebViewer {
     /// [eye xyz, target xyz, vertical field of view, near, far]
     pub fn set_camera(&mut self, c: &[f32]) {
         if let &[ex, ey, ez, tx, ty, tz, fov, near, far] = c {
-            self.0.camera = lens3_core::Camera {
+            self.0.camera = miru3d_core::Camera {
                 eye: Vec3::new(ex, ey, ez),
                 target: Vec3::new(tx, ty, tz),
                 fov,
@@ -272,30 +272,30 @@ impl WebViewer {
         if let (Some(sky), Some(ground)) = (next(), next()) {
             let mut suns = vec![];
             while let (Some(color), Some(from)) = (next(), next()) {
-                suns.push(lens3_core::Sun { color, from });
+                suns.push(miru3d_core::Sun { color, from });
             }
-            self.0.set_lights(lens3_core::Lights { sky, ground, suns });
+            self.0.set_lights(miru3d_core::Lights { sky, ground, suns });
         }
     }
     /// `curve` is 1 for only the exposure, and 2 for the neutral one. Anything else is for none.
     pub fn set_tone_mapping(&mut self, curve: u32, exposure: f32) {
         let curve = match curve {
-            1 => Some(lens3_core::Curve::Linear),
-            2 => Some(lens3_core::Curve::Neutral),
+            1 => Some(miru3d_core::Curve::Linear),
+            2 => Some(miru3d_core::Curve::Neutral),
             _ => None,
         };
-        let all = curve.map(|curve| lens3_core::ToneMapping { curve, exposure });
+        let all = curve.map(|curve| miru3d_core::ToneMapping { curve, exposure });
         self.0.set_tone_mapping(all);
     }
     /// [strength, blur], and for a floor also [its height or NaN, opacity, 0xRRGGBB]. An empty array
     /// takes the shadows away.
     pub fn set_shadows(&mut self, values: &[f32]) {
         self.0.set_shadows(match *values {
-            [strength, blur, ref floor @ ..] => Some(lens3_core::Shadows {
+            [strength, blur, ref floor @ ..] => Some(miru3d_core::Shadows {
                 strength,
                 blur,
                 floor: match *floor {
-                    [y, opacity, color] => Some(lens3_core::Floor {
+                    [y, opacity, color] => Some(miru3d_core::Floor {
                         y: Some(y).filter(|y| !y.is_nan()),
                         opacity,
                         color: rgb(color as u32),
@@ -314,25 +314,25 @@ impl WebViewer {
             return self.0.set_room(None);
         };
         let panels = panels.as_chunks::<8>().0.iter();
-        let panels = panels.map(|&[r, g, b, x, y, z, width, height]| lens3_core::Panel {
+        let panels = panels.map(|&[r, g, b, x, y, z, width, height]| miru3d_core::Panel {
             color: Vec3::new(r, g, b),
             at: Vec3::new(x, y, z),
             size: [width, height],
         });
-        self.0.set_room(Some(&lens3_core::Room {
+        self.0.set_room(Some(&miru3d_core::Room {
             color: Vec3::new(r, g, b),
             panels: panels.collect(),
             intensity,
         }))
     }
-    /// An image of all around in the place of a room, as `lens3_core::Picture`. `false` as for
+    /// An image of all around in the place of a room, as `miru3d_core::Picture`. `false` as for
     /// `set_room`, and when `rgbe` does not have 4 bytes for every pixel.
     pub fn set_picture(&mut self, width: u32, height: u32, rgbe: &[u8], intensity: f32) -> bool {
         let pixels = (width as usize).checked_mul(height as usize);
         if pixels.and_then(|n| n.checked_mul(4)) != Some(rgbe.len()) {
             return false;
         }
-        self.0.set_picture(&lens3_core::Picture {
+        self.0.set_picture(&miru3d_core::Picture {
             width,
             height,
             rgbe,

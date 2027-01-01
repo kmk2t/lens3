@@ -1,7 +1,7 @@
 // The smallest page with the viewer in it. The tests use it through `window`.
-import { type CameraState, createViewer, type ModelFiles, Viewer, ViewerError } from "lens3";
-import { startEditor } from "lens3/edit";
-import all from "lens3/importers/all";
+import { type CameraState, createViewer, type ModelFiles, Viewer, ViewerError } from "miru3d";
+import { startEditor } from "miru3d/edit";
+import all from "miru3d/importers/all";
 
 const canvas = document.querySelector("canvas") as HTMLCanvasElement;
 const viewer = await createViewer(canvas, { background: 0x808080, importers: all });

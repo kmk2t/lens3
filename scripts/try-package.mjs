@@ -21,11 +21,11 @@ import { importers } from "./importers.mjs";
 const root = join(import.meta.dirname, "..");
 const { version } = JSON.parse(readFileSync(join(root, "packages/viewer/package.json"), "utf8"));
 const light = process.argv.includes("--light") ? "light" : "";
-const tgz = join(root, ".artifacts", light, `lens3-${version}.tgz`);
+const tgz = join(root, ".artifacts", light, `miru3d-${version}.tgz`);
 const at = process.argv.indexOf("--serve");
 const [builtPort, devPort] = at < 0 ? [] : process.argv.slice(at + 1, at + 3).map(Number);
 
-const project = realpathSync(mkdtempSync(join(tmpdir(), "lens3-package-")));
+const project = realpathSync(mkdtempSync(join(tmpdir(), "miru3d-package-")));
 process.on("exit", () => rmSync(project, { recursive: true, force: true }));
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit());
 
@@ -44,7 +44,7 @@ console.log("OK the types");
 // Vite writes into the object that it gets, so each call has one of its own.
 const config = (more) => ({ root: project, configFile: false, logLevel: "warn", ...more });
 await build(config());
-const modules = ["lens3_web", "lens3_draco", "basis_transcoder", ...importers];
+const modules = ["miru3d_web", "miru3d_draco", "basis_transcoder", ...importers];
 const built = globSync("dist/assets/*.wasm", { cwd: project });
 if (built.length !== modules.length) {
   console.error(`NG the built page has other .wasm files than expected:\n${built.join("\n")}`);
@@ -55,7 +55,7 @@ console.log(`OK the page, with ${built.length} .wasm files`);
 const own = { outDir: join(project, "dist/glb"), emptyOutDir: true };
 await build(config({ root: join(project, "glb"), base: "/glb/", publicDir: false, build: own }));
 const parts = globSync("dist/glb/assets/*", { cwd: project }).map((path) => basename(path));
-if (parts.some((name) => !/^(index|lens3_web_bg|tga|image-size|hdr)-/.test(name))) {
+if (parts.some((name) => !/^(index|miru3d_web_bg|tga|image-size|hdr)-/.test(name))) {
   console.error(`NG the page with only GLB has other files than expected:\n${parts.join("\n")}`);
   process.exit(1);
 }

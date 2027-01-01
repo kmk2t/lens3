@@ -151,7 +151,7 @@ define_class!(
             let url = unsafe { action.request() }.URL();
             let own = url
                 .and_then(|u| u.scheme())
-                .is_some_and(|s| s.to_string() == "lens3");
+                .is_some_and(|s| s.to_string() == "miru3d");
             decide.call((if own {
                 WKNavigationActionPolicy::Allow
             } else {
@@ -446,7 +446,7 @@ impl Web {
         let view: Retained<View> = unsafe {
             config.setURLSchemeHandler_forURLScheme(
                 Some(ProtocolObject::from_ref(&*handler)),
-                ns_string!("lens3"),
+                ns_string!("miru3d"),
             );
             msg_send![super(view), initWithFrame: frame, configuration: &*config]
         };
@@ -465,7 +465,7 @@ impl Web {
                 .setNavigationDelegate(Some(ProtocolObject::from_ref(&*web.handler)));
             web.view
                 .setUIDelegate(Some(ProtocolObject::from_ref(&*web.handler)));
-            if let Some(url) = NSURL::URLWithString(ns_string!("lens3://app/")) {
+            if let Some(url) = NSURL::URLWithString(ns_string!("miru3d://app/")) {
                 web.view.loadRequest(&NSURLRequest::requestWithURL(&url));
             }
         }
@@ -554,7 +554,7 @@ impl Web {
     /// Tells the page about `event`. Lost when the page is still loading, which is fine: the page
     /// asks for the opened file when it is ready.
     pub fn tell(&self, event: &'static str) {
-        let code = format!("dispatchEvent(new Event('lens3:{event}'))");
+        let code = format!("dispatchEvent(new Event('miru3d:{event}'))");
         let code = NSString::from_str(&code);
         unsafe { self.view.evaluateJavaScript_completionHandler(&code, None) };
     }
