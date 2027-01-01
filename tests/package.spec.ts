@@ -101,7 +101,7 @@ for (const path of ["/", "/glb/"]) {
   });
 }
 
-test("opens a file with every importer that the package has, and no CAD", async ({ page }) => {
+test("opens a file with every importer that the package has", async ({ page }) => {
   const names = [
     ...[
       "obj",
@@ -118,7 +118,7 @@ test("opens a file with every importer that the package has, and no CAD", async 
       "x3d",
       "abc",
     ].map((end) => `tube.${end}`),
-    ...["house.vox", "splats.spz", "bracket.igs"],
+    ...["house.vox", "splats.spz"],
   ];
   const opened = await page.evaluate(async (names) => {
     const out: Record<string, string> = {};
@@ -130,6 +130,6 @@ test("opens a file with every importer that the package has, and no CAD", async 
     }
     return out;
   }, names);
-  const expected = names.map((name) => [name, name === "bracket.igs" ? "format" : "opened"]);
+  const expected = names.map((name) => [name, "opened"]);
   expect(opened).toEqual(Object.fromEntries(expected));
 });

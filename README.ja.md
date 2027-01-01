@@ -7,7 +7,7 @@ Mac とブラウザで動く、小さな 3D モデルのビューア。ファイ
 - **すぐ開く。** 描画は Rust を WebAssembly にしたもので、WebGL2 で描きます。
 - **小さい。** Mac アプリは macOS の WebView を使い、ブラウザを同梱しません。GLB を表示するコードは gzip で 170 KB 未満です。
 - **ファイルを外に送らない。** ページが自分でファイルを開き、どのサーバーとも通信しません。
-- **ほかの部品は要るときだけ読む。** Draco・KTX2・FBX・USD・DAE・3MF・BVH・VOX・3DS・MMD・点群（PCD・XYZ）・OFF・AMF・VRML と X3D・Alembic・Gaussian splat・CAD の各形式の部品と、OBJ・STL・PLY をまとめた部品は、そのファイルを開いたときだけ読み込みます。
+- **ほかの部品は要るときだけ読む。** Draco・KTX2・FBX・USD・DAE・3MF・BVH・VOX・3DS・MMD・点群（PCD・XYZ）・OFF・AMF・VRML と X3D・Alembic・Gaussian splat の部品と、OBJ・STL・PLY をまとめた部品は、そのファイルを開いたときだけ読み込みます。
 
 ## 開けるもの
 
@@ -18,7 +18,6 @@ Mac とブラウザで動く、小さな 3D モデルのビューア。ファイ
 | USD・USDZ       | 骨・モーフ・動き・材質・画像・ほかの USD の参照                                                                      | ファイルの単位と向きを、メートルと Y 上に直す    |
 | DAE             | 骨・モーフ・動き・色・画像                                                                                           | ファイルの単位と向きを、メートルと Y 上に直す    |
 | 3MF             | 部品を組み立てた形と、色・画像                                                                                       | メートルに直し、Z 上を Y 上に直す                |
-| CAD             | 次の表のとおり                                                                                                       | メートルに直し、Z 上を Y 上に直す                |
 | BVH             | 骨を線で出し、動かします                                                                                             | 単位なし。Y 上                                   |
 | VOX             | MagicaVoxel の場面。並べたモデルと、金属・ガラス・光る色                                                             | 単位なし（ボクセル 1 個が 1）。Z 上を Y 上に直す |
 | 3DS             | 形と、色・画像・なめらかさのグループ                                                                                 | 単位なし。Z 上を Y 上に直す                      |
@@ -40,24 +39,6 @@ BLEND の中身を全部読めるのは Blender だけです。そのため Mac 
 
 Blender を動かす前に、Blender Foundation の署名があるかを確かめます。自分で組み立てた Blender など、署名の無いものは、場所を見せて使うかを聞きます（アプリを終えるまでに 1 回）。大きなファイルは時間がかかるので、時間の上限はありません。「やめる」を押すと Blender も終わります。
 
-CAD のファイルに入っているのは式で書いた面なので、三角形に直して表示します。小さいモデルは細かく、面が何千もあるモデルは粗くします。部品は組み立てた位置に置き、立体と面の色も出します。
-
-| ソフト               | ファイル                  | 確かめたもの                                                                       |
-| -------------------- | ------------------------- | ---------------------------------------------------------------------------------- |
-| 共通（STEP）         | `.step`・`.stp`           | 色の付いた組み立て                                                                 |
-| 共通（IGES）         | `.iges`・`.igs`           | 色の付いた立体 3 つの部品                                                          |
-| Rhino                | `.3dm`                    | 色の付いた立体 3 つの部品（Rhino 以外で作ったもの）                                |
-| FreeCAD              | `.FCStd`                  | 色の付いた組み立て（FreeCAD 以外で作ったもの）                                     |
-| Open CASCADE（BREP） | `.brep`・`.brp`           | 立体 1 つ。ファイルに色は入りません                                                |
-| SolidWorks           | `.sldprt`・`.sldasm`      | 色の付いた立体 3 つの部品（SolidWorks 以外で作ったもの）                           |
-| Fusion               | `.f3d`・`.f3z`            | 色の付いた立体 3 つの部品（Fusion 以外で作ったもの）                               |
-| NX                   | `.prt`                    | 色の付いた立体 3 つの部品（NX 以外で作ったもの）                                   |
-| Solid Edge           | `.par`・`.psm`・`.asm`    | 立体 3 つの部品（Solid Edge 以外で作ったもの）。色は出ません                       |
-| Inventor             | `.ipt`・`.iam`            | 実物では未確認（壊れたファイルだけ）。開けないことがあります                       |
-| CATIA V5             | `.CATPart`・`.CATProduct` | 実物では未確認（壊れたファイルだけ）。開けないことがあります                       |
-| Creo                 | `.prt`・`.asm`            | 実物では未確認（壊れたファイルだけ）。多くの面が欠けることがあります               |
-| SketchUp             | `.skp`                    | 開けません。使っている cadmpeg が形を読めないため。GLB か DAE で書き出してください |
-
 出ないもの:
 
 - **VRM:** トゥーンの見た目、表情、揺れものの動き
@@ -65,7 +46,6 @@ CAD のファイルに入っているのは式で書いた面なので、三角�
 - **USD**（USDA・USDC・USDZ も）**:** ライト、曲線と曲面、コマごとに頂点を持つメッシュ、モーフの途中の形、金属と粗さが別々の画像。細かく分けて丸める面は、粗い形のまま陰だけ滑らかにします。頂点は、重みの強い順に 4 本の骨で動きます
 - **DAE:** ライト、曲線と曲面、コンストレイント、物理、穴の開いた多角形。頂点は、重みの強い順に 4 本の骨で動きます
 - **3MF:** いくつかの材質を混ぜたもの。スライスやラティスの拡張が必須のファイルは開けません
-- **CAD:** スケッチ、寸法、曲線だけのもの、非表示の部品、表面の画像、Solid Edge の色、部品を作った手順。読めない面があるときは、情報の欄にその数を出します。SolidWorks・Fusion・NX・Solid Edge・Inventor・CATIA・Creo の形式は公開されていないので、一部が欠けることがあります。同じソフトから STEP で書き出すほうが確実です。組み立てのファイルは、部品のファイルと一緒に置いてください
 - **BVH:** ファイルにあるのは骨だけで、体はありません
 - **VOX:** 動き（最初の状態を表示します）、非表示のモデルとレイヤー、雲、2018 年より前のファイルの材質。光る色は明るく出ますが、まわりは照らしません
 - **3DS:** 動き、ライト、カメラ、同じ形を何か所にも置いたもの、凹凸・不透明度・2 枚目の画像
@@ -105,7 +85,7 @@ mise exec -- bun run models   # .artifacts/models に見本のモデルを作る
 open -a "$PWD/target/lens3.app" .artifacts/models/crate/crate.obj
 ```
 
-ファイルやフォルダを窓に落とす、⌘O で選ぶ、Finder の「このアプリケーションで開く」から開くこともできます。既定のアプリは変えません（VRM のようにほかに開けるアプリが無い形式だけは、macOS が lens3 を選びます）。アプリは約 90 MB です（CAD の読み取り部品を圧縮して持ち、開くファイルに要る 1 個だけを解きます）。署名は、組み立てた Mac の中だけで使えるものです。
+ファイルやフォルダを窓に落とす、⌘O で選ぶ、Finder の「このアプリケーションで開く」から開くこともできます。既定のアプリは変えません（VRM のようにほかに開けるアプリが無い形式だけは、macOS が lens3 を選びます）。アプリは約 7 MB です。署名は、組み立てた Mac の中だけで使えるものです。
 
 開いているファイルに同じ名前で書き出すと、Mac アプリは向き・動き・再生の位置を保ったまま新しい版に替えます。
 
@@ -144,7 +124,7 @@ open -a "$PWD/target/lens3.app" .artifacts/models/crate/crate.obj
 保存で残るもの:
 
 - **GLB・glTF・VRM を開いたとき:** 直していないものは、lens3 が表示しないものも含めて全部残ります。画像と動きもそのままです。VRM は VRM のまま保存します。別の場所で名前だけで見つけた画像のうち、モデルのどこでも使っていないものだけは、GLB に入れません。
-- **ほかの形式を開いたとき:** lens3 が表示しているものが残ります。ライトや、CAD の寸法と作った手順など、GLB に入らないものは欄に名前を出します。
+- **ほかの形式を開いたとき:** lens3 が表示しているものが残ります。ライトなど、GLB に入らないものは欄に名前を出します。
 - もとのファイルの中の作者名・パスなども、そのまま残ります。人に渡す前に確かめてください。
 - GLB の単位はメートルです。STL のように単位の無い形式では、もとの数字の単位を 1 回だけ聞きます。
 
@@ -156,7 +136,7 @@ open -a "$PWD/target/lens3.app" .artifacts/models/crate/crate.obj
 npm install lens3
 ```
 
-CAD 以外の全部が入っています。CAD を入れると約 50 倍の大きさになるためです。バージョンごとの変更は [CHANGELOG.md](CHANGELOG.md)（英語）にあります。
+バージョンごとの変更は [CHANGELOG.md](CHANGELOG.md)（英語）にあります。
 
 ```js
 import { createViewer } from "lens3";
@@ -175,7 +155,7 @@ import mesh from "lens3/importers/mesh"; // OBJ・STL・PLY
 const viewer = await createViewer(canvas, { importers: [mesh, fbx] });
 ```
 
-`lens3/importers/all` は全部の一覧です。ほかの部品は `3dm`・`3ds`・`3mf`・`abc`・`amf`・`bvh`・`catia`・`creo`・`dae`・`freecad`（FCStd・BREP）・`fusion`・`iges`・`inventor`・`mmd`（PMX・PMD）・`nx`・`off`・`points`（PCD・XYZ）・`solidedge`・`solidworks`・`splat`（SPLAT・SPZ・スプラットの PLY）・`step`・`usd`・`vox`・`x3d`（VRML・X3D）です。ほとんど glTF だけを見せるページは、一覧を最初の読み込みから外せます。`importers: () => import("lens3/importers/all").then((m) => m.default)` と書くと、変換の部品が要るモデルを初めて開くときに呼ばれます。パッケージには `3dm`・`catia`・`creo`・`freecad`・`fusion`・`iges`・`inventor`・`nx`・`solidedge`・`solidworks`・`step` が無く、`all` は残りの一覧です。
+`lens3/importers/all` は全部の一覧です。ほかの部品は `3ds`・`3mf`・`abc`・`amf`・`bvh`・`dae`・`mmd`（PMX・PMD）・`off`・`points`（PCD・XYZ）・`splat`（SPLAT・SPZ・スプラットの PLY）・`usd`・`vox`・`x3d`（VRML・X3D）です。ほとんど glTF だけを見せるページは、一覧を最初の読み込みから外せます。`importers: () => import("lens3/importers/all").then((m) => m.default)` と書くと、変換の部品が要るモデルを初めて開くときに呼ばれます。
 
 ふつうの GLB と glTF だけを見せるページは、ビューアを `lens3/glb` から読み込めます。使い方は同じで、Draco と KTX2 の展開の部品と Gaussian splat だけがありません。組み立ての道具が、これらのファイル（700 KB 以上）をページと一緒に出力しなくなります。
 
@@ -446,15 +426,15 @@ Mac アプリは、専用の URL でページにファイルを渡します。�
 
 ## 開発
 
-`mise exec -- bun run check` で、lint・型・テスト・ライセンス・ビルド・Chromium と WebKit でのテストを実行します。ブラウザは、先に 1 回 `mise exec -- bunx playwright install chromium webkit` で入れます。CAD の形式はビルドに時間がかかるので、WASM は軽い最適化で作ります。`mise exec -- bun run check:size` は、配るときと同じ設定で作り、読み込む大きさを確かめます。
+`mise exec -- bun run check` で、lint・型・テスト・ライセンス・ビルド・Chromium と WebKit でのテストを実行します。ブラウザは、先に 1 回 `mise exec -- bunx playwright install chromium webkit` で入れます。WASM は、早く済む軽い最適化で作ります。`mise exec -- bun run check:size` は、配るときと同じ設定で作り、読み込む大きさを確かめます。
 
 `mise exec -- bun run package` は、npm 用のパッケージ（`.tgz`）を `.artifacts` に作り、このフォルダの外の空のプロジェクトに入れて、型と Vite での組み立てを確かめます。自分のプロジェクトには `npm install <ファイル>` で入ります。`package:light` は、もうある WASM で同じことをします（テスト専用）。
 
 `packages/viewer/package.json` のバージョンは 0.0.0 のままにします。リリースのバージョンはタグで決まります。`release.yml` の workflow が全部のテストを回し、次のタグを作り、`publish.yml` を起動します。`publish.yml` が npm に出し、GitHub Release を作ります。使う人に関わる変更は、`CHANGELOG.md` の `## Unreleased` に書きます。その中身が Release に出るので、リリースのあとに見出しを `## [0.0.1]` のようなバージョンに変え、上に新しい `## Unreleased` を足します。
 
-形式を足すときは、`importers` にクレートを作り、2 つの関数を `importer!` で公開します。`deps` は変換に要るほかのファイルの名前を返し、`convert` は GLB に変えます。そのあと `scripts/importers.mjs`・`packages/viewer/src/importers`（`all.ts` にも。CAD は `../cad.ts`）・`packages/viewer/src/format.ts` に名前を足します。ファイルの名前は、`packages/app/src/text.ts` の `FORMATS`・`apps/desktop/src/server.rs` の `is_model`・`apps/desktop/Info.plist` にもあります。
+形式を足すときは、`importers` にクレートを作り、2 つの関数を `importer!` で公開します。`deps` は変換に要るほかのファイルの名前を返し、`convert` は GLB に変えます。そのあと `scripts/importers.mjs`・`packages/viewer/src/importers`（`all.ts` にも）・`packages/viewer/src/format.ts` に名前を足します。ファイルの名前は、`packages/app/src/text.ts` の `FORMATS`・`apps/desktop/src/server.rs` の `is_model`・`apps/desktop/Info.plist` にもあります。
 
-`fixtures/tube.*` は、同じモデルを全部の形式で書き出したものです。`scripts/make-tube.py` が Blender で作り、Blender が書き出せない形式は `scripts/make-more-tubes.py` が作ります。CAD の `fixtures/bracket.*` は `scripts/make-cad.py`、`fixtures/house.vox` は `scripts/make-vox.py`、`fixtures/splats*` は `scripts/splats.mjs` が作ります。
+`fixtures/tube.*` は、同じモデルを全部の形式で書き出したものです。`scripts/make-tube.py` が Blender で作り、Blender が書き出せない形式は `scripts/make-more-tubes.py` が作ります。`fixtures/bracket.glb` は `scripts/make-bracket.py`、`fixtures/house.vox` は `scripts/make-vox.py`、`fixtures/splats*` は `scripts/splats.mjs` が作ります。
 
 依存に使えるライセンスは `license-allowlist.json` にあるものだけです。npm のパッケージとクレートの両方を調べ、ほかのものがあれば失敗します。依存を変えたら `mise exec -- bun run notices` を実行します。
 

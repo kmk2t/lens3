@@ -198,59 +198,6 @@ for (const [name, importer, format] of [
   });
 }
 
-for (const [name, importer, format] of [
-  ["bracket.step", "step", "STEP"],
-  ["bracket.igs", "iges", "IGES"],
-  ["bracket.3dm", "3dm", "3DM"],
-  ["bracket.FCStd", "freecad", "FreeCAD"],
-  ["bracket.sldprt", "solidworks", "SolidWorks"],
-  ["bracket.f3d", "fusion", "Fusion"],
-  ["bracket.prt", "nx", "NX"],
-  ["bracket.par", "solidedge", "Solid Edge"],
-] as const) {
-  test(`shows ${name} like its GLB, and loads the importer once`, async ({ page }) => {
-    const asked: string[] = [];
-    page.context().on("request", (r) => asked.push(r.url()));
-    const load = (name: string) =>
-      page.evaluate(async (name) => {
-        const { viewer, colors } = window.page;
-        const info = await viewer.load(name);
-        const eye: [number, number, number] = [0.06, 0.12, 0.12];
-        viewer.setCamera({ eye, target: [0.015, 0.01, 0], fov: 35, near: 0.01, far: 1 });
-        const spots: [number, number][] = [];
-        for (let x = 0.1; x < 0.95; x += 0.1)
-          for (let y = 0.1; y < 0.95; y += 0.1) spots.push([x, y]);
-        return { info, colors: colors(spots) };
-      }, name);
-    const glb = await load("bracket.glb");
-    expect(new Set(glb.colors).size).toBeGreaterThan(5);
-    expect(asked.filter((u) => /lens3_import|\.worker/.test(u))).toEqual([]);
-
-    const own = await load(name);
-    const wasm = asked.filter((u) => u.includes("lens3_import"));
-    expect(wasm).toHaveLength(1);
-    expect(wasm[0]).toContain(`lens3_import_${importer}_bg`);
-    expect(asked.filter((u) => u.includes(`${importer}.worker`))).toHaveLength(1);
-
-    // The colors of Solid Edge are not read.
-    const gray = importer === "solidedge";
-    const ignored = gray ? ["face-colors"] : [];
-    expect(own.info).toMatchObject({ format, unit: true, missing: [], ignored });
-    for (const side of ["min", "max"] as const) {
-      own.info?.[side].forEach((v, i) => {
-        expect(v).toBeCloseTo(glb.info?.[side][i] ?? 99, 3);
-      });
-    }
-    if (gray) return;
-    // Where a spot is on an edge, the triangles of the two may differ.
-    const far = own.colors.filter((c, i) => {
-      const other = glb.colors[i]?.split(",").map(Number) ?? [];
-      return c.split(",").some((v, k) => Math.abs(Number(v) - (other[k] ?? 999)) > 16);
-    });
-    expect(far.length).toBeLessThanOrEqual(3);
-  });
-}
-
 test("shows the bones of a BVH as lines, and loads the importer once", async ({ page }) => {
   const asked: string[] = [];
   page.context().on("request", (r) => asked.push(r.url()));

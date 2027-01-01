@@ -74,7 +74,6 @@ mod native {
         /// How large the GLB is
         written: u64,
         over: Option<String>,
-        ends: Vec<fn()>,
     }
 
     impl Now {
@@ -84,7 +83,6 @@ mod native {
                 kept: 0,
                 written: 0,
                 over: None,
-                ends: vec![],
             }
         }
     }
@@ -109,9 +107,6 @@ mod native {
 
     impl Drop for Scope {
         fn drop(&mut self) {
-            for end in ask(|now| std::mem::take(&mut now.ends), vec![]) {
-                end();
-            }
             NOW.set(self.0.take());
         }
     }
@@ -205,18 +200,6 @@ mod native {
     pub fn check() -> Result<(), Failure> {
         let over = ask(|now| now.over.clone(), None);
         over.map_or(Ok(()), |why| Err(Failure::too_large(why)))
-    }
-
-    /// Calls `end` after the conversion, also when it fails.
-    pub fn at_end(end: fn()) {
-        ask(
-            |now| {
-                if !now.ends.iter().any(|e| std::ptr::fn_addr_eq(*e, end)) {
-                    now.ends.push(end);
-                }
-            },
-            (),
-        );
     }
 }
 

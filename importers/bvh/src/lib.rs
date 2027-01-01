@@ -103,7 +103,6 @@ pub fn convert(main: &str, files: &Files) -> Result<Converted, Failure> {
         format: "BVH".into(),
         unit: false,
         skipped: vec![],
-        unread_faces: 0,
     })
 }
 

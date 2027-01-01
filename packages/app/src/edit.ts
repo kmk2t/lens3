@@ -90,11 +90,6 @@ function set(e: Element, attributes: Record<string, string | number>): void {
 const isLow = (min: Vec, max: Vec) => Math.abs(min[1]) <= Math.max(...sub(max, min)) * 1e-6;
 
 const FOLDS = ["parts", "numbers", "details"] as const;
-/** The formats of CAD programs, by the names in `Info` */
-const CAD = [
-  ...["STEP", "IGES", "BREP", "3DM", "FreeCAD", "SolidWorks", "Fusion", "Inventor", "CATIA V5"],
-  ...["NX", "Solid Edge", "Creo"],
-];
 const paragraph = (className: string) => Object.assign(document.createElement("p"), { className });
 
 export async function startEditing(viewer: Viewer, page: Page): Promise<Editing> {
@@ -430,7 +425,6 @@ export async function startEditing(viewer: Viewer, page: Page): Promise<Editing>
     const t = words();
     const names = page.ignored();
     const same = /^(GLB|glTF|VRM)\b/.test(page.format);
-    const steps = CAD.includes(page.format) ? t.noSteps : "";
     const left = new Set(editor.leftOut);
     const saved = page.fileNames(
       page.elsewhere.filter((name) => !left.has(name)),
@@ -439,7 +433,6 @@ export async function startEditing(viewer: Viewer, page: Page): Promise<Editing>
     const unused = page.fileNames([...left], 1000);
     return [
       names && `${same ? t.kept : t.dropped} ${names}`,
-      steps,
       saved && `${t.elsewhere} ${saved}`,
       unused && `${t.leftOut} ${unused}`,
     ]

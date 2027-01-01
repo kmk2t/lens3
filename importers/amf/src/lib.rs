@@ -100,7 +100,6 @@ pub fn convert(main: &str, files: &Files) -> Result<Converted, Failure> {
         format: "AMF".into(),
         unit: true,
         skipped: file.skipped,
-        ..Converted::default()
     })
 }
 

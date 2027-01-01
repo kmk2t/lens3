@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/cad", "crates/core", "crates/web", "crates/draco", "crates/glb-writer", "crates/packed-text", "crates/scene-writer", "crates/splats", "crates/uri", "importers/mesh", "importers/fbx", "importers/usd", "importers/dae", "importers/3mf", "importers/bvh", "importers/vox", "importers/3ds", "importers/mmd", "importers/points", "importers/splat", "importers/off", "importers/amf", "importers/x3d", "importers/abc", "importers/step", "importers/iges", "importers/3dm", "importers/solidworks", "importers/fusion", "importers/inventor", "importers/catia", "importers/nx", "importers/solidedge", "importers/creo", "importers/freecad", "apps/desktop"]
+members = ["crates/core", "crates/web", "crates/draco", "crates/glb-writer", "crates/packed-text", "crates/scene-writer", "crates/splats", "crates/uri", "importers/mesh", "importers/fbx", "importers/usd", "importers/dae", "importers/3mf", "importers/bvh", "importers/vox", "importers/3ds", "importers/mmd", "importers/points", "importers/splat", "importers/off", "importers/amf", "importers/x3d", "importers/abc", "apps/desktop"]
 
 [workspace.package]
 version = "0.0.0"
@@ -14,20 +14,6 @@ baozi-import = { version = "=0.4.0", default-features = false }
 baozi-format-3mf = "=0.4.0"
 baozi-format-collada = "=0.4.0"
 baozi-format-usd = "=0.4.0"
-cadmpeg-codec-catia = "=0.7.18"
-cadmpeg-codec-creo = "=0.7.18"
-cadmpeg-codec-f3d = "=0.7.18"
-cadmpeg-codec-freecad = "=0.7.18"
-cadmpeg-codec-iges = "=0.7.18"
-cadmpeg-codec-inventor = "=0.7.18"
-cadmpeg-codec-nx = "=0.7.18"
-cadmpeg-codec-rhino = "=0.7.18"
-cadmpeg-codec-sldprt = "=0.7.18"
-cadmpeg-codec-solidedge = "=0.7.18"
-cadmpeg-codec-step = "=0.7.18"
-cadmpeg-core = "=0.7.18"
-cadmpeg-ir = "=0.7.18"
-cadmpeg-tessellate = "=0.7.18"
 glow = "0.18"
 glam = { version = "0.34", default-features = false, features = ["std"] }
 wasm-bindgen = "=0.2.131"

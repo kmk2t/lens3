@@ -1,4 +1,3 @@
-import cad from "../cad.ts";
 import type { Importer } from "../convert.ts";
 import _3ds from "./3ds.ts";
 import _3mf from "./3mf.ts";
@@ -32,6 +31,5 @@ const all: readonly Importer[] = [
   usd,
   vox,
   x3d,
-  ...cad,
 ];
 export default all;

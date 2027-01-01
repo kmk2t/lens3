@@ -211,7 +211,6 @@ test("says why a file cannot be opened, and keeps the model", async ({ page }) =
     ["house.ifc", "ISO-10303-21;FILE_SCHEMA(('IFC4'));", /^IFC files cannot/],
     ["scene.blend", "BLENDER", /File > Export > glTF 2\.0/],
     ["house.skp", "x", /SketchUp as GLB or DAE/],
-    ["part.ipt", "x", /never tried with a real file of Inventor/],
     ["notes.txt", "hello", /GLB, glTF, VRM, FBX, USD, USDZ, DAE, OBJ, STL, PLY, 3MF, BVH/],
     ["old.gltf", '{"asset":{"version":"1.0"}}', /Only version 2\.0/],
     ["cut.glb", readFileSync(fixture("quad.glb")).subarray(0, 700), /ends in the middle/],
@@ -293,16 +292,6 @@ test("counts the splats, and saves them as an image", async ({ page }) => {
   expect(readFileSync(file).subarray(1, 4).toString()).toBe("PNG");
   await press(page, "日本語");
   await expect(fact(page, "スプラット")).toHaveText("7");
-});
-
-test("opens a STEP, and counts the surfaces that cannot be read", async ({ page }) => {
-  const step = readFileSync(fixture("bracket.step"), "utf8");
-  await write(page, "one.step", step);
-  await expect(fact(page, "Format")).toHaveText("STEP");
-  await expect(fact(page, "W × H × D")).toHaveText("11.0 × 3.00 × 4.00 cm");
-  await expect(page.locator("#ignored")).toBeEmpty();
-  await write(page, "one.step", step.replace("CYLINDRICAL_SURFACE", "UNKNOWN_SURFACE"));
-  await expect(page.locator("#ignored")).toHaveText(/^Not shown: 1 surface/);
 });
 
 test("saves what is on the canvas as a PNG", async ({ page }) => {

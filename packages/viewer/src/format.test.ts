@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { detect, MODEL } from "./format.ts";
 
 const kind = (name: string, start = "") => detect(name, new TextEncoder().encode(start));
-const step = (schema: string) =>
+const exchange = (schema: string) =>
   `ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_SCHEMA(('${schema}'));\nENDSEC;`;
 
 test("goes by the content before the name", () => {
@@ -92,27 +92,13 @@ test("tells splats from other files", () => {
   expect(kind("a.obj", "NGSP")).toBe("spz");
 });
 
-test("tells IFC from STEP", () => {
-  expect(kind("a.step", step("IFC4"))).toBe("ifc");
-  expect(kind("a.step", step("AUTOMOTIVE_DESIGN"))).toBe("step");
-});
-
-test("tells the CAD programs apart that use the same names", () => {
-  expect(kind("a.prt", "#UGC:2 PART 1234")).toBe("creo");
-  expect(kind("a.prt.12", "#UGC:2 PART 1234")).toBe("creo");
-  expect(kind("a.asm", "#UGC:2 ASSEMBLY 1234")).toBe("creo");
-  expect(kind("a.prt", "SPLMSSTR")).toBe("nx");
-  expect(kind("a.prt")).toBe("nx");
-  expect(kind("a.asm")).toBe("solidedge");
-  expect(kind("a.bin", "V5_CFV2")).toBe("catia");
-  expect(kind("a.txt", "\nCASCADE Topology V1, (c) Matra-Datavision\n")).toBe("freecad");
-  expect(kind("a.txt", "Open CASCADE Topology V4 (c)\n")).toBe("freecad");
-  expect(kind("a", `${" ".repeat(72)}S      1\n`)).toBe("iges");
-  expect(kind("a", `${" ".repeat(72)}S0000001\r\n`)).toBe("iges");
+test("tells an IFC by its head, and not other files that start like it", () => {
+  expect(kind("a.txt", exchange("IFC4"))).toBe("ifc");
+  expect(kind("a.txt", exchange("OTHER"))).toBeUndefined();
 });
 
 test("finds the models among other files", () => {
-  for (const name of ["a.STEP", "a.stp", "a.igs", "a.brep", "a.brp", "a.prt.3", "a.CATPart"])
+  for (const name of ["a.glb", "a.GLTF", "a.usdz", "a.3ds", "a.x3dvz"])
     expect(MODEL.test(name), name).toBe(true);
-  for (const name of ["a.max", "a.png", "a.step.3", "a.3"]) expect(MODEL.test(name)).toBe(false);
+  for (const name of ["a.max", "a.png", "a.glb.3", "a.3"]) expect(MODEL.test(name)).toBe(false);
 });

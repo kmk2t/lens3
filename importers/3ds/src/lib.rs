@@ -92,7 +92,6 @@ pub fn convert(main: &str, files: &Files) -> Result<Converted, Failure> {
         format: "3DS".into(),
         unit: false,
         skipped,
-        unread_faces: 0,
     })
 }
 

@@ -35,9 +35,6 @@ const viewer = await createViewer(canvas, { importers: [mesh, fbx] });
 `mesh`, `mmd` (PMX and PMD), `off`, `points` (PCD and XYZ), `splat` (SPLAT, SPZ, and PLY with splats),
 `usd`, `vox` and `x3d` (VRML and X3D).
 
-**The CAD formats are not in this package**, such as STEP, IGES and the files of SolidWorks and Fusion:
-they would add about 300 MB. The [repository](https://github.com/kmk2t/lens3) has them.
-
 ## Only GLB
 
 A page that shows nothing but plain GLB and glTF can take the viewer from `lens3/glb`. It is the same,

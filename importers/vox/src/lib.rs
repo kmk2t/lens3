@@ -107,7 +107,6 @@ pub fn convert(main: &str, files: &Files) -> Result<Converted, Failure> {
         format: format!("VOX {}", vox.version),
         unit: false,
         skipped,
-        unread_faces: 0,
     })
 }
 

@@ -16,16 +16,3 @@ export const importers = [
   "x3d",
   "abc",
 ];
-export const cad = [
-  "step",
-  "iges",
-  "3dm",
-  "freecad",
-  "solidworks",
-  "fusion",
-  "inventor",
-  "catia",
-  "nx",
-  "solidedge",
-  "creo",
-];

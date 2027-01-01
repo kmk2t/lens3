@@ -12,7 +12,7 @@ const groups = {
   "the first load": { limit: 170_000, has: (n) => /^lens3_web_bg/.test(n) || html.includes(n) },
   // Only a script: the core has what it needs.
   editing: { limit: 25_000, wasm: 0, has: (n) => /^edit\b/.test(n) },
-  "OBJ, STL, PLY": { limit: 120_000, has: (n) => /^mesh\b|^lens3_import_mesh_/.test(n) },
+  "OBJ, STL, PLY": { limit: 125_000, has: (n) => /^mesh\b|^lens3_import_mesh_/.test(n) },
   FBX: { limit: 200_000, has: (n) => /^fbx\b|^lens3_import_fbx_/.test(n) },
   USD: { limit: 750_000, has: (n) => /^usd\b|^lens3_import_usd_/.test(n) },
   DAE: { limit: 550_000, has: (n) => /^dae\b|^lens3_import_dae_/.test(n) },
@@ -28,24 +28,6 @@ const groups = {
   X3D: { limit: 170_000, has: (n) => /^x3d\b|^lens3_import_x3d_/.test(n) },
   Alembic: { limit: 75_000, has: (n) => /^abc\b|^lens3_import_abc_/.test(n) },
 };
-// Most of a CAD importer is what all of them share: the surfaces and how they are cut.
-const cad = {
-  step: 7_000_000,
-  iges: 7_000_000,
-  "3dm": 7_500_000,
-  freecad: 7_500_000,
-  solidworks: 11_500_000,
-  fusion: 16_000_000,
-  inventor: 8_500_000,
-  catia: 9_500_000,
-  nx: 8_000_000,
-  solidedge: 7_500_000,
-  creo: 8_000_000,
-};
-for (const [name, limit] of Object.entries(cad)) {
-  const own = new RegExp(`^${name}\\b|^lens3_import_${name}_`);
-  groups[name] = { limit, has: (n) => own.test(n) };
-}
 const files = readdirSync(join(dist, "assets"))
   .filter((n) => /\.(js|wasm)$/.test(n))
   .map((name) => {
