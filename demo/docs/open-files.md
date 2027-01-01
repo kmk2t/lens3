@@ -13,6 +13,7 @@ files, it opens the model among them and finds the others by the names that the 
 import { filesFromDrop, modelFiles, withFiles } from "miru3d";
 
 input.onchange = () => input.files.length && viewer.load(input.files);
+canvas.ondragover = (e) => e.preventDefault(); // or the browser opens the file itself
 canvas.ondrop = async (e) => {
   e.preventDefault();
   // Folders as well, which `e.dataTransfer.files` does not have

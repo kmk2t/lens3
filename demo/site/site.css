@@ -79,6 +79,12 @@ body {
   line-break: strict;
   word-break: auto-phrase;
 }
+@supports not (word-break: auto-phrase) {
+  :is(h1, h2, h3):lang(ja) {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+}
 a {
   color: var(--link);
   text-underline-offset: 0.2em;
@@ -394,6 +400,19 @@ legend {
   margin: 0.5rem 0.5rem 0.5rem 0;
   padding-inline: 0.75rem;
   border-radius: 0.5rem;
+}
+/* On a phone, the code needs the whole width. */
+@media (max-width: 40rem) {
+  .code.long {
+    grid-template-columns: minmax(0, 1fr);
+    & pre {
+      padding-block-end: 0.5rem;
+    }
+    & > [data-copy] {
+      justify-self: end;
+      margin-block-start: 0;
+    }
+  }
 }
 .hljs-comment {
   color: #9db6bd;

@@ -23,7 +23,7 @@ const viewer = await createViewer(canvas, {
   },
   shadows: { blur: 0.02, floor: { y: 0, opacity: 0.13 } },
 });
-// Not every GPU can draw them. The model is shown all the same.
+// Not every GPU can draw them, which is certain after the first frame. The model is shown all the same.
 if (!viewer.castsShadows) canvas.classList.add("flat");
 // Later as well. What is left out gets its default; without an argument, the shadows go away.
 viewer.setLights({ sky: { intensity: 0.4 } });
@@ -84,7 +84,7 @@ await viewer.setEnvironment({ image: "studio.hdr", intensity: 0.8 });
 without doing anything, unlike that of `load`, which rejects. When the image cannot be read,
 `setEnvironment` rejects with a `ViewerError` that says why, and the light before stays.
 `createViewer` fails in the same way for an image among its options, so a page that should show the
-model anyway passes it to `setEnvironment` afterwards. `new Viewer` does not wait for the image: it
+model anyway passes it to `setEnvironment` afterwards. `new Viewer`, which needs `await loadViewer()` before it, does not wait for the image: it
 starts without one, puts it there when it is read, and sends an `error` event when it cannot be. An image can have at most 8192 × 4096 pixels, and
 must not be wider or higher than the largest texture of the GPU.
 

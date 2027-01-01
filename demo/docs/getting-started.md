@@ -12,6 +12,10 @@ It is ES modules with types and has no dependencies. Vite 8 needs no settings. T
 
 ## The first model
 
+```html
+<canvas tabindex="0" style="width: 100%; height: 400px"></canvas>
+```
+
 ```js
 import { createViewer } from "miru3d";
 
@@ -20,7 +24,7 @@ const info = await viewer.load("model.glb");
 console.log(info.triangles, viewer.animations);
 ```
 
-The canvas can have any size on the page, and the viewer follows it.
+Give the canvas a size with CSS: the viewer follows it. With `tabindex`, it can have the focus, which the keys need.
 
 [![](../examples/hello/preview.webp) Run the example: Three lines of code](../examples/hello/)
 

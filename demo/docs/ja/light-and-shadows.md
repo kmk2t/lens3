@@ -22,7 +22,7 @@ const viewer = await createViewer(canvas, {
   },
   shadows: { blur: 0.02, floor: { y: 0, opacity: 0.13 } },
 });
-// 影を描けない GPU もある。そのときも、モデルは影なしで出る
+// 影を描けない GPU もある（確かに分かるのは最初のコマのあと）。そのときも、モデルは影なしで出る
 if (!viewer.castsShadows) canvas.classList.add("flat");
 // あとからも変えられる。書かなかったものは最初の値になる。引数なしの setShadows は影を消す
 viewer.setLights({ sky: { intensity: 0.4 } });
@@ -61,7 +61,7 @@ viewer.setEnvironment();
 await viewer.setEnvironment({ image: "studio.hdr", intensity: 0.8 });
 ```
 
-このとき `color` と `panels` は使いません。画像は promise が解決した時点で置かれます。その前にもう一度 `setEnvironment` を呼ぶと、あとの呼び出しが残り、前の promise は何もせず解決します（失敗にする `load` とは違います）。読めない画像では、`setEnvironment` が理由の分かる `ViewerError` で失敗し、前の光が残ります。`createViewer` の指定に書いた画像が読めないときは、`createViewer` が同じように失敗します。画像が読めなくてもモデルを表示したいページは、あとから `setEnvironment` で渡してください。`new Viewer` は画像を待ちません。画像なしで始め、読めた時点で置き、読めなければ `error` イベントで知らせます。画像の大きさは 8192 × 4096 画素までで、幅と高さは GPU が扱える最大のテクスチャを超えられません。
+このとき `color` と `panels` は使いません。画像は promise が解決した時点で置かれます。その前にもう一度 `setEnvironment` を呼ぶと、あとの呼び出しが残り、前の promise は何もせず解決します（失敗にする `load` とは違います）。読めない画像では、`setEnvironment` が理由の分かる `ViewerError` で失敗し、前の光が残ります。`createViewer` の指定に書いた画像が読めないときは、`createViewer` が同じように失敗します。画像が読めなくてもモデルを表示したいページは、あとから `setEnvironment` で渡してください。`new Viewer`（先に `await loadViewer()` が要ります）は画像を待ちません。画像なしで始め、読めた時点で置き、読めなければ `error` イベントで知らせます。画像の大きさは 8192 × 4096 画素までで、幅と高さは GPU が扱える最大のテクスチャを超えられません。
 
 ## トーンマッピング
 

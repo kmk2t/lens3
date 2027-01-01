@@ -22,12 +22,16 @@ viewer.seek(1.5); // in seconds, playing or not
 
 ## A slider for the time
 
-`play` comes after every play, pause and change of the animation, and `time` with every step of it:
+`play` comes after every play, pause and change of the animation, and `time` with every step of it. Listen before the first `load`, which plays too:
+
+```html
+<input type="range" step="any" />
+```
 
 ```js
 viewer.addEventListener("play", () => {
   button.textContent = viewer.playing ? "Pause" : "Play";
-  slider.max = viewer.animations[viewer.animation].duration;
+  slider.max = viewer.animations[viewer.animation]?.duration ?? 0;
 });
 viewer.addEventListener("time", () => {
   slider.value = viewer.time;

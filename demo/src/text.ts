@@ -151,7 +151,7 @@ const ja: Words = {
   copyCode: "コードをコピー",
   samples: "見本のモデル",
   dinos: "恐竜",
-  orrery: "天球儀",
+  orrery: "太陽系儀",
   house: "家",
   knot: "結び目",
   open: "自分のファイルを開く",

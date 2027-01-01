@@ -12,6 +12,10 @@ npm install miru3d
 
 ## 最初のモデル
 
+```html
+<canvas tabindex="0" style="width: 100%; height: 400px"></canvas>
+```
+
 ```js
 import { createViewer } from "miru3d";
 
@@ -20,7 +24,7 @@ const info = await viewer.load("model.glb");
 console.log(info.triangles, viewer.animations);
 ```
 
-canvas はページの上でどんな大きさでもよく、ビューアがそれに合わせます。
+canvas の大きさは CSS で決めます。ビューアがそれに合わせます。`tabindex` を付けると canvas にフォーカスが入り、キーが使えます。
 
 [![](../../examples/hello/preview.webp) 動かしてみる: 3 行で出す](../../examples/hello/)
 

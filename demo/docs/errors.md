@@ -1,6 +1,6 @@
 # Errors
 
-Everything that goes wrong has a code, so that your page can say it in its own words.
+The codes of what can go wrong while a model is shown, changed or saved.
 
 ## When a model cannot be shown
 
@@ -8,6 +8,9 @@ What goes wrong has a code, so that a page can say it in its own words:
 
 ```js
 import { ViewerError } from "miru3d";
+
+const status = document.querySelector("#status");
+const sentences = { format: "This is not a 3D model.", "too-large": "This model is too large." }; // and so on
 
 try {
   const info = await viewer.load(url, { signal });
@@ -21,7 +24,7 @@ try {
 }
 ```
 
-When a model cannot be shown, the one before it stays. `viewer.dispose()` gives back the memory and
+When a model cannot be shown, the one before it stays. Only after `crashed` is every viewer of the page over, and the page has to be loaded again. `viewer.dispose()` gives back the memory and
 the GPU.
 
 | Code        | What happened                                                                                                 |

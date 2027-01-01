@@ -41,17 +41,17 @@ What is shown of each format, and what is not, is in the [README](../../README.m
 
 ### Shapes and 3D printing
 
-| Format | Files                    | Import                  |
-| ------ | ------------------------ | ----------------------- |
-| OBJ    | `.obj`, with its `.mtl`  | `miru3d/importers/mesh` |
-| STL    | `.stl`                   | `miru3d/importers/mesh` |
-| PLY    | `.ply`                   | `miru3d/importers/mesh` |
-| 3MF    | `.3mf`                   | `miru3d/importers/3mf`  |
-| 3DS    | `.3ds`                   | `miru3d/importers/3ds`  |
-| OFF    | `.off`                   | `miru3d/importers/off`  |
-| AMF    | `.amf`                   | `miru3d/importers/amf`  |
-| VRML   | `.wrl`, `.wrz`, `.vrml`  | `miru3d/importers/x3d`  |
-| X3D    | `.x3d`, `.x3dv`, `.x3dz` | `miru3d/importers/x3d`  |
+| Format | Files                              | Import                  |
+| ------ | ---------------------------------- | ----------------------- |
+| OBJ    | `.obj`, with its `.mtl`            | `miru3d/importers/mesh` |
+| STL    | `.stl`                             | `miru3d/importers/mesh` |
+| PLY    | `.ply`                             | `miru3d/importers/mesh` |
+| 3MF    | `.3mf`                             | `miru3d/importers/3mf`  |
+| 3DS    | `.3ds`                             | `miru3d/importers/3ds`  |
+| OFF    | `.off`                             | `miru3d/importers/off`  |
+| AMF    | `.amf`                             | `miru3d/importers/amf`  |
+| VRML   | `.wrl`, `.wrz`, `.vrml`            | `miru3d/importers/x3d`  |
+| X3D    | `.x3d`, `.x3dv`, `.x3dz`, `.x3dvz` | `miru3d/importers/x3d`  |
 
 ### Splats, points, voxels and motion
 

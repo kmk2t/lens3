@@ -22,12 +22,16 @@ viewer.seek(1.5); // 秒。再生中でも停止中でも
 
 ## 時間のスライダー
 
-`play` は、再生・停止・動きの切り替えのたびに、`time` は時間が進むたびに届きます。
+`play` は、再生・停止・動きの切り替えのたびに、`time` は時間が進むたびに届きます。`load` も再生を始めるので、最初の `load` の前に登録します。
+
+```html
+<input type="range" step="any" />
+```
 
 ```js
 viewer.addEventListener("play", () => {
   button.textContent = viewer.playing ? "停止" : "再生";
-  slider.max = viewer.animations[viewer.animation].duration;
+  slider.max = viewer.animations[viewer.animation]?.duration ?? 0;
 });
 viewer.addEventListener("time", () => {
   slider.value = viewer.time;

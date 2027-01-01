@@ -36,17 +36,17 @@ const viewer = await createViewer(canvas, { importers: [mesh, fbx] });
 
 ### 形・3D プリント
 
-| 形式 | ファイル                 | import                  |
-| ---- | ------------------------ | ----------------------- |
-| OBJ  | `.obj`（`.mtl` も）      | `miru3d/importers/mesh` |
-| STL  | `.stl`                   | `miru3d/importers/mesh` |
-| PLY  | `.ply`                   | `miru3d/importers/mesh` |
-| 3MF  | `.3mf`                   | `miru3d/importers/3mf`  |
-| 3DS  | `.3ds`                   | `miru3d/importers/3ds`  |
-| OFF  | `.off`                   | `miru3d/importers/off`  |
-| AMF  | `.amf`                   | `miru3d/importers/amf`  |
-| VRML | `.wrl`・`.wrz`・`.vrml`  | `miru3d/importers/x3d`  |
-| X3D  | `.x3d`・`.x3dv`・`.x3dz` | `miru3d/importers/x3d`  |
+| 形式 | ファイル                           | import                  |
+| ---- | ---------------------------------- | ----------------------- |
+| OBJ  | `.obj`（`.mtl` も）                | `miru3d/importers/mesh` |
+| STL  | `.stl`                             | `miru3d/importers/mesh` |
+| PLY  | `.ply`                             | `miru3d/importers/mesh` |
+| 3MF  | `.3mf`                             | `miru3d/importers/3mf`  |
+| 3DS  | `.3ds`                             | `miru3d/importers/3ds`  |
+| OFF  | `.off`                             | `miru3d/importers/off`  |
+| AMF  | `.amf`                             | `miru3d/importers/amf`  |
+| VRML | `.wrl`・`.wrz`・`.vrml`            | `miru3d/importers/x3d`  |
+| X3D  | `.x3d`・`.x3dv`・`.x3dz`・`.x3dvz` | `miru3d/importers/x3d`  |
 
 ### スプラット・点群・ボクセル・動き
 

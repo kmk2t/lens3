@@ -98,7 +98,8 @@ export function codeBlock(code: string, lang = "", language?: Language): string 
   const html = Object.hasOwn(CODE, lang)
     ? hljs.highlight(code, { language: lang }).value
     : escapeHtml(code);
-  return `<div class="code"><pre tabindex="0" role="region" ${write.label({ en: "Code", ja: "コード" })}><code translate="no">${html}</code></pre>${write.element("button", { en: "Copy", ja: "コピー" }, 'type="button" data-copy')}</div>\n`;
+  const long = code.trim().includes("\n") ? " long" : "";
+  return `<div class="code${long}"><pre tabindex="0" role="region" ${write.label({ en: "Code", ja: "コード" })}><code translate="no">${html}</code></pre>${write.element("button", { en: "Copy", ja: "コピー" }, 'type="button" data-copy')}</div>\n`;
 }
 
 /** Where a link of the Markdown leads on the site: to the page of a file, or to the file on GitHub */

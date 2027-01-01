@@ -34,7 +34,7 @@ await viewer.load("model.glb", { camera });
 
 ## マウス・タッチ・キー
 
-`controls` は、マウス・タッチ・キーの操作です。`false` で無しになり、オブジェクトで一部を変えられます。`yaw` と `pitch` はカメラを回せる範囲で、`viewer.rotate` もこれを守ります。`keys` はイベントの `key` の名前で書き、`false` にしたキーはページに任せます。最初は、矢印で回す、Shift と矢印で動かす、`+` と `-` で拡大と縮小、`f` で全体を表示、Space で再生と停止です。
+`controls` は、マウス・タッチ・キーの操作です。`false` で無しになり、オブジェクトで一部を変えられます。`yaw` と `pitch` はカメラを回せる範囲で、`viewer.rotate` もこれを守ります。`keys` はイベントの `key` の名前で書き、`false` にしたキーはページに任せます。最初は、矢印で回す、Shift と矢印で動かす、`+` と `-` で拡大と縮小、`f` で全体を表示、Space で再生と停止です。キーを差し替えると、Shift と一緒に押したときの動作も置き換わります。キーは canvas にフォーカスがあるときに効くので、canvas に `tabindex` を付けてください。
 
 ## 動かせる範囲と、そろった最初のコマ
 
@@ -48,7 +48,7 @@ const viewer = await createViewer(canvas, {
     drag: [0.009, 0.007], // 1 ピクセルで回すラジアン。横と縦
   },
 });
-// 最初のコマから、画像が全部あり、動きは終わりの形
+// 最初のコマから、画像が全部あり、動きは 0.9 秒の形
 await viewer.load("model.glb", { waitForImages: true, autoplay: false, time: 0.9 });
 ```
 

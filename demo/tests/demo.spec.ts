@@ -274,6 +274,13 @@ for (const [width, height] of [
     }
   });
 
+/** How far the code is wider than the box that scrolls it */
+const codeSticksOut = (page: Page) =>
+  page.locator("#codes pre").evaluate((pre) => {
+    const box = pre.parentElement?.getBoundingClientRect();
+    return Math.max(0, Math.round(pre.getBoundingClientRect().right - (box?.right ?? 0)));
+  });
+
 test("the sheets of a phone have the look and the code", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await start(page);
@@ -288,6 +295,7 @@ test("the sheets of a phone have the look and the code", async ({ page }) => {
   await expect(button).toBeVisible();
   await button.click();
   await expect(page.locator("#code")).toBeInViewport();
+  expect(await codeSticksOut(page)).toBe(0);
   await page.locator("#codes").getByRole("button", { name: "Close" }).click();
   await expect(page.locator("#code")).toBeHidden();
 });
@@ -299,6 +307,7 @@ test("the code is folded until it is asked for", async ({ page }) => {
   await button.click();
   await expect(button).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator("#code")).toBeVisible();
+  expect(await codeSticksOut(page)).toBe(0);
   await button.click();
   await expect(page.locator("#code")).toBeHidden();
 });

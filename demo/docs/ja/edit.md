@@ -16,8 +16,16 @@ const canvas = document.querySelector("canvas");
 const viewer = await createViewer(canvas);
 await viewer.load("model.glb");
 const editor = await startEditor(viewer);
+let down = [0, 0];
+canvas.onpointerdown = (e) => {
+  down = [e.offsetX, e.offsetY];
+};
 canvas.onclick = (e) => {
-  editor.select(editor.pick(e.offsetX, e.offsetY));
+  // A drag turned the camera, and ends with a click too.
+  if (Math.hypot(e.offsetX - down[0], e.offsetY - down[1]) > 4) return;
+  const part = editor.pick(e.offsetX, e.offsetY);
+  if (part === undefined) return; // next to the model
+  editor.select(part);
   editor.move({ at: editor.middle, axis: [0, 1, 0], angle: Math.PI / 2 });
 };
 document.querySelector("#undo").onclick = () => editor.undo();

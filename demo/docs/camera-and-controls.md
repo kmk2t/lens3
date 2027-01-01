@@ -42,7 +42,7 @@ chooses the side and puts the whole model in view.
 `controls` are the mouse, touch and keys: `false` for none, or an object that changes some of it. `yaw`
 and `pitch` are how far they turn the camera, and `viewer.rotate` keeps to that too. `keys` go by the
 `key` of the event; a key with `false` is left to the page. At first, the arrows turn, Shift with the
-arrows moves, `+` and `-` zoom, `f` shows everything, and Space plays and pauses.
+arrows moves, `+` and `-` zoom, `f` shows everything, and Space plays and pauses. A key of your own takes the place of the one with Shift too. Keys need the focus: give the canvas a `tabindex`.
 
 ## Limits, and a complete first frame
 
@@ -56,7 +56,7 @@ const viewer = await createViewer(canvas, {
     drag: [0.009, 0.007], // radians for each pixel, sideways and up
   },
 });
-// The first frame has all the images, and the animation where it ends
+// The first frame has all the images, and the animation at 0.9 seconds
 await viewer.load("model.glb", { waitForImages: true, autoplay: false, time: 0.9 });
 ```
 

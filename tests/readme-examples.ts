@@ -134,7 +134,9 @@ export async function edit(viewer: Viewer): Promise<void> {
     editor.addEventListener("change", () => {
       status.textContent = editor.unsaved ? "Unsaved" : "";
     });
-    editor.select(editor.pick(120, 80));
+    const part = editor.pick(120, 80);
+    if (part === undefined) return;
+    editor.select(part);
     editor.move({ at: editor.middle, axis: [0, 1, 0], angle: Math.PI / 2 });
     const glb = editor.toGlb({ metersPerUnit: 0.001 });
     await upload(glb);

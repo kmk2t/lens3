@@ -12,6 +12,7 @@
 import { filesFromDrop, modelFiles, withFiles } from "miru3d";
 
 input.onchange = () => input.files.length && viewer.load(input.files);
+canvas.ondragover = (e) => e.preventDefault(); // 無いと、ブラウザがファイルを開いてしまう
 canvas.ondrop = async (e) => {
   e.preventDefault();
   // フォルダも受け取る（`e.dataTransfer.files` には入らない）

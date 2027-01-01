@@ -164,6 +164,7 @@ canvas {
   & .code {
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     min-block-size: 0;
     padding-block-end: 0.5rem;
     & pre {
@@ -177,6 +178,7 @@ canvas {
     }
     & button {
       flex: none;
+      align-self: start;
       margin-inline: 0.5rem;
     }
   }
@@ -546,4 +548,8 @@ canvas {
     inset: calc(var(--bar) + 0.25rem) var(--pad) auto auto;
     flex-direction: column;
   }
+}
+
+#exposure-row > span {
+  font-weight: 650;
 }
