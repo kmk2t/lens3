@@ -310,6 +310,7 @@ async function show(next: typeof open) {
     info = await viewer.load(sample ? sample.url : (next.files ?? ""), {
       name: next.name,
       autoplay: !calm.matches,
+      waitForImages: true,
       camera: inRoom(next.sample) ? home(inRoom(next.sample)) : SIDE,
     });
   } catch (error) {
