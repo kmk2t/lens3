@@ -69,6 +69,42 @@ test("the first screen has a model that moves, and that turns and comes closer",
   await expect.poll(async () => (await picture(page)).equals(turned)).toBe(false);
 });
 
+type Held = { held: { count: number; release(): void } };
+function holdImageDecoding(page: Page) {
+  return page.addInitScript(() => {
+    const decode = window.createImageBitmap.bind(window);
+    const { promise, resolve } = Promise.withResolvers<void>();
+    const held = { count: 0, release: resolve };
+    Object.assign(window, { held });
+    window.createImageBitmap = (async (...args: Parameters<typeof decode>) => {
+      held.count += 1;
+      await promise;
+      return decode(...args);
+    }) as typeof decode;
+  });
+}
+
+test("does not show a model before its images are there", async ({ page }) => {
+  await holdImageDecoding(page);
+  await page.goto("./");
+  await page.waitForFunction(() => (window as unknown as Held).held.count > 0);
+  await expect(page.locator("#loading")).toBeVisible();
+  const early = await picture(page);
+  const view = page.locator("#view");
+  await view.evaluate((e) => {
+    e.style.visibility = "hidden";
+  });
+  const empty = await picture(page);
+  await view.evaluate((e) => {
+    e.style.visibility = "";
+  });
+  expect(early.equals(empty), "nothing of the model is drawn yet").toBe(true);
+
+  await page.evaluate(() => (window as unknown as Held).held.release());
+  await expect(facts(page)).toContainText("dinos.glb");
+  expect((await picture(page)).equals(empty)).toBe(false);
+});
+
 test("opens a file that is chosen", async ({ page }) => {
   await start(page);
   const chooser = page.waitForEvent("filechooser");
