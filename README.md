@@ -5,7 +5,11 @@ and check its size, triangles, bones, animations and textures before you put it 
 
 [日本語](README.ja.md)
 
-- **Fast to open.** The renderer is Rust compiled to WebAssembly, drawn with WebGL2.
+[![npm](https://img.shields.io/npm/v/miru3d)](https://www.npmjs.com/package/miru3d) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+**[Try it in your browser](https://kmk2t.github.io/miru3d/)** · **[Examples](https://kmk2t.github.io/miru3d/examples/)** · **[Docs](https://kmk2t.github.io/miru3d/docs/)**
+
+- **Fast to open.** It draws with WebAssembly and WebGL2.
 - **Small.** The Mac app uses the web view of macOS; it does not carry a browser. The code that
   shows a GLB is less than 170 KB with gzip.
 - **Private.** The files are never uploaded. The page opens them itself and talks to no server.
@@ -112,21 +116,61 @@ never mirror the shapes around them. A part of a file that cannot be shown is na
 files of 3ds Max, Maya, Cinema 4D, SketchUp and for IFC, miru3d says how to export a model that it can
 open.
 
-## Use it
+## Use the viewer in a page
 
-You need a Mac with the Xcode command line tools and [mise](https://mise.jdx.dev), which installs
-the rest (Rust, Bun, Node, Binaryen) in its usual places, where your other projects find them too.
+The viewer works without the app, as the package [`miru3d`](https://www.npmjs.com/package/miru3d) on npm:
 
 ```sh
+npm install miru3d
+```
+
+```js
+import { createViewer } from "miru3d";
+
+const viewer = await createViewer(document.querySelector("canvas"));
+const info = await viewer.load("model.glb");
+console.log(info.triangles, viewer.animations);
+```
+
+The model turns with the mouse, touch and keys. The rest is in the [docs](https://kmk2t.github.io/miru3d/docs/), and in
+[examples](https://kmk2t.github.io/miru3d/examples/) that run with their code next to them:
+
+- [Getting started](https://kmk2t.github.io/miru3d/docs/), and a smaller viewer for GLB alone
+- [Open files](https://kmk2t.github.io/miru3d/docs/open-files.html): dropped or chosen ones, those that are missing, and limits
+- [Formats](https://kmk2t.github.io/miru3d/docs/formats.html) other than glTF, and their importers
+- [Light and shadows](https://kmk2t.github.io/miru3d/docs/light-and-shadows.html), a room or a photo to mirror, and tone mapping
+- [Camera and controls](https://kmk2t.github.io/miru3d/docs/camera-and-controls.html): the first view, limits and keys
+- [Animation](https://kmk2t.github.io/miru3d/docs/animation.html) with buttons of your own
+- [Edit and save](https://kmk2t.github.io/miru3d/docs/edit.html) a model as a GLB
+- [Errors](https://kmk2t.github.io/miru3d/docs/errors.html) and their codes
+- [CSP and Electron](https://kmk2t.github.io/miru3d/docs/csp-and-electron.html), and the licenses to ship
+- The reference: [`miru3d`](https://kmk2t.github.io/miru3d/docs/reference/miru3d.html), [`miru3d/edit`](https://kmk2t.github.io/miru3d/docs/reference/edit.html),
+  [`miru3d/glb`](https://kmk2t.github.io/miru3d/docs/reference/glb.html) and [`miru3d/importers`](https://kmk2t.github.io/miru3d/docs/reference/importers.html)
+
+The guides are in [`demo/docs`](demo/docs) too.
+
+[CHANGELOG.md](CHANGELOG.md) has what changed in each version.
+
+## The app for the Mac and the browser
+
+To look at a file without installing anything, open [miru3d in your browser](https://kmk2t.github.io/miru3d/)
+and drop the file on the page.
+
+The app has the panel with the numbers of a model, and [editing](#edit-a-model). There is no download
+of it: you build it from the source. You need a Mac with the Xcode command line tools and
+[mise](https://mise.jdx.dev), which installs the rest (Rust, Bun, Node, Binaryen) in its usual places,
+where your other projects find them too.
+
+```sh
+git clone https://github.com/kmk2t/miru3d.git
+cd miru3d
 mise install
 mise exec -- bun install
 mise exec -- bun run app      # builds target/miru3d.app
-mise exec -- bun run models   # makes a few models in .artifacts/models
-
-open -a "$PWD/target/miru3d.app" .artifacts/models/crate/crate.obj
+open target/miru3d.app
 ```
 
-You can also drop files or a folder on the window, press ⌘O, or use "Open With" in the Finder.
+Drop files or a folder on the window, press ⌘O, or use "Open With" in the Finder.
 miru3d does not make itself the default app for any file type; macOS picks it on its own only for a
 type that no other app opens, such as VRM. The app is about 7 MB, and is signed only for the
 machine it was built on.
@@ -134,11 +178,14 @@ machine it was built on.
 When you export over the open file, the Mac app shows the new version and keeps the view, the
 animation and the time.
 
-For the browser, run `mise exec -- bun run wasm` once and then `mise exec -- bun run dev`. A
+The same app runs in a browser: in the folder of the source, run `mise exec -- bun run wasm` once and then
+`mise exec -- bun run dev`. A
 `.gltf` or an OBJ often needs other files: drop them together, or drop the folder. When something
 is missing, miru3d shows what it can, names the files, and you can add them later. A file that is not
 where the model says is found by its name, and the panel says so. Without a model
 at hand, "Try a sample" on the first screen opens a small chair that comes with the page.
+
+The app can read only the opened model and files in the folder of that model or below it.
 
 | To do this           | Mouse                      | Touch       | Keys on the model |
 | -------------------- | -------------------------- | ----------- | ----------------- |
@@ -185,45 +232,16 @@ What a save keeps:
 - A GLB is in meters. For a format without a unit, such as STL, miru3d asks once what its numbers
   are.
 
-## Use the viewer in a page
-
-The viewer works without the app, as the package [`miru3d`](https://www.npmjs.com/package/miru3d) on npm:
-
-```sh
-npm install miru3d
-```
-
-```js
-import { createViewer } from "miru3d";
-
-const viewer = await createViewer(document.querySelector("canvas"));
-const info = await viewer.load("model.glb");
-console.log(info.triangles, viewer.animations);
-```
-
-The model turns with the mouse, touch and keys. The rest is in the [docs](https://kmk2t.github.io/miru3d/docs/), and in
-[examples](https://kmk2t.github.io/miru3d/examples/) that run with their code next to them:
-
-- [Getting started](https://kmk2t.github.io/miru3d/docs/), and a smaller viewer for GLB alone
-- [Open files](https://kmk2t.github.io/miru3d/docs/open-files.html): dropped or chosen ones, those that are missing, and limits
-- [Formats](https://kmk2t.github.io/miru3d/docs/formats.html) other than glTF, and their importers
-- [Light and shadows](https://kmk2t.github.io/miru3d/docs/light-and-shadows.html), a room or a photo to mirror, and tone mapping
-- [Camera and controls](https://kmk2t.github.io/miru3d/docs/camera-and-controls.html): the first view, limits and keys
-- [Animation](https://kmk2t.github.io/miru3d/docs/animation.html) with buttons of your own
-- [Edit and save](https://kmk2t.github.io/miru3d/docs/edit.html) a model as a GLB
-- [Errors](https://kmk2t.github.io/miru3d/docs/errors.html) and their codes
-- [CSP and Electron](https://kmk2t.github.io/miru3d/docs/csp-and-electron.html), and the licenses to ship
-- The reference: [`miru3d`](https://kmk2t.github.io/miru3d/docs/reference/miru3d.html), [`miru3d/edit`](https://kmk2t.github.io/miru3d/docs/reference/edit.html),
-  [`miru3d/glb`](https://kmk2t.github.io/miru3d/docs/reference/glb.html) and [`miru3d/importers`](https://kmk2t.github.io/miru3d/docs/reference/importers.html)
-
-The guides are in [`demo/docs`](demo/docs) too.
-
-[CHANGELOG.md](CHANGELOG.md) has what changed in each version.
-
 ## Use it from Rust
 
-The crates are not on crates.io yet. Every crate in `importers` turns its formats into a GLB, with
-no browser and no window:
+Every crate in [`importers`](importers) turns its formats into a GLB, with no browser and no window.
+The crates are not on crates.io, so take them from this repository, such as the one for OBJ, STL and
+PLY:
+
+```toml
+[dependencies]
+miru3d-import-mesh = { git = "https://github.com/kmk2t/miru3d" }
+```
 
 ```rust
 use miru3d_import_mesh::{Code, convert_file};
@@ -240,11 +258,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 `convert_file` reads the model and the files that it names, such as the MTL of an OBJ, and only
-below the folder of the model. The model itself may be a link to anywhere, and a pipe or a device
-is not read. `convert_with(name, read)` does the same with files from anywhere
-else: it calls `read` for every name. `Converted` also says the format, whether the numbers have a
-unit, and what of the file is not in the GLB. Built for anything but `wasm32`, the importers do not
-depend on `wasm-bindgen`.
+below the folder of the model.
 
 ### Files from others
 
@@ -259,9 +273,8 @@ limits.files = 20;
 let done = convert_file_within("upload-1/crate.obj", &limits)?;
 ```
 
-What goes over a limit fails as `Code::TooLarge`, before the memory is taken.
-`convert_within(name, &limits, open)` is `convert_with` with limits: `open` gives a `File` or anything
-else that is `Read`. The limits are not all that is needed:
+What goes over a limit fails as `Code::TooLarge`, before the memory is taken. The limits are not all
+that is needed:
 
 - Give every upload a folder of its own, and do not change it meanwhile. A model can read all that is
   in its folder and below. With `Limits::untrusted()` the model itself may not be a link out of it
@@ -277,75 +290,6 @@ else that is `Read`. The limits are not all that is needed:
 `miru3d-core` reads glTF and draws it with [glow](https://crates.io/crates/glow): `gltf::Loader`
 makes a `Scene` of the files, and `Viewer` draws it. Its `Error` has one of `miru3d_core::codes` as
 `code`. `crates/web` shows how they are used in a browser.
-
-## What is where
-
-| Folder                                                              | What it is                                                                        |
-| ------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `crates/core`                                                       | Reads glTF and draws it. Knows nothing about the browser or the Mac               |
-| `crates/web`                                                        | The boundary between `core` and JavaScript                                        |
-| `crates/draco`                                                      | The Draco decoder, a WebAssembly module of its own                                |
-| `packages/viewer`                                                   | The viewer for a canvas: input, files, images, a lost GPU context                 |
-| `packages/app`                                                      | The page, the same one in the browser and in the Mac app                          |
-| `apps/desktop`                                                      | The Mac app: a window with a `WKWebView`. Runs Blender for BLEND files            |
-| `crates/glb-writer`                                                 | Writes GLB, and has what all importers share                                      |
-| `importers/mesh`                                                    | Turns OBJ, STL and PLY into GLB                                                   |
-| `importers/splat`                                                   | Turns PLY with splats, SPLAT and SPZ into GLB                                     |
-| `importers/fbx`                                                     | Turns FBX into GLB, with [ufbx](https://github.com/ufbx/ufbx)                     |
-| `importers/usd`, `dae` and `3mf`                                    | Turn USD, DAE and 3MF into GLB, with [baozi](https://crates.io/crates/baozi-core) |
-| `crates/uri`                                                        | Reads the two kinds of URI in models                                              |
-| `crates/meshopt`                                                    | Unpacks meshopt, for `core`                                                       |
-| `crates/memory`                                                     | How the WebAssembly modules take memory                                           |
-| `crates/scene-writer`                                               | What those three share: a scene of baozi becomes a GLB                            |
-| `crates/packed-text`                                                | Reads text that may be packed, and XML                                            |
-| `crates/splats`                                                     | Packs splats for the GPU, for `core` and for `importers/splat`                    |
-| `importers/bvh`                                                     | Turns BVH into GLB                                                                |
-| `importers/vox`, `3ds`, `mmd`, `points`, `off`, `amf`, `x3d`, `abc` | Turn VOX, 3DS, PMX, PMD, PCD, XYZ, OFF, AMF, VRML, X3D and Alembic into GLB       |
-| `demo`                                                              | The site: the first page, the examples and the docs. It uses miru3d from npm      |
-| `fixtures`                                                          | Small models for the tests, made by scripts in `scripts`                          |
-
-The Mac app gives the page its files through its own URL scheme. The page can read only the opened
-model and files in the folder of that model or below it.
-
-## Work on it
-
-`mise exec -- bun run check` runs lint, types, tests, licenses, the build, and the tests in Chromium
-and WebKit. For those, run `mise exec -- bunx playwright install chromium webkit` once. It builds
-the WASM with few optimizations, which takes less time. `mise exec -- bun run check:size`
-builds it as it is shipped, and checks how much a visitor loads.
-
-`mise exec -- bun run bench` measures how long it takes to open files and to draw a frame, and the
-memory, next to a page that does the same with three.js. [bench](bench/README.md) has the numbers of
-now and how they are measured.
-
-`mise exec -- bun run package` makes the package for npm, a `.tgz` in `.artifacts`, and tries it in an
-empty project outside of this folder: the types, and a page that Vite builds. `npm install <file>` adds
-it to a project of yours. `package:light` does it with the WASM that is there already, for the tests
-only.
-
-The version in `packages/viewer/package.json` stays 0.0.0: that of a release is its tag. The workflow
-`release.yml` runs all the tests, makes the next tag, and starts `publish.yml`, which puts the package on
-npm and makes the GitHub Release. A change that users notice gets a line under `## Unreleased` in
-`CHANGELOG.md`. The Release shows what is there, so after it, change that heading to the version, such as
-`## [0.0.1]`, and put a new `## Unreleased` above it.
-
-To add a format, make a crate in `importers` with two functions, and export them with `importer!`:
-`deps` names the other files that a file needs, and `convert` turns them into a GLB. Then name it in
-`scripts/importers.mjs`, `packages/viewer/src/importers` (with `all.ts`) and
-`packages/viewer/src/format.ts`. `FORMATS` in `packages/app/src/text.ts`, `is_model` in
-`apps/desktop/src/server.rs` and `apps/desktop/Info.plist` have the names of the files.
-
-`fixtures/tube.*` is the same model in every format. `scripts/make-tube.py` makes it with Blender,
-and `scripts/make-more-tubes.py` writes the formats that Blender does not.
-`scripts/make-bracket.py` makes `fixtures/bracket.glb`, `scripts/make-vox.py` makes
-`fixtures/house.vox`, and `scripts/splats.mjs` writes `fixtures/splats*`.
-
-Dependencies may only have the licenses listed in `license-allowlist.json`. The check covers npm
-packages and crates, and fails for anything else. After a change of the dependencies, run
-`mise exec -- bun run notices`.
-
-To check the real app from a script, build it with `node scripts/build-app.mjs --probe`. See
-`apps/desktop/src/probe.rs`.
 
 ## Issues and security
 
