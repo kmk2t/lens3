@@ -58,7 +58,7 @@ function firstLanguage(): Language {
 let language = firstLanguage();
 let text: Words = words[language];
 
-const look: Look = { light: "day", shadows: true, tone: true, exposure: 1 };
+const look: Look = { light: "studio", shadows: true, tone: true, exposure: 1 };
 let viewer: Viewer | undefined;
 let open: { name: string; sample?: Sample; files?: ModelFiles; known?: boolean } = {
   ...SAMPLES.dinos,
