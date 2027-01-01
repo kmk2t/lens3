@@ -213,10 +213,14 @@ What a save keeps:
 
 ## Use the viewer in a page
 
-The viewer works without the app, as the package `lens3`. It is not on npm yet: the first version is
-being prepared. Until then, `mise exec -- bun run package` makes the package, a `.tgz` in `.artifacts`
-that `npm install <file>` adds to a project. It has everything except the CAD formats, which would make
-it about 50 times as large. [CHANGELOG.md](CHANGELOG.md) has what changed in each version.
+The viewer works without the app, as the package [`lens3`](https://www.npmjs.com/package/lens3) on npm:
+
+```sh
+npm install lens3
+```
+
+It has everything except the CAD formats, which would make it about 50 times as large.
+[CHANGELOG.md](CHANGELOG.md) has what changed in each version.
 
 ```js
 import { createViewer } from "lens3";
