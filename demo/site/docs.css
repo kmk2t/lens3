@@ -97,9 +97,6 @@ article {
   }
   & .code {
     margin-block: 1rem;
-    & pre {
-      font-size: 0.875rem;
-    }
   }
   & .scroll {
     margin-block: 1rem;

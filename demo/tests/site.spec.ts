@@ -52,6 +52,22 @@ for (const [part, language] of [
     }
   });
 
+test("code has one size on all pages, which a phone does not change", async ({
+  page,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ["./", "./docs/", "./examples/hello/"]) {
+    await page.goto(path);
+    const sizes = await page
+      .locator("pre code")
+      .evaluateAll((all) => [...new Set(all.map((code) => getComputedStyle(code).fontSize))]);
+    expect(sizes, path).toEqual(["14px"]);
+    // Safari only knows it on a phone.
+    if (browserName === "chromium") await expect(html(page)).toHaveCSS("text-size-adjust", "100%");
+  }
+});
+
 test("the way back shows what was chosen on another page", async ({ page }) => {
   await page.goto("./examples/");
   await menuButton(page).click();
