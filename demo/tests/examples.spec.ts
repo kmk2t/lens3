@@ -244,6 +244,15 @@ test("every example has a test", () => {
   expect([...tested].map(([, name]) => name)).toEqual(EXAMPLES.map(({ name }) => name));
 });
 
+test("the list takes choices that follow each other at once", async ({ page }) => {
+  await page.goto("./examples/");
+  await page.locator("#filters input").evaluateAll((all) => {
+    for (const radio of all.slice(1)) (radio as HTMLInputElement).click();
+  });
+  const last = EXAMPLES.filter((example) => example.from === FROM.at(-1)).length;
+  await expect(page.locator("#cards > li").filter({ visible: true })).toHaveCount(last);
+});
+
 test("the list shows the examples of one entry, with the keyboard too", async ({ page }) => {
   await page.goto("./examples/");
   const cards = page.locator("#cards > li");
