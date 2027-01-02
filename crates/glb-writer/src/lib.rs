@@ -6,6 +6,8 @@ mod corners;
 mod import;
 mod limits;
 pub mod poly;
+pub mod same;
+pub mod words;
 pub use bytes::Bytes;
 pub use corners::{Corner, Corners, cross, smooth, unit};
 pub use import::*;
@@ -13,6 +15,11 @@ pub use limits::*;
 #[doc(hidden)]
 pub use miru3d_memory as memory;
 use miru3d_splats::{EXTENSION, Splats, WIDTH};
+
+/// How much a loop over a large model should do in one call. Browsers run WASM in a slow form at first,
+/// and only go over to the fast one when a function is called again: in one long call it would stay
+/// slow.
+pub const STEP: usize = 4096;
 
 /// An image on a surface
 #[derive(Clone, Debug, PartialEq)]
@@ -298,16 +305,17 @@ impl Glb {
 
     /// A mesh of splats. Its extension in `KHR_gaussian_splatting` is only for the viewer.
     pub fn splats(&mut self, name: &str, splats: Splats) -> usize {
-        let places: Vec<[f32; 3]> = splats.places().collect();
-        let range = bounds::<3>(places.as_flattened());
-        let (count, degree) = (places.len(), splats.degree);
-        drop(places);
-        let bytes = |v: Vec<u32>| -> Vec<u8> { v.iter().flat_map(|v| v.to_le_bytes()).collect() };
-        let data = self.strided(&bytes(splats.data), WIDTH * 4);
+        let (mut min, mut max) = ([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]);
+        for some in splats.data.chunks(STEP * WIDTH) {
+            reach(&places(some), &mut min, &mut max);
+        }
+        let range = range(&min, &max);
+        let (count, degree) = (splats.len(), splats.degree);
+        let data = self.strided(&splats.data, WIDTH * 4);
         let position = self.accessor(data, FLOAT, count, "VEC3", &range);
         let shine = match degree {
             0 => String::new(),
-            _ => format!(r#","shine":{}"#, self.view(&bytes(splats.shine))),
+            _ => format!(r#","shine":{}"#, self.pack(&splats.shine)),
         };
         let space = if splats.linear {
             "lin_rec709_display"
@@ -408,16 +416,18 @@ impl Glb {
         .into_bytes();
         json.resize(json.len().next_multiple_of(4), b' ');
         let total = 12 + 8 + json.len() + 8 + self.bin.len();
-        let mut out = Vec::with_capacity(total);
-        out.extend(b"glTF");
-        out.extend(2u32.to_le_bytes());
-        out.extend((total as u32).to_le_bytes());
-        out.extend((json.len() as u32).to_le_bytes());
-        out.extend(b"JSON");
-        out.extend(json);
-        out.extend((self.bin.len() as u32).to_le_bytes());
-        out.extend(b"BIN\0");
-        out.extend(self.bin);
+        let mut head = Vec::with_capacity(total - self.bin.len());
+        head.extend(b"glTF");
+        head.extend(2u32.to_le_bytes());
+        head.extend((total as u32).to_le_bytes());
+        head.extend((json.len() as u32).to_le_bytes());
+        head.extend(b"JSON");
+        head.extend(json);
+        head.extend((self.bin.len() as u32).to_le_bytes());
+        head.extend(b"BIN\0");
+        // Moved up in its own memory: a second one would take far longer, and twice the room.
+        let mut out = self.bin;
+        out.splice(0..0, head);
         out
     }
 
@@ -442,6 +452,12 @@ impl Glb {
 
     fn primitive(&mut self, p: &Primitive) -> String {
         let count = p.positions.len() / 3;
+        let uvs: usize = p.uvs.iter().map(Vec::len).sum();
+        let floats = p.positions.len() + p.normals.len() + uvs + p.weights.len();
+        let shorts = p.colors.len() + p.joints.len();
+        // Without this, it grows step by step and is moved each time.
+        self.bin
+            .reserve((floats + p.indices.len()) * 4 + shorts * 2 + 4096);
         let i = self.floats(p.positions, "VEC3", 3, &bounds::<3>(p.positions));
         let mut attributes = format!(r#""POSITION":{i}"#);
         if p.normals.len() == count * 3 {
@@ -480,8 +496,7 @@ impl Glb {
             out += &format!(r#","targets":[{}]"#, targets.join(","));
         }
         if !p.indices.is_empty() {
-            let bytes: Vec<u8> = p.indices.iter().flat_map(|i| i.to_le_bytes()).collect();
-            let view = self.view(&bytes);
+            let view = self.pack(p.indices);
             let i = self.accessor(view, U32, p.indices.len(), "SCALAR", "");
             out += &format!(r#","indices":{i}"#);
         }
@@ -503,19 +518,26 @@ impl Glb {
         } else {
             &[]
         };
-        let start = self.bin.len();
-        self.bin.extend(bytes);
-        self.bin.resize(self.bin.len().next_multiple_of(4), 0);
+        let (start, len) = (self.bin.len(), bytes.len());
+        self.bin.extend_from_slice(bytes);
+        self.bin.resize((start + len).next_multiple_of(4), 0);
         self.views.push(format!(
-            r#"{{"buffer":0,"byteOffset":{start},"byteLength":{}}}"#,
-            bytes.len()
+            r#"{{"buffer":0,"byteOffset":{start},"byteLength":{len}}}"#
         ));
         self.views.len() - 1
     }
 
+    fn pack<T: Plain>(&mut self, values: &[T]) -> usize {
+        const { assert!(cfg!(target_endian = "little")) };
+        // SAFETY: a `Plain` number has no padding, so it can be read as bytes.
+        self.view(unsafe {
+            std::slice::from_raw_parts(values.as_ptr().cast(), size_of_val(values))
+        })
+    }
+
     /// A view whose elements are `stride` bytes apart
-    fn strided(&mut self, bytes: &[u8], stride: usize) -> usize {
-        let i = self.view(bytes);
+    fn strided(&mut self, values: &[u32], stride: usize) -> usize {
+        let i = self.pack(values);
         self.views[i].pop();
         self.views[i] += &format!(r#","byteStride":{stride}}}"#);
         i
@@ -523,17 +545,17 @@ impl Glb {
 
     /// Numbers that are not finite become 0, because one of them could hide the whole model.
     fn floats(&mut self, values: &[f32], kind: &str, parts: usize, extra: &str) -> usize {
-        let bytes: Vec<u8> = values
-            .iter()
-            .flat_map(|v| if v.is_finite() { *v } else { 0.0 }.to_le_bytes())
-            .collect();
-        let view = self.view(&bytes);
+        let view = if values.chunks(STEP).all(all_finite) {
+            self.pack(values)
+        } else {
+            let finite = |v: &f32| if v.is_finite() { *v } else { 0.0 };
+            self.pack(&values.iter().map(finite).collect::<Vec<_>>())
+        };
         self.accessor(view, FLOAT, values.len() / parts, kind, extra)
     }
 
     fn shorts(&mut self, values: &[u16], extra: &str) -> usize {
-        let bytes: Vec<u8> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
-        let view = self.view(&bytes);
+        let view = self.pack(values);
         self.accessor(view, U16, values.len() / 4, "VEC4", extra)
     }
 
@@ -550,6 +572,23 @@ impl Glb {
         ));
         self.accessors.len() - 1
     }
+}
+
+/// What goes into the file as it is in memory
+trait Plain: Copy {}
+impl Plain for f32 {}
+impl Plain for u32 {}
+impl Plain for u16 {}
+
+/// Times 0, a number that is not finite is NaN, and so is every sum with it.
+#[inline(never)]
+fn all_finite(values: &[f32]) -> bool {
+    let (rows, rest) = values.as_chunks::<4>();
+    let mut none = [0.0; 4];
+    for row in rows {
+        none = [0, 1, 2, 3].map(|k| none[k] + row[k] * 0.0);
+    }
+    none == [0.0; 4] && rest.iter().all(|v| v.is_finite())
 }
 
 fn node_json(n: &Node) -> String {
@@ -585,13 +624,33 @@ fn same(list: &mut Vec<String>, item: String) -> usize {
 
 fn bounds<const N: usize>(values: &[f32]) -> String {
     let (mut min, mut max) = ([f32::INFINITY; N], [f32::NEG_INFINITY; N]);
-    for v in values.as_chunks::<N>().0 {
+    for some in values.as_chunks::<N>().0.chunks(STEP) {
+        reach(some, &mut min, &mut max);
+    }
+    range(&min, &max)
+}
+
+fn range(min: &[f32], max: &[f32]) -> String {
+    format!(r#","min":[{}],"max":[{}]"#, numbers(min), numbers(max))
+}
+
+#[inline(never)]
+fn places(splats: &[u32]) -> Vec<[f32; 3]> {
+    let all = splats.as_chunks::<WIDTH>().0.iter();
+    all.map(|s| [s[0], s[1], s[2]].map(f32::from_bits))
+        .collect()
+}
+
+#[inline(never)]
+fn reach<const N: usize>(values: &[[f32; N]], min: &mut [f32; N], max: &mut [f32; N]) {
+    let (mut low, mut high) = (*min, *max);
+    for v in values {
         for k in 0..N {
-            min[k] = min[k].min(v[k]);
-            max[k] = max[k].max(v[k]);
+            low[k] = if v[k] < low[k] { v[k] } else { low[k] };
+            high[k] = if v[k] > high[k] { v[k] } else { high[k] };
         }
     }
-    format!(r#","min":[{}],"max":[{}]"#, numbers(&min), numbers(&max))
+    (*min, *max) = (low, high);
 }
 
 fn list(values: &[usize]) -> String {

@@ -31,6 +31,8 @@ pub const GLASS_MAP: u32 = 1 << 21;
 pub const THICK_MAP: u32 = 1 << 22;
 /// Another index of refraction than 1.5
 pub const IOR: u32 = 1 << 23;
+/// Many parts in one call. Each has a matrix among those of the joints.
+pub const PART: u32 = 1 << 24;
 
 /// The joint matrices are in a texture of this width, 4 texels each.
 pub const JOINTS_WIDTH: usize = 1024;
@@ -45,7 +47,7 @@ pub const BEHIND_UNIT: u32 = 16;
 /// So many suns can shine at once.
 pub const MAX_SUNS: usize = 4;
 
-pub const FLAGS: [(u32, &str); 24] = [
+pub const FLAGS: [(u32, &str); 25] = [
     (MAP, "MAP"),
     (MR_MAP, "MR_MAP"),
     (NORMAL_MAP, "NORMAL_MAP"),
@@ -70,6 +72,7 @@ pub const FLAGS: [(u32, &str); 24] = [
     (GLASS_MAP, "GLASS_MAP"),
     (THICK_MAP, "THICK_MAP"),
     (IOR, "IOR"),
+    (PART, "PART"),
 ];
 
 pub const HEADER: &str = "#version 300 es\nprecision highp float;\n";
@@ -82,14 +85,14 @@ layout(location=3) in vec4 aColor;
 layout(location=4) in vec4 aJoints;
 layout(location=5) in vec4 aWeights;
 layout(location=6) in vec2 aUv1;
-uniform mat4 uModelView, uProj;
+uniform mat4 uModelView, uProj, uPlace;
 uniform sampler2D uJoints;
 uniform int uFirstJoint;
 out vec3 vView;
 out vec3 vNormal;
 out vec2 vUv, vUv1;
 out vec4 vColor;
-#ifdef SKIN
+#if defined(SKIN) || defined(PART)
 mat4 joint(float i) {
   int at = (uFirstJoint + int(i)) * 4;
   ivec2 p = ivec2(at % 1024, at / 1024);
@@ -98,17 +101,21 @@ mat4 joint(float i) {
 }
 #endif
 void main() {
-  vec4 p = vec4(aPos, 1.0);
-  vec3 n = aNormal;
-#ifdef SKIN
+  // All shapes without bones get their place in the same way, whether they are drawn together or not.
+  // Otherwise two surfaces in the same place would come out as not quite the same.
+#if defined(PART)
+  mat4 m = joint(aJoints.x);
+#elif defined(SKIN)
   mat4 m = joint(aJoints.x) * aWeights.x + joint(aJoints.y) * aWeights.y
     + joint(aJoints.z) * aWeights.z + joint(aJoints.w) * aWeights.w;
-  p = m * p;
+#else
+  mat4 m = uPlace;
+#endif
+  vec4 p = m * vec4(aPos, 1.0);
   // The cofactors turn normals the right way also when a joint is scaled unevenly.
   mat3 r = mat3(m);
   mat3 c = mat3(cross(r[1], r[2]), cross(r[2], r[0]), cross(r[0], r[1]));
-  n = c * n * (dot(r[0], c[0]) < 0.0 ? -1.0 : 1.0);
-#endif
+  vec3 n = c * aNormal * (dot(r[0], c[0]) < 0.0 ? -1.0 : 1.0);
   p = uModelView * p;
   vView = -p.xyz;
   mat3 v = mat3(uModelView);

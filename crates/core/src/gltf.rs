@@ -3,6 +3,7 @@
 //! It goes in steps, because the page has to fetch other files in between:
 //! `Loader::new` → `needs` and `provide` → `draco` and `provide_draco` → `finish`.
 
+use crate::array::{Array, STEP, Word, bytes};
 use crate::error::*;
 use crate::json::Json;
 use crate::scene::*;
@@ -11,6 +12,7 @@ use glam::{Mat4, Quat, Vec3};
 use miru3d_splats::{self as splats, Splat, Splats};
 use std::cell::Cell;
 use std::ops::Range;
+use std::rc::Rc;
 
 /// What one model may take in memory, in bytes. A page has 4 GB, and the GPU needs its share.
 const MAX_BYTES: usize = 1 << 30;
@@ -47,7 +49,7 @@ const MESHOPT: [&str; 2] = ["KHR_meshopt_compression", "EXT_meshopt_compression"
 enum Buffer {
     /// The binary chunk of the GLB
     Chunk(Range<usize>),
-    Own(Vec<u8>),
+    Own(Rc<Vec<u8>>),
     /// Another file, which has not been given
     File(String),
     /// Only a placeholder, for readers that do not know meshopt
@@ -63,20 +65,20 @@ pub struct DracoJob {
 }
 
 struct DracoMesh {
-    indices: Vec<u32>,
+    indices: Rc<Vec<u32>>,
     points: usize,
     /// The attributes one after another, in the order of `DracoJob::attributes`
-    values: Vec<f32>,
+    values: Rc<Vec<f32>>,
 }
 
 /// Reads one glTF file, in the steps that the [module](self) describes
 pub struct Loader {
-    file: Vec<u8>,
+    file: Rc<Vec<u8>>,
     glb: bool,
     root: Json,
     buffers: Vec<Buffer>,
     /// The bufferViews that were compressed with meshopt
-    unpacked: Vec<Option<Vec<u8>>>,
+    unpacked: Vec<Option<Rc<Vec<u8>>>>,
     draco: Vec<DracoJob>,
     /// Bytes that are kept in memory so far
     used: Cell<usize>,
@@ -134,16 +136,13 @@ impl Loader {
         } else {
             (0..file.len(), None)
         };
-        let text = match std::str::from_utf8(&file[json]) {
-            Ok(t) => t.trim_start_matches('\u{feff}'),
-            Err(_) if glb => return fail(BROKEN, "the JSON is not UTF-8"),
-            Err(_) => return fail(FORMAT, "this is not glTF"),
-        };
-        if !glb && !text.trim_start().starts_with('{') {
+        let text = &file[json];
+        let text = text.strip_prefix(b"\xef\xbb\xbf").unwrap_or(text);
+        if !glb && !text.trim_ascii_start().starts_with(b"{") {
             return fail(FORMAT, "this is not glTF");
         }
         let Some(root) = Json::parse(text) else {
-            let cut = !glb && !text.trim_end().ends_with('}');
+            let cut = !glb && !text.trim_ascii_end().ends_with(b"}");
             return fail(
                 if cut { TRUNCATED } else { BROKEN },
                 "the JSON cannot be parsed",
@@ -161,7 +160,7 @@ impl Loader {
         for b in root.get("buffers").items() {
             let at = b.get("uri").str();
             buffers.push(if at.starts_with("data:") {
-                Buffer::Own(uri::data(at).ok_or("a data URI is broken")?.1)
+                Buffer::Own(Rc::new(uri::data(at).ok_or("a data URI is broken")?.1))
             } else if !at.is_empty() {
                 Buffer::File(uri::file(at))
             } else {
@@ -192,7 +191,7 @@ impl Loader {
         }
         Ok(Loader {
             unpacked: vec![],
-            file,
+            file: Rc::new(file),
             glb,
             root,
             buffers,
@@ -227,7 +226,7 @@ impl Loader {
             .iter_mut()
             .find(|b| matches!(b, Buffer::File(n) if n == name))
         {
-            *b = Buffer::Own(bytes);
+            *b = Buffer::Own(Rc::new(bytes));
         }
     }
 
@@ -275,9 +274,9 @@ impl Loader {
         let size = |m: &DracoMesh| (m.indices.len() + m.values.len()) * 4;
         self.decoded -= job.decoded.take().as_ref().map_or(0, size);
         let mesh = DracoMesh {
-            indices,
+            indices: Rc::new(indices),
             points,
-            values,
+            values: Rc::new(values),
         };
         // Many jobs can name the same few bytes.
         let all = self.decoded.saturating_add(size(&mesh));
@@ -421,6 +420,25 @@ impl Loader {
         Ok((self.buffer(v)?, stride))
     }
 
+    /// The file that `view` gives a part of
+    fn whole(&self, i: usize) -> Option<&Rc<Vec<u8>>> {
+        if let Some(Some(data)) = self.unpacked.get(i) {
+            return Some(data);
+        }
+        let v = self.root.get("bufferViews").at(i);
+        match self.buffers.get(v.get("buffer").index()?)? {
+            Buffer::Chunk(_) => Some(&self.file),
+            Buffer::Own(data) => Some(data),
+            _ => None,
+        }
+    }
+
+    /// Numbers of 4 bytes, without a copy if that is possible
+    fn words<T: Word>(&self, a: &Json, bytes: &[u8]) -> Array<T> {
+        let whole = a.get("bufferView").index().and_then(|v| self.whole(v));
+        whole.map_or_else(Array::default, |w| Array::part(w, bytes))
+    }
+
     fn unpack(&mut self) -> Res<()> {
         let mut all = vec![];
         for v in self.root.get("bufferViews").items() {
@@ -436,7 +454,7 @@ impl Loader {
                 Ok(data) => {
                     let (mode, filter) = (e.get("mode").str(), e.get("filter").str());
                     let data = meshopt::decode(data, count, stride, mode, filter);
-                    Some(data.ok_or("the meshopt data is broken")?)
+                    Some(Rc::new(data.ok_or("the meshopt data is broken")?))
                 }
                 Err(e) if e.code == MISSING => None,
                 Err(e) => return Err(e),
@@ -553,8 +571,8 @@ impl Loader {
                 };
                 let data = self.view(view)?.0;
                 self.spend(data.len())?;
-                let all = data.as_chunks().0.iter();
-                Ok(all.map(|b| u32::from_le_bytes(*b)).collect())
+                let whole = self.whole(view);
+                Ok(whole.map_or_else(Vec::new, |w| Array::part(w, data).into_vec()))
             };
             let out = Splats {
                 data: read("data")?,
@@ -685,9 +703,9 @@ impl Loader {
             return fail(BROKEN, "the Draco data was not decoded");
         }
         let accessors = self.root.get("accessors");
-        let read = |name: &str, want: usize, used: Option<&[u32]>| -> Res<Vec<f32>> {
+        let read = |name: &str, want: usize, used: Option<&[u32]>| -> Res<Array<f32>> {
             let Some(at) = p.get("attributes").get(name).index() else {
-                return Ok(vec![]);
+                return Ok(Array::default());
             };
             if let Some(job) = job
                 && let Some(d) = &job.decoded
@@ -699,7 +717,12 @@ impl Loader {
                         let values = d.values.get(start..start.saturating_add(len));
                         let values = values.ok_or("the Draco data is broken")?;
                         self.ask(d.points.saturating_mul(want * 4))?;
-                        return Ok(widen(values, *parts, want, scale(accessors.at(at))));
+                        let max = scale(accessors.at(at));
+                        if *parts == want && max == 1.0 {
+                            let all = Array::shared(&d.values, start..start + len);
+                            return Ok(all.unwrap_or_default());
+                        }
+                        return Ok(widen(values, *parts, want, max).into());
                     }
                     start = start.saturating_add(len);
                 }
@@ -709,7 +732,7 @@ impl Loader {
         let at = |name: &str| p.get("attributes").get(name).index();
         let some_used = job.is_none() && p.get("indices").index().is_some();
         let (mut positions, count) = match at("POSITION") {
-            Some(a) if some_used => (vec![], self.count(a, 3)?),
+            Some(a) if some_used => (Array::default(), self.count(a, 3)?),
             _ => {
                 let all = read("POSITION", 3, None)?;
                 let count = all.len() / 3;
@@ -719,55 +742,59 @@ impl Loader {
         if count == 0 {
             return Ok(None);
         }
+        let mode = p.get("mode").index().unwrap_or(4);
         let raw = match (
             job.and_then(|j| j.decoded.as_ref()),
             p.get("indices").index(),
         ) {
             (Some(d), _) => {
                 self.ask(d.indices.len() * 4)?;
-                d.indices.clone()
+                Array::shared(&d.indices, 0..d.indices.len()).unwrap_or_default()
             }
             (None, Some(a)) => self.indices(a)?,
+            // The vertices in their order, which needs no list
+            (None, None) if matches!(mode, 0 | 1 | 4) => Array::default(),
             (None, None) => {
                 self.ask(count * 4)?;
-                (0..count as u32).collect()
+                (0..count as u32).collect::<Vec<u32>>().into()
             }
         };
-        if raw.iter().any(|i| *i as usize >= count) {
+        let listed = !raw.is_empty() || job.is_some() || p.get("indices").index().is_some();
+        if !all_below(&raw, count) {
             return fail(BROKEN, "an index is out of the vertices");
         }
-        let mode = p.get("mode").index().unwrap_or(4);
         self.ask(raw.len().saturating_mul(match mode {
             2 | 3 => 8,
             5 | 6 => 12,
             _ => 0,
         }))?;
         let (mode, mut indices) = simple(mode, raw);
-        if indices.is_empty() {
+        let corners = if listed { indices.len() } else { count };
+        if corners <= mode as usize {
             return Ok(None);
         }
         // Some files give every part of a model the vertices of the whole model. To read all of them
         // for each part takes far longer than the rest.
         let mut used = None;
         if some_used {
-            if indices.len() < count {
+            if corners < count {
                 self.ask(renumber_cost(&indices))?;
-                used = Some(renumber(&mut indices));
+                used = Some(renumber(indices.to_mut()));
             }
             positions = read("POSITION", 3, used.as_deref())?;
         }
         let used = used.as_deref();
         let kept = used.map_or(count, <[u32]>::len);
         // Only the shape has to be right. Without the others the model is still worth a look.
-        let some = |name: &str, want: usize| -> Res<Vec<f32>> {
+        let some = |name: &str, want: usize| -> Res<Array<f32>> {
             let all = at(name).map(|a| accessors.at(a).get("count").index());
             if used.is_some() && all != Some(Some(count)) {
-                return Ok(vec![]);
+                return Ok(Array::default());
             }
             match read(name, want, used) {
                 Ok(v) if v.len() == kept * want => Ok(v),
                 Err(e) if e.code == TOO_LARGE => Err(e),
-                _ => Ok(vec![]),
+                _ => Ok(Array::default()),
             }
         };
         let mut g = Geometry {
@@ -780,17 +807,17 @@ impl Loader {
             weights: some("WEIGHTS_0", 4)?,
             positions,
             indices,
-            targets: vec![],
+            ..Geometry::default()
         };
         if g.joints.is_empty() || g.weights.is_empty() {
-            (g.joints, g.weights) = (vec![], vec![]);
+            (g.joints, g.weights) = (Array::default(), Array::default());
         } else {
             strongest(&mut g, &some("JOINTS_1", 4)?, &some("WEIGHTS_1", 4)?);
         }
         for t in p.get("targets").items() {
             let read = |name: &str| match t.get(name).index() {
                 Some(a) => self.floats_of(a, 3, used),
-                None => Ok(vec![]),
+                None => Ok(Array::default()),
             };
             let asked = self.asked.get();
             let (moved, normals) = (read("POSITION")?, read("NORMAL")?);
@@ -905,7 +932,7 @@ impl Loader {
         }
         for (mesh, max) in scene.meshes.iter().zip(least) {
             for p in mesh.primitives.clone().filter(|_| max.is_finite()) {
-                for j in &mut scene.primitives[p].geometry.joints {
+                for j in scene.primitives[p].geometry.joints.to_mut() {
                     if !(0.0..max).contains(j) {
                         *j = 0.0;
                     }
@@ -980,11 +1007,11 @@ impl Loader {
 
     /// `want` numbers for every element. A color without alpha gets 1.
     fn floats(&self, i: usize, want: usize) -> Res<Vec<f32>> {
-        self.floats_of(i, want, None)
+        self.floats_of(i, want, None).map(Array::into_vec)
     }
 
     /// Like `floats`, but only of the elements in `used`. Those that are not there are 0.
-    fn floats_of(&self, i: usize, want: usize, used: Option<&[u32]>) -> Res<Vec<f32>> {
+    fn floats_of(&self, i: usize, want: usize, used: Option<&[u32]>) -> Res<Array<f32>> {
         let a = self.root.get("accessors").at(i);
         let parts = parts(a)?;
         if parts != want && (want, parts) != (4, 3) {
@@ -1005,7 +1032,7 @@ impl Loader {
                         .unwrap_or_default();
                     out.extend((0..want).map(|p| v.get(p).copied().unwrap_or(0.0)));
                 }
-                return Ok(out);
+                return Ok(out.into());
             }
             for at in used {
                 let at = *at as usize;
@@ -1021,13 +1048,13 @@ impl Loader {
                     None => out.extend((0..want).map(|_| 0.0)),
                 }
             }
-            return Ok(out);
+            return Ok(out.into());
         }
         self.ask(count * want * 4)?;
         let mut out = match data {
             // The common layout, copied in one go
             Some((data, stride)) if kind == 5126 && parts == want && stride == want * 4 => {
-                words(&data[..count * stride])
+                self.words(a, &data[..count * stride])
             }
             Some((data, stride)) => {
                 let mut out = Vec::with_capacity(count * want);
@@ -1043,13 +1070,14 @@ impl Loader {
                 if max > 1.0 {
                     out.iter_mut().for_each(|v| *v = v.max(-1.0));
                 }
-                out
+                out.into()
             }
-            None => vec![0.0; count * want],
+            None => vec![0.0; count * want].into(),
         };
         let sparse = a.get("sparse");
         if let Some(n) = sparse.get("count").index() {
             let (at, values) = self.sparse(sparse, n, count, parts, kind)?;
+            let out = out.to_mut();
             for (k, at) in at.into_iter().enumerate() {
                 // Checked before the multiplication, which goes around in 32 bits.
                 let at = Some(at as usize).filter(|at| *at < count);
@@ -1130,7 +1158,7 @@ impl Loader {
         }
     }
 
-    fn indices(&self, i: usize) -> Res<Vec<u32>> {
+    fn indices(&self, i: usize) -> Res<Array<u32>> {
         let a = self.root.get("accessors").at(i);
         let kind = a.get("componentType").index().unwrap_or(0);
         if parts(a)? != 1 || !matches!(kind, 5121 | 5123 | 5125) {
@@ -1138,16 +1166,18 @@ impl Loader {
         }
         let (count, data) = self.elements(a, 1, kind)?;
         self.ask(count * 4)?;
-        let mut out: Vec<u32> = match data {
-            Some((d, 4)) if kind == 5125 => words(&d[..count * 4]),
+        let mut out: Array<u32> = match data {
+            Some((d, 4)) if kind == 5125 => self.words(a, &d[..count * 4]),
             Some((d, stride)) => (d.chunks(stride).take(count))
                 .map(|v| integer(v, 0, kind))
-                .collect(),
-            None => vec![0; count],
+                .collect::<Vec<u32>>()
+                .into(),
+            None => vec![0; count].into(),
         };
         let sparse = a.get("sparse");
         if let Some(n) = sparse.get("count").index() {
             let (at, values) = self.sparse(sparse, n, count, 1, kind)?;
+            let out = out.to_mut();
             for (k, at) in at.into_iter().enumerate() {
                 *out.get_mut(at as usize)
                     .ok_or("a sparse index is out of range")? = integer(values, k, kind);
@@ -1157,18 +1187,29 @@ impl Loader {
     }
 }
 
-/// The bytes as numbers of 4 bytes, copied in one go
-fn words<T: Copy>(bytes: &[u8]) -> Vec<T> {
-    const { assert!(size_of::<T>() == 4 && cfg!(target_endian = "little")) };
-    let mut out = Vec::with_capacity(bytes.len() / 4);
-    // SAFETY: only used with f32 and u32, for which all bits are numbers. There is room for so many
-    // bytes, and they are written before the length says so.
-    unsafe {
-        let to = out.as_mut_ptr() as *mut u8;
-        std::ptr::copy_nonoverlapping(bytes.as_ptr(), to, bytes.len() / 4 * 4);
-        out.set_len(bytes.len() / 4);
+/// Whether all of them are below `count`. Two at a time: one that is too large leaves the highest bit of
+/// its half set, by itself or when it is taken from the last one.
+fn all_below(indices: &[u32], count: usize) -> bool {
+    let Some(last) = count.checked_sub(1).filter(|n| *n < 1 << 31) else {
+        return indices.is_empty();
+    };
+    let last = (last as u64) << 32 | last as u64;
+    indices.chunks(STEP).all(|some| some_below(some, last))
+}
+
+/// `last` is there twice.
+#[inline(never)]
+fn some_below(indices: &[u32], last: u64) -> bool {
+    const TOP: u64 = 0x8000_0000_8000_0000;
+    let (rows, rest) = indices.as_chunks::<8>();
+    let mut over = 0;
+    for row in rows {
+        for pair in bytes(row).as_chunks::<8>().0 {
+            let pair = u64::from_le_bytes(*pair);
+            over |= pair | last.wrapping_sub(pair);
+        }
     }
-    out
+    over & TOP == 0 && rest.iter().all(|i| *i <= last as u32)
 }
 
 fn numbers(j: &Json) -> Vec<f32> {
@@ -1242,7 +1283,7 @@ fn widen(values: &[f32], parts: usize, want: usize, max: f32) -> Vec<f32> {
 }
 
 /// Turns strips, fans and loops into plain triangles and lines.
-fn simple(mode: usize, i: Vec<u32>) -> (Mode, Vec<u32>) {
+fn simple(mode: usize, i: Array<u32>) -> (Mode, Array<u32>) {
     match mode {
         0 => (Mode::Points, i),
         1 => {
@@ -1255,7 +1296,7 @@ fn simple(mode: usize, i: Vec<u32>) -> (Mode, Vec<u32>) {
             if let (2, Some(a), Some(b)) = (mode, i.last(), i.first()) {
                 out.extend([*a, *b]);
             }
-            (Mode::Lines, out)
+            (Mode::Lines, out.into())
         }
         5 => {
             let turn = |(k, t): (usize, &[u32])| match k % 2 {
@@ -1264,13 +1305,15 @@ fn simple(mode: usize, i: Vec<u32>) -> (Mode, Vec<u32>) {
             };
             (
                 Mode::Triangles,
-                i.windows(3).enumerate().flat_map(turn).collect(),
+                (i.windows(3).enumerate().flat_map(turn))
+                    .collect::<Vec<u32>>()
+                    .into(),
             )
         }
         6 => {
             let rest = i.get(1..).unwrap_or(&[]);
             let fan = rest.windows(2).flat_map(|t| [i[0], t[0], t[1]]);
-            (Mode::Triangles, fan.collect())
+            (Mode::Triangles, fan.collect::<Vec<u32>>().into())
         }
         _ => {
             let n = i.len() / 3 * 3;
@@ -1284,8 +1327,9 @@ fn simple(mode: usize, i: Vec<u32>) -> (Mode, Vec<u32>) {
 /// Up to 8 joints per vertex can be in a file. The 4 that pull the most are kept, and made to add up to 1.
 fn strongest(g: &mut Geometry, joints: &[f32], weights: &[f32]) {
     let more = joints.len() == g.joints.len() && weights.len() == g.weights.len();
-    let rows = g.joints.as_chunks_mut::<4>().0.iter_mut();
-    for (i, (j, w)) in rows.zip(g.weights.as_chunks_mut::<4>().0).enumerate() {
+    let rows = g.joints.to_mut().as_chunks_mut::<4>().0.iter_mut();
+    let weights_of = g.weights.to_mut().as_chunks_mut::<4>().0;
+    for (i, (j, w)) in rows.zip(weights_of).enumerate() {
         if more {
             let mut all: Vec<(f32, f32)> = (0..4).map(|k| (w[k], j[k])).collect();
             all.extend((0..4).map(|k| (weights[i * 4 + k], joints[i * 4 + k])));

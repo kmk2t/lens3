@@ -6,7 +6,7 @@ mod tests {
 
     fn cases() -> Json {
         let text = include_str!("../../../fixtures/meshopt.json");
-        Json::parse(text).unwrap()
+        Json::parse(text.as_bytes()).unwrap()
     }
 
     fn bytes(v: &Json) -> Vec<u8> {

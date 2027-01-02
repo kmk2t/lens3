@@ -1,5 +1,7 @@
 //! A small parser, just enough for the JSON of glTF. It is here so as not to ship the `gltf` crate (about 90 KB of gzip).
 
+use crate::array::STEP;
+
 const MAX_DEPTH: u32 = 64;
 
 #[derive(Debug, PartialEq)]
@@ -15,11 +17,8 @@ pub enum Json {
 const NULL: Json = Json::Null;
 
 impl Json {
-    pub fn parse(text: &str) -> Option<Json> {
-        let mut p = Parser {
-            s: text.as_bytes(),
-            i: 0,
-        };
+    pub fn parse(text: &[u8]) -> Option<Json> {
+        let mut p = Parser { s: text, i: 0 };
         let v = p.value(0)?;
         p.space();
         (p.i == p.s.len()).then_some(v)
@@ -208,12 +207,14 @@ impl Parser<'_> {
             return None;
         }
         self.i += 1;
-        let mut out = vec![];
+        let mut out = String::new();
         loop {
+            let n = plain(self.s.get(self.i..)?, &mut out)?;
+            self.i += n;
             let c = *self.s.get(self.i)?;
             self.i += 1;
             match c {
-                b'"' => return String::from_utf8(out).ok(),
+                b'"' => return Some(out),
                 b'\\' => {
                     let e = *self.s.get(self.i)?;
                     self.i += 1;
@@ -237,12 +238,42 @@ impl Parser<'_> {
                         }
                         c => c as char,
                     };
-                    out.extend_from_slice(ch.encode_utf8(&mut [0; 4]).as_bytes());
+                    out.push(ch);
                 }
-                c => out.push(c),
+                _ if n > 0 => self.i -= 1,
+                _ => return None,
             }
         }
     }
+}
+
+/// 1 in each byte
+const ONES: u64 = u64::MAX / 255;
+
+/// Adds what comes before the next `"` or `\\`, up to some thousand bytes, and gives how many. A file
+/// can have all of its data in one string, and a longer loop would stay slow (see `STEP`).
+#[inline(never)]
+fn plain(s: &[u8], out: &mut String) -> Option<usize> {
+    let mut end = s.len().min(STEP);
+    // Not within a letter of several bytes
+    while end < s.len() && end > 0 && s[end] & 0xc0 == 0x80 {
+        end -= 1;
+    }
+    let special = |b: u8| b == b'"' || b == b'\\';
+    let eights = s[..end].as_chunks::<8>().0.iter();
+    // The top bit of a byte is set when it is `b`, or when one below it is.
+    let is = |eight: u64, b: u8| {
+        let same = eight ^ (ONES * u64::from(b));
+        same.wrapping_sub(ONES) & !same & (ONES << 7)
+    };
+    let none = |eight: &&[u8; 8]| {
+        let eight = u64::from_le_bytes(**eight);
+        is(eight, b'"') | is(eight, b'\\') == 0
+    };
+    let start = eights.take_while(none).count() * 8;
+    let end = (s[start..end].iter().position(|b| special(*b))).map_or(end, |i| start + i);
+    out.push_str(std::str::from_utf8(&s[..end]).ok()?);
+    Some(end)
 }
 
 #[cfg(test)]
@@ -251,8 +282,8 @@ mod tests {
 
     #[test]
     fn reads_values() {
-        let j = Json::parse(r#" {"a":[1,-2.5e-1,true,null],"b":{"c":"x\"\u00e9\ud83d\ude00"}} "#)
-            .unwrap();
+        let text = r#" {"a":[1,-2.5e-1,true,null],"b":{"c":"x\"\u00e9\ud83d\ude00"}} "#;
+        let j = Json::parse(text.as_bytes()).unwrap();
         assert_eq!(j.get("a").at(1).num(), Some(-0.25));
         assert_eq!(j.get("b").get("c").str(), "x\"é😀");
         assert!(j.get("none").get("x").is_null());
@@ -269,7 +300,7 @@ mod tests {
             "1e-7",
         ] {
             assert_eq!(
-                Json::parse(s).unwrap().num().unwrap(),
+                Json::parse(s.as_bytes()).unwrap().num().unwrap(),
                 s.parse::<f32>().unwrap(),
                 "{s}"
             );
@@ -279,8 +310,20 @@ mod tests {
     #[test]
     fn rejects_broken() {
         for s in ["", "{", "[1,", "{\"a\"}", "[1]x", "\"abc", "-", "tru"] {
-            assert!(Json::parse(s).is_none(), "{s}");
+            assert!(Json::parse(s.as_bytes()).is_none(), "{s}");
         }
-        assert!(Json::parse(&"[".repeat(100_000)).is_none());
+        assert!(Json::parse("[".repeat(100_000).as_bytes()).is_none());
+        for s in [&b"\"\xff\""[..], b"\"\xe6\x9c\"", b"\"\x80"] {
+            assert!(Json::parse(s).is_none(), "{s:?}");
+        }
+    }
+
+    #[test]
+    fn reads_long_strings() {
+        // Three bytes for every letter, so that some are where a piece would end
+        for text in ["a木".repeat(5000), "木".repeat(5000), "x\\".repeat(5000)] {
+            let json = format!("\"{}\"", text.replace('\\', "\\\\"));
+            assert_eq!(Json::parse(json.as_bytes()), Some(Json::Str(text)));
+        }
     }
 }

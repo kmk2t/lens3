@@ -492,13 +492,6 @@ macro_rules! importer {
             $crate::convert_file($deps, $convert, path.as_ref(), limits)
         }
 
-        /// The other files that this one refers to and that `convert` needs
-        #[cfg(target_arch = "wasm32")]
-        #[wasm_bindgen::prelude::wasm_bindgen(js_name = deps)]
-        pub fn deps_js(name: &str, bytes: &[u8]) -> Vec<String> {
-            $deps(name, bytes)
-        }
-
         /// The files to convert, filled from JS one by one
         #[cfg(target_arch = "wasm32")]
         #[wasm_bindgen::prelude::wasm_bindgen]
@@ -516,9 +509,12 @@ macro_rules! importer {
             pub fn new() -> Import {
                 Import::default()
             }
-            /// Adds a file under the name that `deps` gave it.
-            pub fn add(&mut self, name: String, bytes: Vec<u8>) {
+            /// Adds a file, and tells the other files that it refers to and that `convert` needs.
+            /// They are added under these names.
+            pub fn add(&mut self, name: String, bytes: Vec<u8>) -> Vec<String> {
+                let needs = $deps(&name, &bytes);
                 self.files.insert(name, bytes);
+                needs
             }
             /// Returns the GLB.
             pub fn convert(

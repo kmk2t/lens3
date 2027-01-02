@@ -28,6 +28,8 @@
 #![warn(missing_docs)]
 
 mod around;
+pub mod array;
+mod batch;
 mod edit;
 mod error;
 mod glass;
@@ -46,6 +48,7 @@ pub use error::{Error, Res};
 pub mod codes {
     pub use crate::error::{BROKEN, EMPTY, FORMAT, GPU, MISSING, TOO_LARGE, TRUNCATED, VERSION};
 }
+use array::bytes;
 pub use glam;
 use glam::{Mat3, Mat4, Vec3};
 pub use glow;
@@ -168,6 +171,7 @@ struct Shader {
     flags: u32,
     program: Program,
     model_view: Location,
+    place: Location,
     proj: Location,
     color: Location,
     params: Location,
@@ -194,6 +198,7 @@ const LIGHTS: [&str; 5] = ["uSky", "uGround", "uSun", "uUp", "uSunDir"];
 
 #[derive(Clone, Copy, Default, PartialEq)]
 struct Told {
+    to_view: Option<Mat4>,
     shader: Option<usize>,
     look: Option<usize>,
     first_joint: Option<usize>,
@@ -203,11 +208,24 @@ struct Told {
 
 /// A primitive on the GPU
 struct Mesh {
-    vao: Vao,
+    vao: Option<Vao>,
     buffers: Vec<Buffer>,
+    /// What the first buffers are: the numbers of the attributes, and how many a vertex has of each
+    attributes: Vec<(u32, i32)>,
+    /// The positions, when they are a part of those of another shape. Then `vao` is that one's too.
+    part_of: Option<Buffer>,
+    first_point: usize,
+    points: usize,
+    /// Where its indices start, in bytes
+    start: i32,
+    /// In so many places at once. 0 is for a shape that is drawn the usual way.
+    copies: i32,
+    /// How many vertices are drawn, by the indices if there are any
     count: i32,
+    indexed: bool,
     mode: Mode,
     flags: u32,
+    look: Option<usize>,
     /// Indices into `textures`, in the order from MAP to AO_MAP
     maps: [Option<usize>; MAPS],
     material: Material,
@@ -217,6 +235,36 @@ struct Mesh {
     skin: Option<(Buffer, Buffer)>,
     /// The weights of the morph targets that the buffers hold now
     morphed: Vec<f32>,
+    moves: scene::Moves,
+}
+
+impl Mesh {
+    /// Its `vao` has to be bound.
+    unsafe fn draw(&self, gl: &Gl) {
+        let (mode, count, kind) = (gl_mode(self.mode), self.count, glow::UNSIGNED_INT);
+        unsafe {
+            match (self.indexed, self.copies) {
+                (true, 0) => gl.draw_elements(mode, count, kind, self.start),
+                (true, n) => gl.draw_elements_instanced(mode, count, kind, self.start, n),
+                (false, 0) => gl.draw_arrays(mode, 0, count),
+                (false, n) => gl.draw_arrays_instanced(mode, 0, count, n),
+            }
+        }
+    }
+
+    /// Another one that looks the same, without anything on the GPU
+    fn like(&self) -> Mesh {
+        Mesh {
+            vao: None,
+            buffers: vec![],
+            attributes: vec![],
+            skin: None,
+            morphed: vec![],
+            moves: scene::Moves::default(),
+            material: self.material.clone(),
+            ..*self
+        }
+    }
 }
 
 /// A primitive in a place
@@ -229,6 +277,10 @@ struct Instance {
     hidden: bool,
     /// In the place of the values of its material
     paint: Option<edit::Paint>,
+    /// Those that it is drawn with
+    batch: Option<usize>,
+    /// Of many parts: whether they are turned inside out
+    mirrored: Option<bool>,
 }
 
 struct Tex {
@@ -285,13 +337,22 @@ pub struct Viewer {
     shaders: Vec<Shader>,
     floor: Program,
     meshes: Vec<Mesh>,
+    /// Room for the vertices of a shape with morph targets
+    morphed: (Vec<f32>, Vec<f32>),
     instances: Vec<Instance>,
+    batches: Vec<batch::Batch>,
+    /// What is drawn to see `instances`, when nothing is `unsettled`
+    drawn: Vec<Instance>,
+    /// Something has moved, or looks different.
+    unsettled: bool,
     moves: usize,
     textures: Vec<Tex>,
     /// Only the shapes with morph targets keep their vertices here.
     scene: Scene,
     pose: Pose,
+    /// Those of the skins, and then the places of the parts that are drawn together
     joints: Vec<Mat4>,
+    skin_joints: usize,
     joints_texture: Option<Texture>,
     grid: Option<Lines>,
     bounds: (Vec3, Vec3),
@@ -395,43 +456,6 @@ fn check(gl: &Gl, program: Program) -> Res<()> {
     }
 }
 
-fn le_bytes<T: Copy>(v: &[T]) -> &[u8] {
-    const { assert!(size_of::<T>() == 4 && cfg!(target_endian = "little")) };
-    // SAFETY: only used with f32 and u32, which are 4 bytes without padding, so they can be read as bytes.
-    unsafe { std::slice::from_raw_parts(v.as_ptr().cast(), size_of_val(v)) }
-}
-
-fn upload(gl: &Gl, attributes: &[(u32, i32, &[f32])], indices: &[u32]) -> Res<(Vao, Vec<Buffer>)> {
-    unsafe {
-        let vao = gl.create_vertex_array()?;
-        gl.bind_vertex_array(Some(vao));
-        let mut buffers = vec![];
-        for (at, n, data) in attributes {
-            if data.is_empty() {
-                continue;
-            }
-            let b = gl.create_buffer()?;
-            buffers.push(b);
-            gl.bind_buffer(glow::ARRAY_BUFFER, Some(b));
-            gl.buffer_data_u8_slice(glow::ARRAY_BUFFER, le_bytes(data), glow::STATIC_DRAW);
-            gl.enable_vertex_attrib_array(*at);
-            gl.vertex_attrib_pointer_f32(*at, *n, glow::FLOAT, false, 0, 0);
-        }
-        if !indices.is_empty() {
-            let b = gl.create_buffer()?;
-            buffers.push(b);
-            gl.bind_buffer(glow::ELEMENT_ARRAY_BUFFER, Some(b));
-            gl.buffer_data_u8_slice(
-                glow::ELEMENT_ARRAY_BUFFER,
-                le_bytes(indices),
-                glow::STATIC_DRAW,
-            );
-        }
-        gl.bind_vertex_array(None);
-        Ok((vao, buffers))
-    }
-}
-
 impl Viewer {
     /// A viewer that draws with `gl`, with nothing to show yet
     pub fn new(gl: Gl) -> Res<Viewer> {
@@ -442,12 +466,17 @@ impl Viewer {
             shaders: vec![],
             floor,
             meshes: vec![],
+            morphed: (vec![], vec![]),
             instances: vec![],
+            batches: vec![],
+            drawn: vec![],
+            unsettled: false,
             moves: 0,
             textures: vec![],
             scene: Scene::default(),
             pose: Scene::default().pose(None),
             joints: vec![],
+            skin_joints: 0,
             joints_texture: None,
             grid: None,
             bounds: (Vec3::splat(-1.0), Vec3::ONE),
@@ -532,7 +561,9 @@ impl Viewer {
         self.shadow.stale = true;
         unsafe {
             for m in self.meshes.drain(..) {
-                self.gl.delete_vertex_array(m.vao);
+                if let Some(vao) = m.vao.filter(|_| m.part_of.is_none()) {
+                    self.gl.delete_vertex_array(vao);
+                }
                 m.buffers.iter().for_each(|b| self.gl.delete_buffer(*b));
             }
             for t in self.textures.drain(..) {
@@ -542,7 +573,10 @@ impl Viewer {
         if let Some(t) = self.joints_texture.take() {
             unsafe { self.gl.delete_texture(t) };
         }
+        self.morphed = (vec![], vec![]);
         self.instances.clear();
+        self.batches.clear();
+        self.drawn.clear();
         self.joints.clear();
         self.choose(&[], Vec3::ZERO, 0);
     }
@@ -645,7 +679,7 @@ impl Viewer {
         });
     }
 
-    fn add_mesh(&mut self, g: &Geometry, material: Material) -> Res<()> {
+    fn add_mesh(&mut self, g: &Geometry, look: Option<usize>, material: Material) -> Res<()> {
         let mut flags = 0;
         let mut maps = [None; MAPS];
         let flat = g.normals.is_empty();
@@ -708,36 +742,26 @@ impl Viewer {
         ] {
             flags |= if on { flag } else { 0 };
         }
-        // The first two buffers are the ones that morph targets change.
-        let (vao, buffers) = upload(
-            &self.gl,
-            &[
-                (0, 3, &g.positions),
-                (1, 3, &g.normals),
-                (2, 2, &g.uvs),
-                (3, 4, &g.colors),
-                (4, 4, &g.joints),
-                (5, 4, &g.weights),
-                (6, 2, &g.uvs1),
-            ],
-            &g.indices,
-        )?;
-        // Empty attributes have no buffer.
-        let before = [&g.positions, &g.normals, &g.uvs, &g.colors];
-        let at = before.iter().filter(|v| !v.is_empty()).count();
-        let skin = (!g.joints.is_empty() && !g.weights.is_empty())
-            .then(|| Some((*buffers.get(at)?, *buffers.get(at + 1)?)));
         self.meshes.push(Mesh {
-            vao,
-            buffers,
-            count: g.indices.len() as i32,
+            vao: None,
+            buffers: vec![],
+            attributes: vec![],
+            part_of: None,
+            first_point: 0,
+            points: g.positions.len() / 3,
+            start: 0,
+            copies: 0,
+            count: g.corners() as i32,
+            indexed: !g.indices.is_empty(),
             mode: g.mode,
             flags,
+            look,
             maps,
             material,
-            extent: extent(&g.positions),
-            skin: skin.flatten(),
+            extent: g.extent(),
+            skin: None,
             morphed: vec![],
+            moves: scene::Moves::default(),
         });
         Ok(())
     }
@@ -767,18 +791,9 @@ impl Viewer {
         self.starts = (0..scene.animations.len().min(most))
             .map(|a| scene.bounds(&scene.pose(Some((a, 0.0)))))
             .collect();
-        for p in &mut scene.primitives {
-            let g = std::mem::take(&mut p.geometry);
+        for p in &scene.primitives {
             let material = p.material.map(|m| scene.materials[m].clone());
-            self.add_mesh(&g, material.unwrap_or_default())?;
-            if !g.targets.is_empty() {
-                p.geometry = Geometry {
-                    positions: g.positions,
-                    normals: g.normals,
-                    targets: g.targets,
-                    ..Geometry::default()
-                };
-            }
+            self.add_mesh(&p.geometry, p.material, material.unwrap_or_default())?;
         }
         let mut first = vec![];
         let mut joints = 0;
@@ -795,11 +810,15 @@ impl Viewer {
                 first_joint: skin.map(|s| first[s]),
                 hidden: false,
                 paint: None,
+                batch: None,
+                mirrored: None,
             });
         }
         self.moves = scene.nodes.iter().filter(|n| n.moved.is_some()).count();
+        self.skin_joints = joints;
+        self.send_shapes(&mut scene)?;
         self.scene = scene;
-        self.move_joints()?;
+        self.move_joints();
         // A VRM 0.x looks to the back.
         let back = self.scene.format == "VRM 0.x";
         self.orbit = (if back { YAW + PI } else { YAW }, PITCH, 1.0);
@@ -844,7 +863,8 @@ impl Viewer {
             self.view = view;
             self.place();
         }
-        self.move_joints()
+        self.move_joints();
+        Ok(())
     }
 
     /// Where everything is now, after [`Viewer::animate`]
@@ -852,11 +872,16 @@ impl Viewer {
         &self.pose
     }
 
-    fn move_joints(&mut self) -> Res<()> {
+    fn move_joints(&mut self) {
         self.joints.clear();
         for s in 0..self.scene.skins.len() {
             self.joints.extend(self.scene.joints(s, &self.pose));
         }
+        self.skin_joints = self.joints.len();
+        self.unsettled = true;
+    }
+
+    fn send_joints(&mut self) -> Res<()> {
         if self.joints.is_empty() {
             return Ok(());
         }
@@ -884,7 +909,7 @@ impl Viewer {
                 0,
                 glow::RGBA,
                 glow::FLOAT,
-                glow::PixelUnpackData::Slice(Some(le_bytes(&data))),
+                glow::PixelUnpackData::Slice(Some(bytes(&data))),
             );
             gl.active_texture(glow::TEXTURE0);
         }
@@ -893,18 +918,21 @@ impl Viewer {
 
     /// Brings the vertices of a shape with morph targets up to date.
     fn morph(&mut self, i: Instance) {
-        let g = &self.scene.primitives[i.mesh].geometry;
+        let Some(p) = self.scene.primitives.get(i.mesh) else {
+            return;
+        };
+        let g = &p.geometry;
         let (m, weights) = (&mut self.meshes[i.mesh], &self.pose.weights[i.node]);
-        if g.targets.is_empty() || m.morphed == *weights {
+        if m.moves.none() || m.morphed == *weights {
             return;
         }
-        let (positions, normals) = g.morphed(weights);
+        m.moves.apply(g, weights, &mut self.morphed);
         m.morphed.clone_from(weights);
-        for (b, data) in m.buffers.iter().zip([&positions, &normals]) {
+        for (b, data) in m.buffers.iter().zip([&self.morphed.0, &self.morphed.1]) {
             if !data.is_empty() {
                 unsafe {
                     self.gl.bind_buffer(glow::ARRAY_BUFFER, Some(*b));
-                    let data = le_bytes(data);
+                    let data = bytes(data);
                     self.gl
                         .buffer_data_u8_slice(glow::ARRAY_BUFFER, data, glow::DYNAMIC_DRAW);
                 }
@@ -1040,7 +1068,8 @@ impl Viewer {
                 colors.extend(raw(if i * 2 == divisions { center } else { line }));
             }
         }
-        let (vao, buffers) = upload(&self.gl, &[(0, 3, &pos), (3, 4, &colors)], &[])?;
+        let (vao, buffers) = batch::upload(&self.gl, &[(0, 3, &pos), (3, 4, &colors)])?;
+        unsafe { self.gl.bind_vertex_array(None) };
         self.grid = Some(Lines {
             vao,
             buffers,
@@ -1121,6 +1150,7 @@ impl Viewer {
                 flags,
                 program,
                 model_view: at("uModelView"),
+                place: at("uPlace"),
                 proj: at("uProj"),
                 color: at("uColor"),
                 params: at("uParams"),
@@ -1149,7 +1179,7 @@ impl Viewer {
     fn prepare(&mut self) -> Res<()> {
         let mut started: Vec<(u32, Program)> = vec![];
         let mut done = Ok(());
-        for i in self.instances.iter().filter(|i| !i.hidden) {
+        for i in &self.drawn {
             let flags = self.flags(*i);
             let mut all = self.shaders.iter().map(|s| s.flags);
             if all.any(|f| f == flags) || started.iter().any(|s| s.0 == flags) {
@@ -1183,6 +1213,7 @@ impl Viewer {
     pub fn render(&mut self, only_depth: bool) -> Res<()> {
         let (w, h) = self.size;
         let (view, proj) = self.matrices();
+        self.settle()?;
         if let Err(e) = self.prepare() {
             // Better without shadows than not at all
             if !self.give_up_shadows() {
@@ -1252,11 +1283,8 @@ impl Viewer {
         self.told = Told::default();
         let mut blended: Vec<(f32, Instance)> = vec![];
         let mut glass = vec![];
-        for k in 0..self.instances.len() {
-            let i = self.instances[k];
-            if i.hidden {
-                continue;
-            }
+        for k in 0..self.drawn.len() {
+            let i = self.drawn[k];
             let flags = self.flags(i);
             if flags & (BLEND | GLASS) != 0 {
                 let place = view * self.place_of(i);
@@ -1315,11 +1343,33 @@ impl Viewer {
             .map_or(self.pose.world[i.node], |j| self.joints[j])
     }
 
+    /// Sets what `m` in the vertex shader is, unless it comes from the joints, and what leads from
+    /// there to the camera. Tells whether the shape is turned inside out.
+    fn put(&self, s: &Shader, i: Instance, view: Mat4, told: &mut Option<Mat4>) -> bool {
+        let place = self.place_of(i);
+        let skin = i.first_joint.is_some() && i.mirrored.is_none();
+        let gl = &self.gl;
+        // The joints of a skin already lead to the scene.
+        let to_view = if skin {
+            view
+        } else {
+            view * Mat4::from_translation(self.middle())
+        };
+        unsafe {
+            if *told != Some(to_view) {
+                gl.uniform_matrix_4_f32_slice(s.model_view.as_ref(), false, to_view.as_ref());
+                *told = Some(to_view);
+            }
+            if i.first_joint.is_none() {
+                let place = Mat4::from_translation(-self.middle()) * place;
+                gl.uniform_matrix_4_f32_slice(s.place.as_ref(), false, place.as_ref());
+            }
+        }
+        i.mirrored.unwrap_or(place.determinant() < 0.0)
+    }
+
     fn draw(&mut self, i: Instance, view: Mat4, cull: Option<u32>) {
         self.morph(i);
-        let place = view * self.place_of(i);
-        // The joints already lead to the scene; the place of the node does not count.
-        let mv = if i.first_joint.is_some() { view } else { place };
         let gl = &self.gl;
         let m = &self.meshes[i.mesh];
         let flags = self.flags(i);
@@ -1343,15 +1393,13 @@ impl Viewer {
             };
             unsafe { gl.use_program(Some(s.program)) };
         }
-        let material = |mesh: usize| self.scene.primitives[mesh].material;
         let same = told.look.is_some_and(|before| {
-            before == i.mesh
-                || material(before) == material(i.mesh) && self.meshes[before].maps == m.maps
+            let b = &self.meshes[before];
+            before == i.mesh || b.look == m.look && b.maps == m.maps
         });
-        let mirrored = place.determinant() < 0.0;
+        let mirrored = self.put(s, i, view, &mut told.to_view);
         let sides = Some((mirrored, k.double_sided, cull));
         unsafe {
-            gl.uniform_matrix_4_f32_slice(s.model_view.as_ref(), false, mv.as_ref());
             if !same || i.paint.is_some() {
                 let (e, f) = (k.emissive, k.specular.unwrap_or_default());
                 let now = [
@@ -1395,7 +1443,8 @@ impl Viewer {
             if flags & GLASS != 0 {
                 let [through, thickness, per_way] = k.glass;
                 // It grows with the shape, so the same material can have another one elsewhere.
-                let thickness = thickness * place.determinant().abs().cbrt();
+                let size = self.place_of(i).determinant().abs().cbrt();
+                let thickness = thickness * size;
                 let all = [through, thickness, per_way, k.ior.max(1.0)];
                 gl.uniform_4_f32_slice(s.glass.as_ref(), &all);
             }
@@ -1405,12 +1454,12 @@ impl Viewer {
                 told.first_joint = i.first_joint;
             }
             if told.sides != sides {
-                self.set_sides(place, k.double_sided, cull);
+                self.set_sides(mirrored, k.double_sided, cull);
             }
             if told.mesh != Some(i.mesh) {
-                gl.bind_vertex_array(Some(m.vao));
+                gl.bind_vertex_array(m.vao);
             }
-            gl.draw_elements(gl_mode(m.mode), m.count, glow::UNSIGNED_INT, 0);
+            m.draw(gl);
         }
         told.mesh = Some(i.mesh);
         told.look = i.paint.is_none().then_some(i.mesh);
@@ -1420,15 +1469,11 @@ impl Viewer {
     }
 
     /// Which side of a surface is left out: the one that is given, or the back.
-    fn set_sides(&self, place: Mat4, double_sided: bool, cull: Option<u32>) {
+    fn set_sides(&self, mirrored: bool, double_sided: bool, cull: Option<u32>) {
         let gl = &self.gl;
         unsafe {
             // A mirroring (negative) scale flips the front side.
-            gl.front_face(if place.determinant() < 0.0 {
-                glow::CW
-            } else {
-                glow::CCW
-            });
+            gl.front_face(if mirrored { glow::CW } else { glow::CCW });
             match cull {
                 None if double_sided => gl.disable(glow::CULL_FACE),
                 side => {
@@ -1465,15 +1510,4 @@ impl Viewer {
             gl.disable(glow::BLEND);
         }
     }
-}
-
-fn extent(positions: &[f32]) -> (Vec3, Vec3) {
-    positions
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(a, b), p| {
-            let p = Vec3::from_slice(p);
-            (a.min(p), b.max(p))
-        })
 }

@@ -253,13 +253,18 @@ export class SplatLayer {
     this.#color = this.#texture(0);
     this.#depth = gl.createRenderbuffer();
 
-    const floats = new Float32Array(splats.data.buffer, splats.data.byteOffset, this.#count * 8);
-    this.#positions = new Float32Array(this.#count * 3);
-    this.#partOf = parts > 1 ? new Uint16Array(this.#count) : undefined;
-    for (let i = 0; i < this.#count; i++) {
-      for (let k = 0; k < 3; k++) this.#positions[i * 3 + k] = floats[i * 8 + k] as number;
-      if (this.#partOf) this.#partOf[i] = (splats.data[i * 8 + 3] as number) & 0xffff;
+    const { data } = splats;
+    // Local ones, because a field of the class is slow to reach for every number. The bits are copied.
+    const positions = new Uint32Array(this.#count * 3);
+    for (let to = 0, from = 0; to < positions.length; to += 3, from += 8) {
+      positions[to] = data[from] as number;
+      positions[to + 1] = data[from + 1] as number;
+      positions[to + 2] = data[from + 2] as number;
     }
+    this.#positions = new Float32Array(positions.buffer);
+    const partOf = parts > 1 ? new Uint16Array(this.#count) : undefined;
+    if (partOf) for (let i = 0; i < partOf.length; i++) partOf[i] = data[i * 8 + 3] as number;
+    this.#partOf = partOf;
     this.#worker = new Worker(new URL("./splats.worker.ts", import.meta.url), { type: "module" });
     this.#worker.onmessage = ({ data }: MessageEvent<FromSorter>) => {
       this.#take(data, this.#asked ?? "");

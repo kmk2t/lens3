@@ -13,8 +13,27 @@ pub fn triangulate(positions: &[[f32; 3]], corners: &[u32], out: &mut Vec<u32>) 
         }
         return;
     }
-    let points = flat(positions, corners);
-    let mut left: Vec<usize> = (0..corners.len()).collect();
+    // Most have few corners, and there are many of them.
+    const FEW: usize = 8;
+    if corners.len() <= FEW {
+        let (mut points, mut left) = ([[0.0; 2]; FEW], [0; FEW]);
+        let n = corners.len();
+        return cut(positions, corners, &mut points[..n], &mut left[..n], out);
+    }
+    let (mut points, mut left) = (vec![[0.0; 2]; corners.len()], vec![0; corners.len()]);
+    cut(positions, corners, &mut points, &mut left, out);
+}
+
+/// `points` and `left` have room for every corner.
+fn cut(
+    positions: &[[f32; 3]],
+    corners: &[u32],
+    points: &mut [[f64; 2]],
+    mut left: &mut [usize],
+    out: &mut Vec<u32>,
+) {
+    flat(positions, corners, points);
+    left.iter_mut().enumerate().for_each(|(i, to)| *to = i);
     let mut tries = corners.len() * TRIES;
     let mut from = 0;
     while left.len() > 3 && tries > 0 {
@@ -24,11 +43,12 @@ pub fn triangulate(positions: &[[f32; 3]], corners: &[u32], out: &mut Vec<u32>) 
         let mut next = (0..n).map(|i| (from + i) % n);
         let i = next.find(|i| {
             tries = tries.saturating_sub(1);
-            tries == 0 || is_ear(&points, &left, around(*i))
+            tries == 0 || is_ear(points, left, around(*i))
         });
         let i = i.unwrap_or(0);
         out.extend(around(i).map(|k| corners[k]));
-        left.remove(i);
+        left.copy_within(i + 1.., i);
+        left = &mut left[..n - 1];
         from = i;
     }
     for i in 2..left.len() {
@@ -37,7 +57,7 @@ pub fn triangulate(positions: &[[f32; 3]], corners: &[u32], out: &mut Vec<u32>) 
 }
 
 /// The outline as seen from its front, where it goes counterclockwise
-fn flat(positions: &[[f32; 3]], corners: &[u32]) -> Vec<[f64; 2]> {
+fn flat(positions: &[[f32; 3]], corners: &[u32], points: &mut [[f64; 2]]) {
     let at = |i: usize| positions[corners[i % corners.len()] as usize].map(f64::from);
     let mut normal = [0.0; 3];
     for i in 0..corners.len() {
@@ -52,8 +72,10 @@ fn flat(positions: &[[f32; 3]], corners: &[u32]) -> Vec<[f64; 2]> {
         .unwrap_or(2);
     let (u, v) = ((k + 1) % 3, (k + 2) % 3);
     let (u, v) = if normal[k] < 0.0 { (v, u) } else { (u, v) };
-    let points = (0..corners.len()).map(at);
-    points.map(|p| [p[u], p[v]]).collect()
+    for (i, to) in points.iter_mut().enumerate() {
+        let p = at(i);
+        *to = [p[u], p[v]];
+    }
 }
 
 fn is_ear(points: &[[f64; 2]], left: &[usize], [a, b, c]: [usize; 3]) -> bool {

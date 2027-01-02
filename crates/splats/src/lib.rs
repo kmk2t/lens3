@@ -83,16 +83,17 @@ impl Splats {
         if !finite(&s.place) || !finite(&s.rotation) || !size || s.opacity.is_nan() {
             return;
         }
-        let opacity = (s.opacity.clamp(0.0, 1.0) * 65535.0).round() as u32;
+        let opacity = rounded(s.opacity.clamp(0.0, 1.0) * 65535.0) as u32;
         if opacity == 0 {
             return;
         }
-        self.data.extend(s.place.map(f32::to_bits));
-        self.data.push(opacity << 16);
-        self.data.push(turn(s.rotation));
+        let [px, py, pz] = s.place.map(f32::to_bits);
         let [x, y, z] = s.size.map(|v| half(v.max(-60.0)));
         let [r, g, b] = s.color.map(half);
-        self.data.extend([x | y << 16, z | r << 16, g | b << 16]);
+        let turn = turn(s.rotation);
+        let [xy, zr, gb] = [x | y << 16, z | r << 16, g | b << 16];
+        let all = [px, py, pz, opacity << 16, turn, xy, zr, gb];
+        self.data.extend_from_slice(&all);
         if self.degree == 0 {
             return;
         }
@@ -104,9 +105,9 @@ impl Splats {
         for i in 0..SHINE[self.degree] - 1 {
             let color = shine.get(i).filter(|_| i < count && most > 0.0);
             let [r, g, b] = color.copied().unwrap_or_default();
-            let part = |v: f32, steps: f32| ((v / most.max(f32::MIN_POSITIVE)) * steps).round();
+            let part = |v: f32, steps: f32| rounded((v / most.max(f32::MIN_POSITIVE)) * steps);
             let [r, g, b] = [part(r, 1023.0), part(g, 511.0), part(b, 1023.0)];
-            let bits = |v: f32, zero: i32| (v as i32 + zero) as u32;
+            let bits = |v: i32, zero: i32| (v + zero) as u32;
             self.shine
                 .push(bits(r, 1023) << 21 | bits(g, 511) << 11 | bits(b, 1023));
         }
@@ -160,19 +161,26 @@ fn widened(shine: &[u32], from: usize, to: usize, count: usize) -> Vec<u32> {
 
 /// 2 bits for which of w, x, y and z is the largest, and 10 for each of the others
 fn turn([x, y, z, w]: [f32; 4]) -> u32 {
-    let q = [w, x, y, z];
-    let length = q.iter().map(|v| v * v).sum::<f32>().sqrt();
+    let length = (w * w + x * x + y * y + z * z).sqrt();
     if !(length > 1e-12 && length.is_finite()) {
         return turn([0.0, 0.0, 0.0, 1.0]);
     }
-    let larger = |a: usize, b: usize| if q[b].abs() > q[a].abs() { b } else { a };
-    let most = (1..4).fold(0, larger);
-    let scale = std::f32::consts::SQRT_2 * 511.0 / length * q[most].signum();
-    let others = (0..4).filter(|i| *i != most);
-    others.fold(most as u32, |bits, i| {
-        let v = (q[i] * scale).round().clamp(-511.0, 511.0) as i32 + 511;
-        bits << 10 | v as u32
-    })
+    let mut found = (0, w, [x, y, z]);
+    for other in [(1, x, [w, y, z]), (2, y, [w, x, z]), (3, z, [w, x, y])] {
+        if other.1.abs() > found.1.abs() {
+            found = other;
+        }
+    }
+    let (most, largest, others) = found;
+    let scale = std::f32::consts::SQRT_2 * 511.0 / length * largest.signum();
+    let [a, b, c] = others.map(|v| (rounded(v * scale).clamp(-511, 511) + 511) as u32);
+    most << 30 | a << 20 | b << 10 | c
+}
+
+/// The nearest whole number. WASM has no instruction for `round`, and this runs for every number.
+#[inline]
+fn rounded(v: f32) -> i32 {
+    (v + 0.5f32.copysign(v)) as i32
 }
 
 /// A float in 16 bits. Too large ones become the largest one, and tiny ones 0.

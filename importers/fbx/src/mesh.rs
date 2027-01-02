@@ -1,11 +1,8 @@
 use crate::material::{Materials, textured};
 use crate::vec3;
-use miru3d_glb_writer::{Glb, Primitive, Target, over, room, to_linear};
-use std::collections::HashMap;
+use miru3d_glb_writer::same::Vertices;
+use miru3d_glb_writer::{Glb, Primitive, STEP, Target, over, room, to_linear};
 use ufbx::{BlendChannel, Matrix, Mesh, MeshPart, Vec3};
-
-/// What makes a vertex: its number in the file, and the values that can differ at every corner
-type Key = (u32, [u32; 11]);
 
 struct Morph {
     /// For every vertex of the file
@@ -38,6 +35,7 @@ pub fn write(
     let morphs: Vec<Morph> = channels(m).map(|c| morph(m, c)).collect();
     let mut parts = vec![];
     let mut moved = 0;
+    let mut seen = Vertices::new(m.num_vertices);
     for (part, material) in m.material_parts.iter().zip(materials) {
         if part.num_triangles == 0 {
             continue;
@@ -49,7 +47,8 @@ pub fn write(
         if colored && !colors {
             skipped.push("vertex-colors");
         }
-        let mut out = read(m, part, colors, &morphs, &mut moved);
+        let mut out = read(m, part, colors, &morphs, &mut seen, &mut moved);
+        seen.clear();
         out.material = match material {
             Some(material) => written.write(glb, material, m, skipped),
             None => glb.plain(),
@@ -117,71 +116,34 @@ fn morph(m: &Mesh, c: &BlendChannel) -> Morph {
     out
 }
 
-/// `moved` counts the vertices of all the morph targets of the mesh.
-fn read(m: &Mesh, part: &MeshPart, colored: bool, morphs: &[Morph], moved: &mut usize) -> Part {
-    let mut out = Part {
-        uvs: vec![vec![]; m.uv_sets.len().min(2)],
-        ..Part::default()
+/// `moved` counts the vertices of all the morph targets of the mesh. `seen` is empty, and for the
+/// vertices of the mesh.
+fn read(
+    m: &Mesh,
+    part: &MeshPart,
+    colored: bool,
+    morphs: &[Morph],
+    seen: &mut Vertices<11>,
+    moved: &mut usize,
+) -> Part {
+    let mut reader = Reader {
+        m,
+        colored,
+        seen,
+        corners: vec![0u32; m.max_face_triangles * 3],
+        vertices: vec![],
+        out: Part {
+            uvs: vec![vec![]; m.uv_sets.len().min(2)],
+            ..Part::default()
+        },
     };
-    let skin = m.skin_deformers.first();
-    // The joint for vertices that no bone holds, see `skin`
-    let still = skin.map_or(0, |s| s.clusters.len()) as u16;
-    let mut seen: HashMap<Key, u32> = HashMap::new();
-    let mut vertices = vec![];
-    let mut corners = vec![0u32; m.max_face_triangles * 3];
-    for f in part.face_indices.iter() {
-        let Some(face) = m.faces.get(*f as usize) else {
-            continue;
-        };
-        let count = ufbx::triangulate_face(&mut corners, m, *face) as usize * 3;
-        for corner in &corners[..count] {
-            let c = *corner as usize;
-            let vertex = m.vertex_indices[c];
-            let normal = if m.vertex_normal.exists {
-                vec3(&m.vertex_normal[c])
-            } else {
-                [0.0; 3]
-            };
-            let mut uvs = [0.0f32; 4];
-            for (set, uv) in m.uv_sets.iter().take(2).enumerate() {
-                let v = &uv.vertex_uv[c];
-                uvs[set * 2] = v.x as f32;
-                uvs[set * 2 + 1] = 1.0 - v.y as f32;
-            }
-            let color = if colored {
-                let c = &m.vertex_color[c];
-                [c.x, c.y, c.z, 1.0].map(|v| to_linear(v as f32))
-            } else {
-                [0.0; 4]
-            };
-            let mut bits = [0; 11];
-            let values = normal.iter().chain(&uvs).chain(&color);
-            for (bit, v) in bits.iter_mut().zip(values) {
-                *bit = v.to_bits();
-            }
-            let i = *seen.entry((vertex, bits)).or_insert_with(|| {
-                let v = &m.vertex_position[c];
-                out.positions.extend(vec3(v));
-                if m.vertex_normal.exists {
-                    out.normals.extend(normal);
-                }
-                for (set, to) in out.uvs.iter_mut().enumerate() {
-                    to.extend(&uvs[set * 2..][..2]);
-                }
-                if colored {
-                    out.colors.extend(color);
-                }
-                if let Some(skin) = skin {
-                    let (joints, weights) = strongest(skin, vertex as usize, still);
-                    out.joints.extend(joints);
-                    out.weights.extend(weights);
-                }
-                vertices.push(vertex as usize);
-                vertices.len() as u32 - 1
-            });
-            out.indices.push(i);
-        }
-    }
+    let indices = &mut reader.out.indices;
+    indices.reserve_exact(part.num_triangles * 3);
+    let faces = part.face_indices.chunks(STEP / 8);
+    faces.for_each(|some| reader.some(some));
+    let Reader {
+        mut out, vertices, ..
+    } = reader;
     // A vertex of the file can be many here, and each has a place and a normal in every target.
     *moved = moved.saturating_add(vertices.len().saturating_mul(morphs.len()));
     if room(*moved, 48).is_err() {
@@ -202,6 +164,80 @@ fn read(m: &Mesh, part: &MeshPart, colored: bool, morphs: &[Morph], moved: &mut 
         })
         .collect();
     out
+}
+
+/// Brings the faces of a mesh into the arrays of a part.
+struct Reader<'a> {
+    m: &'a Mesh,
+    colored: bool,
+    seen: &'a mut Vertices<11>,
+    /// Of one face, as triangles
+    corners: Vec<u32>,
+    /// The numbers in the file of those in `out`
+    vertices: Vec<usize>,
+    out: Part,
+}
+
+impl Reader<'_> {
+    /// For up to `STEP / 8` faces
+    #[inline(never)]
+    fn some(&mut self, faces: &[u32]) {
+        let (m, out) = (self.m, &mut self.out);
+        let skin = m.skin_deformers.first();
+        // The joint for vertices that no bone holds, see `skin`
+        let still = skin.map_or(0, |s| s.clusters.len()) as u16;
+        for f in faces {
+            let Some(face) = m.faces.get(*f as usize) else {
+                continue;
+            };
+            let count = ufbx::triangulate_face(&mut self.corners, m, *face) as usize * 3;
+            for corner in &self.corners[..count] {
+                let c = *corner as usize;
+                let vertex = m.vertex_indices[c] as usize;
+                let [x, y, z] = if m.vertex_normal.exists {
+                    vec3(&m.vertex_normal[c])
+                } else {
+                    [0.0; 3]
+                };
+                let mut uvs = [[0.0f32; 2]; 2];
+                for (to, uv) in uvs.iter_mut().zip(m.uv_sets.iter()) {
+                    let v = &uv.vertex_uv[c];
+                    *to = [v.x as f32, 1.0 - v.y as f32];
+                }
+                let [red, green, blue] = if self.colored {
+                    let c = &m.vertex_color[c];
+                    [c.x, c.y, c.z].map(|v| v as f32)
+                } else {
+                    [0.0; 3]
+                };
+                let [[a, b], [c, d]] = uvs;
+                let values = [x, y, z, a, b, c, d, red, green, blue, 1.0].map(f32::to_bits);
+                let (i, new) = self.seen.add(vertex, values);
+                out.indices.push(i);
+                if !new {
+                    continue;
+                }
+                self.vertices.push(vertex);
+                let place = &m.vertex_position[*corner as usize];
+                out.positions.extend(vec3(place));
+                if m.vertex_normal.exists {
+                    out.normals.extend([x, y, z]);
+                }
+                for (to, uv) in out.uvs.iter_mut().zip(uvs) {
+                    to.extend(uv);
+                }
+                if self.colored {
+                    out.colors.extend([red, green, blue].map(to_linear));
+                    out.colors.push(1.0);
+                }
+                if let Some(skin) = skin {
+                    let (joints, weights) = strongest(skin, vertex, still);
+                    out.joints.extend(joints);
+                    out.weights.extend(weights);
+                }
+            }
+        }
+    }
 }
 
 /// The four bones that hold a vertex the most

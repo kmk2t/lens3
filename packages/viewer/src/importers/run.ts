@@ -5,9 +5,9 @@ import type { FromWorker, ToWorker } from "../convert.ts";
 /** What `importer!` in crates/glb-writer/src/import.rs exports */
 interface Module {
   init(): Promise<unknown>;
-  deps(name: string, bytes: Uint8Array): string[];
   Import: new () => {
-    add(name: string, bytes: Uint8Array): void;
+    /** Gives the names of the other files that this one needs. */
+    add(name: string, bytes: Uint8Array): string[];
     convert(main: string): Uint8Array;
     format(): string;
     unit(): boolean;
@@ -25,7 +25,7 @@ function plain(name: string): string {
   return out.join("/");
 }
 
-export function run({ init, deps, Import }: Module): void {
+export function run({ init, Import }: Module): void {
   const send = (message: FromWorker, transfer: Transferable[] = []) =>
     self.postMessage(message, { transfer });
   const waiting: string[] = [];
@@ -41,11 +41,10 @@ export function run({ init, deps, Import }: Module): void {
       seen.add(plain(name));
     }
     if (bytes) {
-      for (const file of deps(name, bytes)) {
+      for (const file of model.files.add(name, bytes)) {
         if (!seen.has(plain(file))) waiting.push(file);
         seen.add(plain(file));
       }
-      model.files.add(name, bytes);
     }
     const need = waiting.pop();
     if (need !== undefined) {
@@ -54,7 +53,7 @@ export function run({ init, deps, Import }: Module): void {
     }
     const { files } = model;
     // Copied out of the memory of the WASM by wasm-bindgen, so it can be transferred.
-    const glb = new Uint8Array(files.convert(model.name));
+    const glb = files.convert(model.name) as Uint8Array<ArrayBuffer>;
     const about = { format: files.format(), unit: files.unit(), skipped: files.skipped() };
     send({ glb, ...about }, [glb.buffer]);
   };

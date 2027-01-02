@@ -39,7 +39,7 @@ const env = {
 const crates = modules.flatMap((name) => ["-p", name]);
 // These are built for speed. The core is not, because every visitor loads it, and neither are the
 // importers of formats whose files are small.
-const fast = ["miru3d-draco", ...["mesh", "fbx", "usd", "dae", "3mf"].map(importer)];
+const fast = ["miru3d-draco", ...["mesh", "fbx", "usd", "dae", "3mf", "splat"].map(importer)];
 if (process.argv.includes("--clippy")) {
   run(
     "cargo",
@@ -72,6 +72,8 @@ async function finish(name) {
   const wasm = `${out}/${file}_bg.wasm`;
   await start("wasm-opt", [
     ...[fast.includes(name) ? "-O3" : "-Oz", ...features, "--strip-debug", "--strip-producers"],
+    // A loop that was kept out of a long function has to stay out: see `STEP` in crates/core.
+    "--one-caller-inline-max-function-size=40",
     ...["-o", wasm, wasm],
   ]);
 }
