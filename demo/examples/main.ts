@@ -19,5 +19,6 @@ filters.onchange = () => {
   // Without the transition where there is none, and where less motion is asked for
   if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches)
     return show(from);
-  document.startViewTransition(() => show(from));
+  // The next choice skips a transition that has not started, which is no error.
+  document.startViewTransition(() => show(from)).ready.catch(() => {});
 };
