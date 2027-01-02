@@ -68,6 +68,19 @@ test("code has one size on all pages, which a phone does not change", async ({
   }
 });
 
+test("the model of an example does not cover its code", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  for (const name of ["hello", "formats"]) {
+    await page.goto(`./examples/${name}/`);
+    await page.locator(".steps").scrollIntoViewIfNeeded();
+    const gap = await page.evaluate(() => {
+      const box = (of: string) => document.querySelector(of)?.getBoundingClientRect();
+      return (box(".source")?.top ?? 0) - (box(".view")?.bottom ?? 0);
+    });
+    expect(gap, name).toBeGreaterThan(0);
+  }
+});
+
 test("the way back shows what was chosen on another page", async ({ page }) => {
   await page.goto("./examples/");
   await menuButton(page).click();

@@ -172,8 +172,6 @@ main {
     }
     & > .view {
       grid-area: 1 / 1 / 4 / 2;
-      position: sticky;
-      inset-block-start: calc(var(--bar) + 1rem);
       block-size: min(38rem, 100svh - var(--bar) - 3rem);
     }
     & > .source,
