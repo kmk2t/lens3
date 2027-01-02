@@ -417,11 +417,19 @@ for (const [name, format, importer, most] of [
     const load = (name: string) => page.evaluate((n) => window.page.viewer.load(n), name);
     await load("quad.glb");
     expect(asked.filter((u) => /splat|\.worker/.test(u))).toEqual([]);
-    const info = await load(name);
+    const loadAndHearOfWorker = () =>
+      Promise.all([
+        load(name),
+        page.context().waitForEvent("request", (r) => /splats\.worker/.test(r.url())),
+      ]);
+    const [info] = await loadAndHearOfWorker();
     const count = (what: RegExp) => asked.filter((u) => what.test(u)).length;
-    expect(count(/miru3d_import_splat_bg/)).toBe(importer ? 1 : 0);
-    expect(count(/miru3d_import/)).toBe(importer ? 1 : 0);
-    expect(count(/splats\.worker/)).toBe(1);
+    const once = () => {
+      expect(count(/miru3d_import_splat_bg/)).toBe(importer ? 1 : 0);
+      expect(count(/miru3d_import/)).toBe(importer ? 1 : 0);
+      expect(count(/splats\.worker/)).toBe(1);
+    };
+    once();
     expect(info).toMatchObject({
       ...{ format, unit: !importer, splats: 7 },
       ...{ points: 0, triangles: 0, ignored: [], missing: [] },
@@ -452,6 +460,7 @@ for (const [name, format, importer, most] of [
       front: await splatColors(page, 1, spots),
       back: await splatColors(page, -1, spots),
     };
+    once();
     const grey = [128, 128, 128];
     const corners = [
       [255, 0, 0],
