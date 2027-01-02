@@ -2,6 +2,9 @@
 import type { Page } from "@playwright/test";
 import { expect, FIRST, test, wider } from "./page.ts";
 
+/** For a page that the test leaves: Safari reports what it still loads, such as its model. */
+const LOADED = { waitUntil: "networkidle" } as const;
+
 const menuButton = (page: Page) => page.getByRole("button", { name: "Menu", exact: true });
 const menu = (page: Page) => page.locator("#site-menu");
 const themeButton = (page: Page) => page.locator("#site-theme");
@@ -41,8 +44,7 @@ for (const [part, language] of [
     expect(pages).toHaveLength({ "docs/": 9, "docs/reference/": 4, "examples/": 11 }[part]);
     for (const url of pages) {
       await page.setViewportSize({ width: 390, height: 844 });
-      // Safari reports what a page still loads when it is left.
-      await page.goto(url, { waitUntil: "networkidle" });
+      await page.goto(url, LOADED);
       await expect(page.locator("h1")).toHaveCount(1);
       await expect(html(page)).toHaveAttribute("lang", language);
       expect(await wider(page), `${url} on a phone`).toBeLessThanOrEqual(0);
@@ -58,7 +60,7 @@ test("code has one size on all pages, which a phone does not change", async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   for (const path of ["./", "./docs/", "./examples/hello/"]) {
-    await page.goto(path);
+    await page.goto(path, LOADED);
     const sizes = await page
       .locator("pre code")
       .evaluateAll((all) => [...new Set(all.map((code) => getComputedStyle(code).fontSize))]);
@@ -71,7 +73,7 @@ test("code has one size on all pages, which a phone does not change", async ({
 test("the model of an example does not cover its code", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   for (const name of ["hello", "formats"]) {
-    await page.goto(`./examples/${name}/`);
+    await page.goto(`./examples/${name}/`, LOADED);
     await page.locator(".steps").scrollIntoViewIfNeeded();
     const gap = await page.evaluate(() => {
       const box = (of: string) => document.querySelector(of)?.getBoundingClientRect();
@@ -222,7 +224,7 @@ for (const reducedMotion of ["reduce", "no-preference"] as const)
     });
     const moves = reducedMotion !== "reduce";
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("./");
+    await page.goto("./", LOADED);
     for (const sheet of ["#site-menu", "#look", "#codes"]) {
       const seconds = await page
         .locator(sheet)
