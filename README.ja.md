@@ -6,6 +6,13 @@ Mac とブラウザで動く、小さな 3D モデルのビューア。ファイ
 
 [![npm](https://img.shields.io/npm/v/miru3d)](https://www.npmjs.com/package/miru3d) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
+<p align="center">
+  <a href="https://kmk2t.github.io/miru3d/"><picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="demo/readme/still.webp">
+    <img src="demo/readme/turn.webp" width="560" alt="miru3d で表示した 3D モデル。跳ねるゴムの恐竜 3 匹のまわりを、視点が 1 周する">
+  </picture></a>
+</p>
+
 **[ブラウザで試す](https://kmk2t.github.io/miru3d/)** · **[例](https://kmk2t.github.io/miru3d/examples/)** · **[Docs](https://kmk2t.github.io/miru3d/docs/ja/)**
 
 - **すぐ開く。** 描画は WebAssembly と WebGL2 です。
