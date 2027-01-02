@@ -1,6 +1,7 @@
 //! STL is short enough to be read here: triangles, as text or as numbers.
 
-use miru3d_glb_writer::{Converted, Failure, Glb, Node, Primitive, room};
+use miru3d_glb_writer::words::{find, float, word};
+use miru3d_glb_writer::{Converted, Failure, Glb, Node, Primitive, STEP, room};
 
 pub fn convert(name: &str, bytes: &[u8]) -> Result<Converted, Failure> {
     let mut out = Converted {
@@ -9,18 +10,17 @@ pub fn convert(name: &str, bytes: &[u8]) -> Result<Converted, Failure> {
     };
     room(bytes.len(), 3)?;
     let corners = if is_text(bytes) {
-        text(&String::from_utf8_lossy(bytes))?
+        text(bytes)?
     } else {
         binary(bytes, &mut out)?
     };
     if corners.is_empty() {
         return Err(Failure::empty("the STL has no triangles"));
     }
-    // Z is up in STL. Its normals are often wrong, so they come from the triangles.
-    let positions: Vec<f32> = corners.iter().flat_map(|[x, y, z]| [*x, *z, -*y]).collect();
+    // The normals are often wrong, so they come from the triangles.
     let mut glb = Glb::default();
     let primitive = Primitive {
-        positions: &positions,
+        positions: corners.as_flattened(),
         material: Some(glb.plain()),
         ..Primitive::default()
     };
@@ -49,28 +49,11 @@ fn is_text(bytes: &[u8]) -> bool {
     solid && whole != Some(bytes.len()) && !bytes[..bytes.len().min(512)].contains(&0)
 }
 
-fn text(text: &str) -> Result<Vec<[f32; 3]>, Failure> {
-    let mut out = vec![];
-    let mut ended = false;
-    for (i, line) in text.lines().enumerate() {
-        let mut words = line.split_ascii_whitespace();
-        let word = words.next().unwrap_or_default().to_ascii_lowercase();
-        match word.as_str() {
-            "vertex" => {
-                let mut next = || words.next()?.parse::<f32>().ok();
-                let corner = (|| Some([next()?, next()?, next()?]))();
-                // A file that was cut off mostly ends inside a line.
-                let lost = || match text.lines().nth(i + 1) {
-                    Some(_) => {
-                        Failure::broken(format!("line {} of the STL has no three numbers", i + 1))
-                    }
-                    None => Failure::truncated("the STL ends in the middle of a triangle"),
-                };
-                out.push(corner.ok_or_else(lost)?);
-            }
-            "endsolid" => ended = true,
-            "solid" | "facet" => ended = false,
-            _ => {}
+fn text(text: &[u8]) -> Result<Vec<[f32; 3]>, Failure> {
+    let (mut out, mut ended, mut at) = (vec![], false, 0);
+    while at < text.len() {
+        for _ in 0..STEP {
+            at = line(text, at, &mut out, &mut ended)?;
         }
     }
     if !ended {
@@ -84,6 +67,51 @@ fn text(text: &str) -> Result<Vec<[f32; 3]>, Failure> {
     Ok(out)
 }
 
+/// Reads the line at `at`, and tells where the next one is.
+#[inline(never)]
+fn line(
+    text: &[u8],
+    at: usize,
+    out: &mut Vec<[f32; 3]>,
+    ended: &mut bool,
+) -> Result<usize, Failure> {
+    // Up to the next word of the line
+    let skip = |mut at: usize| {
+        while text.get(at).is_some_and(|b| *b <= b' ' && *b != b'\n') {
+            at += 1;
+        }
+        at
+    };
+    let start = skip(at);
+    let mut at = word(text, start);
+    let first = &text[start.min(text.len())..at.min(text.len())];
+    if first.eq_ignore_ascii_case(b"vertex") {
+        let mut corner = [0.0; 3];
+        for to in &mut corner {
+            let (v, end) = float(text, skip(at));
+            at = end;
+            let Some(v) = v else {
+                // A file that was cut off mostly ends inside a line.
+                let Some(end) = find(text, at, b'\n').filter(|i| i + 1 < text.len()) else {
+                    return Err(Failure::truncated(
+                        "the STL ends in the middle of a triangle",
+                    ));
+                };
+                let line = text[..end].iter().filter(|b| **b == b'\n').count() + 1;
+                let why = format!("line {line} of the STL has no three numbers");
+                return Err(Failure::broken(why));
+            };
+            *to = v;
+        }
+        out.push(up(corner));
+    } else if first.eq_ignore_ascii_case(b"endsolid") {
+        *ended = true;
+    } else if first.eq_ignore_ascii_case(b"solid") || first.eq_ignore_ascii_case(b"facet") {
+        *ended = false;
+    }
+    Ok(find(text, at, b'\n').map_or(text.len(), |i| i + 1))
+}
+
 fn binary(bytes: &[u8], out: &mut Converted) -> Result<Vec<[f32; 3]>, Failure> {
     let count =
         count(bytes).ok_or_else(|| Failure::truncated("the STL is shorter than its header"))?;
@@ -95,15 +123,35 @@ fn binary(bytes: &[u8], out: &mut Converted) -> Result<Vec<[f32; 3]>, Failure> {
         )));
     };
     // The two bytes at the end were not meant for it, but some programs keep a color there.
-    if triangles.iter().any(|t| t[48..] != [0, 0]) {
+    if triangles.chunks(STEP).any(colored) {
         out.skipped.push("face-colors");
     }
-    let number = |b: &[u8; 4]| f32::from_le_bytes(*b);
-    let corners = triangles.iter().flat_map(|t| t[12..48].as_chunks::<12>().0);
-    Ok(corners
-        .map(|c| {
-            let n = c.as_chunks::<4>().0;
-            [number(&n[0]), number(&n[1]), number(&n[2])]
-        })
-        .collect())
+    let mut corners = Vec::with_capacity(count * 3);
+    for some in triangles.chunks(STEP) {
+        add(some, &mut corners);
+    }
+    Ok(corners)
+}
+
+#[inline(never)]
+fn colored(triangles: &[[u8; 50]]) -> bool {
+    triangles.iter().fold(0, |all, t| all | t[48] | t[49]) != 0
+}
+
+#[inline(never)]
+fn add(triangles: &[[u8; 50]], out: &mut Vec<[f32; 3]>) {
+    let corners = triangles.iter().flat_map(|t| {
+        // The first is the normal.
+        let [_, a, b, c] = [0, 12, 24, 36].map(|at| {
+            let number = |at: usize| f32::from_le_bytes([t[at], t[at + 1], t[at + 2], t[at + 3]]);
+            up([number(at), number(at + 4), number(at + 8)])
+        });
+        [a, b, c]
+    });
+    out.extend(corners);
+}
+
+/// Z is up in STL.
+fn up([x, y, z]: [f32; 3]) -> [f32; 3] {
+    [x, z, -y]
 }

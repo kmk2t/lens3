@@ -1,95 +1,364 @@
 use miru3d_glb_writer::poly::triangulate;
+use miru3d_glb_writer::words::{digits, find, float};
 use miru3d_glb_writer::{
-    Code, Converted, Failure, Glb, Material, Node, Primitive, Shape, Texture, beside, room,
+    Code, Converted, Failure, Glb, Material, Node, Primitive, STEP, Shape, Texture, beside, room,
     to_linear,
 };
 use ply_rs_bw::parser::{Parser, Reader};
-use ply_rs_bw::ply::{ElementDef, Property, PropertyAccess, PropertyAccessResult};
+use ply_rs_bw::ply::{ElementDef, Encoding, PropertyAccess, PropertyType, ScalarType};
 
-/// A vertex, a face, or something that is not used. One type for all, because the reader is built
-/// again for every type, and it is most of the size of this importer.
-#[derive(Default, Clone)]
-struct Item {
-    position: [f32; 3],
-    normal: [f32; 3],
-    /// sRGB
-    color: [f32; 3],
-    uv: [f32; 2],
-    /// Of a face
-    corners: Vec<i32>,
-    /// Two numbers for every corner
-    uvs: Vec<f32>,
-}
-
-impl PropertyAccess for Item {
-    fn new() -> Item {
-        Item::default()
-    }
-    fn set_property(&mut self, name: &str, value: Property) -> PropertyAccessResult {
-        match (name, value) {
-            ("vertex_indices" | "vertex_index", value) => self.corners = whole(value),
-            ("texcoord", Property::ListFloat(v)) => self.uvs = v,
-            (_, value) => return self.set_number(name, &value),
-        }
-        PropertyAccessResult::Set
+/// The crate reads the header only. Its way to read the rest asks for the name of every number.
+struct Nothing;
+impl PropertyAccess for Nothing {
+    fn new() -> Nothing {
+        Nothing
     }
 }
 
-impl Item {
-    fn set_number(&mut self, name: &str, value: &Property) -> PropertyAccessResult {
-        let v = number(value);
-        let part = match value {
-            Property::Float(_) | Property::Double(_) => v,
-            Property::UShort(_) => v / 65535.0,
-            _ => v / 255.0,
-        };
-        // Captures of real places as splats keep the color as the first part of a wave.
-        let wave = 0.5 + 0.282_094_8 * v;
+/// What a number of a vertex is for. The second number tells which one of it: x, y or z.
+#[derive(Clone, Copy)]
+enum Use {
+    Position(usize),
+    Normal(usize),
+    /// Numbers of light from 0 to 1, or floats
+    Color(usize),
+    /// Captures of real places as splats keep the color as the first part of a wave.
+    Wave(usize),
+    Uv(usize),
+    /// Of a face: numbers of vertices
+    Corners,
+    /// Of a face: two numbers for every corner
+    Uvs,
+    Nothing,
+}
+
+impl Use {
+    fn new(name: &str, list: bool) -> Use {
         match name {
-            "x" => self.position[0] = v,
-            "y" => self.position[1] = v,
-            "z" => self.position[2] = v,
-            "nx" => self.normal[0] = v,
-            "ny" => self.normal[1] = v,
-            "nz" => self.normal[2] = v,
-            "red" | "diffuse_red" | "r" => self.color[0] = part,
-            "green" | "diffuse_green" | "g" => self.color[1] = part,
-            "blue" | "diffuse_blue" | "b" => self.color[2] = part,
-            "f_dc_0" => self.color[0] = wave,
-            "f_dc_1" => self.color[1] = wave,
-            "f_dc_2" => self.color[2] = wave,
-            "s" | "u" | "texture_u" => self.uv[0] = v,
-            "t" | "v" | "texture_v" => self.uv[1] = v,
-            _ => return PropertyAccessResult::Ignored,
+            "vertex_indices" | "vertex_index" if list => Use::Corners,
+            "texcoord" if list => Use::Uvs,
+            _ if list => Use::Nothing,
+            "x" => Use::Position(0),
+            "y" => Use::Position(1),
+            "z" => Use::Position(2),
+            "nx" => Use::Normal(0),
+            "ny" => Use::Normal(1),
+            "nz" => Use::Normal(2),
+            "red" | "diffuse_red" | "r" => Use::Color(0),
+            "green" | "diffuse_green" | "g" => Use::Color(1),
+            "blue" | "diffuse_blue" | "b" => Use::Color(2),
+            "f_dc_0" => Use::Wave(0),
+            "f_dc_1" => Use::Wave(1),
+            "f_dc_2" => Use::Wave(2),
+            "s" | "u" | "texture_u" => Use::Uv(0),
+            "t" | "v" | "texture_v" => Use::Uv(1),
+            _ => Use::Nothing,
         }
-        PropertyAccessResult::Set
+    }
+
+    fn turned(self, kind: &ScalarType, v: f32) -> f32 {
+        match self {
+            Use::Color(_) => to_linear(match kind {
+                ScalarType::Float | ScalarType::Double => v,
+                ScalarType::UShort => v / 65535.0,
+                _ => v / 255.0,
+            }),
+            Use::Wave(_) => to_linear(0.5 + 0.282_094_8 * v),
+            Use::Uv(1) => 1.0 - v,
+            _ => v,
+        }
     }
 }
 
-fn number(value: &Property) -> f32 {
-    match *value {
-        Property::Char(v) => v.into(),
-        Property::UChar(v) => v.into(),
-        Property::Short(v) => v.into(),
-        Property::UShort(v) => v.into(),
-        Property::Int(v) => v as f32,
-        Property::UInt(v) => v as f32,
-        Property::Float(v) => v,
-        Property::Double(v) => v as f32,
-        _ => 0.0,
+struct Column {
+    /// What the count of a list is
+    list: Option<ScalarType>,
+    kind: ScalarType,
+    to: Use,
+}
+
+/// The arrays of the vertices. Those that the file does not have stay empty.
+#[derive(Default)]
+struct Vertices {
+    positions: Vec<[f32; 3]>,
+    normals: Vec<[f32; 3]>,
+    /// Linear
+    colors: Vec<[f32; 4]>,
+    uvs: Vec<[f32; 2]>,
+}
+
+impl Vertices {
+    /// The array for a number, how many it has for every vertex, and which one of these it is
+    fn of(&mut self, to: Use) -> Option<(&mut [f32], usize, usize)> {
+        let (all, width, k) = match to {
+            Use::Position(k) => (self.positions.as_flattened_mut(), 3, k),
+            Use::Normal(k) => (self.normals.as_flattened_mut(), 3, k),
+            Use::Color(k) | Use::Wave(k) => (self.colors.as_flattened_mut(), 4, k),
+            Use::Uv(k) => (self.uvs.as_flattened_mut(), 2, k),
+            _ => return None,
+        };
+        (!all.is_empty()).then_some((all, width, k))
+    }
+
+    /// The same vertices in another order, or only some of them
+    fn picked(&self, from: impl Iterator<Item = usize> + Clone) -> Vertices {
+        fn pick<T: Copy>(all: &[T], from: impl Iterator<Item = usize>) -> Vec<T> {
+            from.filter_map(|i| all.get(i).copied()).collect()
+        }
+        Vertices {
+            positions: pick(&self.positions, from.clone()),
+            normals: pick(&self.normals, from.clone()),
+            colors: pick(&self.colors, from.clone()),
+            uvs: pick(&self.uvs, from),
+        }
     }
 }
 
-/// Numbers of vertices. Those that are too large become negative, and there is no such vertex.
-fn whole(value: Property) -> Vec<i32> {
-    match value {
-        Property::ListInt(v) => v,
-        Property::ListUInt(v) => v.into_iter().map(|v| v as i32).collect(),
-        Property::ListUChar(v) => v.into_iter().map(i32::from).collect(),
-        Property::ListChar(v) => v.into_iter().map(i32::from).collect(),
-        Property::ListShort(v) => v.into_iter().map(i32::from).collect(),
-        Property::ListUShort(v) => v.into_iter().map(i32::from).collect(),
-        _ => vec![],
+#[derive(Default)]
+struct Faces {
+    /// Numbers of vertices. One below 0 becomes one that is too large, and there is no such vertex.
+    corners: Vec<u32>,
+    uvs: Vec<f32>,
+    /// Where the corners and the `uvs` of every face end
+    ends: Vec<[u32; 2]>,
+    /// Whether some do not have three corners, or have `uvs`
+    mixed: bool,
+}
+
+impl Faces {
+    fn end(&mut self) {
+        let end = [self.corners.len() as u32, self.uvs.len() as u32];
+        self.mixed |= end != [self.ends.len() as u32 * 3 + 3, 0];
+        self.ends.push(end);
+    }
+
+    /// The corners and the `uvs` of every face
+    fn iter(&self) -> impl Iterator<Item = (&[u32], &[f32])> {
+        let mut start = [0; 2];
+        self.ends.iter().map(move |end| {
+            let [from, to] = [start, *end].map(|e| e.map(|e| e as usize));
+            start = *end;
+            (&self.corners[from[0]..to[0]], &self.uvs[from[1]..to[1]])
+        })
+    }
+}
+
+/// The part of the file after the header
+struct Body<'a> {
+    bytes: &'a [u8],
+    at: usize,
+    encoding: Encoding,
+}
+
+fn size(kind: &ScalarType) -> usize {
+    match kind {
+        ScalarType::Char | ScalarType::UChar => 1,
+        ScalarType::Short | ScalarType::UShort => 2,
+        ScalarType::Int | ScalarType::UInt | ScalarType::Float => 4,
+        ScalarType::Double => 8,
+    }
+}
+
+/// `b` has as many bytes as the number takes, or more.
+fn number(b: &[u8], kind: &ScalarType, big: bool) -> f64 {
+    let (mut all, size) = ([0; 8], size(kind));
+    all[..size].copy_from_slice(&b[..size]);
+    if big {
+        all[..size].reverse();
+    }
+    let [a, b, c, d, ..] = all;
+    match kind {
+        ScalarType::Char => (a as i8).into(),
+        ScalarType::UChar => a.into(),
+        ScalarType::Short => i16::from_le_bytes([a, b]).into(),
+        ScalarType::UShort => u16::from_le_bytes([a, b]).into(),
+        ScalarType::Int => i32::from_le_bytes([a, b, c, d]).into(),
+        ScalarType::UInt => u32::from_le_bytes([a, b, c, d]).into(),
+        ScalarType::Float => f32::from_le_bytes([a, b, c, d]).into(),
+        ScalarType::Double => f64::from_le_bytes(all),
+    }
+}
+
+/// The number of a vertex. One below 0 becomes one that is too large.
+fn whole(v: f64) -> u32 {
+    if v < 0.0 { v as i32 as u32 } else { v as u32 }
+}
+
+impl Body<'_> {
+    fn truncated(&self) -> Failure {
+        Failure::truncated("the PLY ends within its body")
+    }
+
+    /// Reads vertices that take the same number of bytes each, all numbers of one name at a time.
+    fn table(
+        &mut self,
+        columns: &[Column],
+        count: usize,
+        out: Option<&mut Vertices>,
+    ) -> Result<(), Failure> {
+        let stride: usize = columns.iter().map(|c| size(&c.kind)).sum();
+        let end = count
+            .checked_mul(stride)
+            .and_then(|n| n.checked_add(self.at));
+        let end = end.filter(|end| *end <= self.bytes.len());
+        let end = end.ok_or_else(|| self.truncated())?;
+        let rows = &self.bytes[self.at..end];
+        self.at = end;
+        let Some(out) = out else { return Ok(()) };
+        let big = self.encoding == Encoding::BinaryBigEndian;
+        let mut at = 0;
+        for c in columns {
+            let (kind, to, from) = (&c.kind, c.to, at);
+            at += size(kind);
+            let Some((all, width, k)) = out.of(to) else {
+                continue;
+            };
+            // Of a byte there are only so many.
+            let table: Vec<f32> = match kind {
+                ScalarType::UChar => (0..=255u8).map(|v| to.turned(kind, v.into())).collect(),
+                _ => vec![],
+            };
+            let plain = matches!(to, Use::Position(_) | Use::Normal(_) | Use::Uv(0));
+            let some = all.chunks_mut(STEP * width).zip(rows.chunks(STEP * stride));
+            for (all, rows) in some {
+                let (to_all, from_all) = ((all, width, k), (rows, stride, from));
+                match kind {
+                    ScalarType::UChar => column(to_all, from_all, |[b]| table[b as usize]),
+                    ScalarType::Float if plain && !big => {
+                        column(to_all, from_all, f32::from_le_bytes)
+                    }
+                    ScalarType::Double => column(to_all, from_all, |b: [u8; 8]| {
+                        to.turned(kind, number(&b, kind, big) as f32)
+                    }),
+                    _ if size(kind) == 4 => column(to_all, from_all, |b: [u8; 4]| {
+                        to.turned(kind, number(&b, kind, big) as f32)
+                    }),
+                    _ if size(kind) == 2 => column(to_all, from_all, |b: [u8; 2]| {
+                        to.turned(kind, number(&b, kind, big) as f32)
+                    }),
+                    _ => column(to_all, from_all, |b: [u8; 1]| {
+                        to.turned(kind, number(&b, kind, big) as f32)
+                    }),
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Reads elements one after the other: lines of text, and those with lists. `start` is the number
+    /// of the first one. There are at most `STEP / 8` in a call.
+    #[inline(never)]
+    fn rows(
+        &mut self,
+        columns: &[Column],
+        elements: std::ops::Range<usize>,
+        vertices: &mut Vertices,
+        faces: Option<&mut Faces>,
+    ) -> Result<(), Failure> {
+        let text = self.encoding == Encoding::Ascii;
+        let mut none = Faces::default();
+        let is_face = faces.is_some();
+        let faces = faces.unwrap_or(&mut none);
+        for i in elements {
+            if text && self.at >= self.bytes.len() {
+                return Err(self.truncated());
+            }
+            for c in columns {
+                let Some(list) = &c.list else {
+                    let v = self.next(&c.kind)?;
+                    if let Some((all, width, k)) = vertices.of(c.to) {
+                        all[i * width + k] = c.to.turned(&c.kind, v as f32);
+                    }
+                    continue;
+                };
+                let count = self.next(list)?;
+                if count.is_nan() || count < 0.0 {
+                    return Err(Failure::broken("a list in the PLY has less than nothing"));
+                }
+                self.list(c, count as usize, faces)?;
+            }
+            if text {
+                let end = find(self.bytes, self.at, b'\n');
+                self.at = end.map_or(self.bytes.len(), |end| end + 1);
+            }
+            if is_face {
+                faces.end();
+            }
+        }
+        Ok(())
+    }
+
+    #[inline(always)]
+    fn list(&mut self, c: &Column, count: usize, faces: &mut Faces) -> Result<(), Failure> {
+        let int = matches!(c.kind, ScalarType::Int | ScalarType::UInt);
+        if self.encoding == Encoding::BinaryLittleEndian && int {
+            let bytes = self.bytes.get(self.at..).unwrap_or_default();
+            let all = bytes.as_chunks::<4>().0.get(..count);
+            let all = all.ok_or_else(|| self.truncated())?;
+            self.at += count * 4;
+            if let Use::Corners = c.to {
+                match *all {
+                    [x, y, z] => faces.corners.extend([x, y, z].map(u32::from_le_bytes)),
+                    _ => faces
+                        .corners
+                        .extend(all.iter().map(|b| u32::from_le_bytes(*b))),
+                }
+            }
+            return Ok(());
+        }
+        for _ in 0..count {
+            let v = self.next(&c.kind)?;
+            match c.to {
+                Use::Corners => faces.corners.push(whole(v)),
+                Use::Uvs => faces.uvs.push(v as f32),
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    #[inline(always)]
+    fn next(&mut self, kind: &ScalarType) -> Result<f64, Failure> {
+        if self.encoding != Encoding::Ascii {
+            let end = self.at + size(kind);
+            let bytes = self.bytes.get(self.at..end);
+            let bytes = bytes.ok_or_else(|| self.truncated())?;
+            self.at = end;
+            let big = self.encoding == Encoding::BinaryBigEndian;
+            return Ok(number(bytes, kind, big));
+        }
+        let byte = |at: usize| self.bytes.get(at).copied().unwrap_or(b'\n');
+        while byte(self.at) <= b' ' && byte(self.at) != b'\n' {
+            self.at += 1;
+        }
+        if !matches!(kind, ScalarType::Float | ScalarType::Double) {
+            let minus = byte(self.at) == b'-';
+            let (v, n) = digits(self.bytes, self.at + usize::from(minus));
+            let end = self.at + usize::from(minus) + n;
+            if (1..16).contains(&n) && byte(end) <= b' ' {
+                self.at = end;
+                return Ok(if minus { -(v as f64) } else { v as f64 });
+            }
+        }
+        let (v, end) = float(self.bytes, self.at);
+        self.at = end;
+        v.map(f64::from)
+            .ok_or_else(|| Failure::broken("a line of the PLY lacks a number"))
+    }
+}
+
+/// One number of each row goes to one of every vertex. Both come as the numbers, how many there are
+/// for each, and which one it is.
+#[inline(never)]
+fn column<const N: usize>(
+    (to, width, k): (&mut [f32], usize, usize),
+    (from, stride, at): (&[u8], usize, usize),
+    turn: impl Fn([u8; N]) -> f32,
+) {
+    for (to, from) in to.chunks_exact_mut(width).zip(from.chunks_exact(stride)) {
+        if let (Some(to), Some(from)) = (to.get_mut(k), from[at..].first_chunk()) {
+            *to = turn(*from);
+        }
     }
 }
 
@@ -105,128 +374,168 @@ fn has(element: &ElementDef, names: &[&str]) -> bool {
     names.iter().any(|n| element.properties.contains_key(*n))
 }
 
+/// Where the body starts
+fn split(bytes: &[u8]) -> usize {
+    let end = b"end_header";
+    let header = bytes.windows(end.len()).position(|w| w == end);
+    let end = header.and_then(|h| find(bytes, h, b'\n'));
+    end.map_or(bytes.len(), |end| end + 1)
+}
+
+/// In memory, a vertex or a face takes less than this.
+const ITEM: usize = 192;
+
 pub fn convert(name: &str, bytes: &[u8]) -> Result<Converted, Failure> {
-    let bytes = tidy(bytes);
+    let start = split(bytes);
     // What a line of the header says takes far more memory than the line.
     #[cfg(not(target_arch = "wasm32"))]
-    {
-        let end = bytes.windows(10).position(|w| w == b"end_header");
-        room(end.unwrap_or(bytes.len()), 30)?;
-    }
-    let mut reader = Reader::new(&bytes[..]);
-    let header = Parser::<Item>::new()
-        .read_header(&mut reader)
+    room(start, 30)?;
+    // The crate takes only ASCII.
+    let ascii = |b: &u8| if b.is_ascii() { *b } else { b'?' };
+    let header: Vec<u8> = bytes[..start].iter().map(ascii).collect();
+    let header = Parser::<Nothing>::new()
+        .read_header(&mut Reader::new(&header[..]))
         .map_err(failure)?;
+    let mut body = Body {
+        bytes,
+        at: start,
+        encoding: header.encoding,
+    };
     let mut out = Converted {
         format: "PLY".into(),
         ..Converted::default()
     };
-    let mut vertices: Vec<Item> = vec![];
-    let mut faces: Vec<Item> = vec![];
+    let (mut vertices, mut faces) = (Vertices::default(), Faces::default());
     let mut all = 0usize;
-    let [mut normals, mut colors, mut uvs] = [false; 3];
     for (kind, element) in &header.elements {
         if element.properties.is_empty() {
             continue;
         }
+        let count = element.count;
         // Every one takes at least a byte. This also keeps a wrong number from taking all memory.
-        if element.count > bytes.len() {
-            let count = element.count;
+        if count > bytes.len() {
             return Err(Failure::truncated(format!(
                 "the PLY has less than {count} {kind}"
             )));
         }
         // In memory an element takes far more than that byte.
-        if element.count > 30_000_000 {
-            return Err(Failure::too_large(format!(
-                "the PLY has {} {kind}",
-                element.count
-            )));
+        if count > 30_000_000 {
+            return Err(Failure::too_large(format!("the PLY has {count} {kind}")));
         }
-        all = all.saturating_add(element.count);
-        room(all, 2 * size_of::<Item>())?;
-        match kind.as_str() {
+        all = all.saturating_add(count);
+        room(all, ITEM)?;
+        let columns: Vec<Column> = (element.properties.iter())
+            .map(|(name, p)| match p.data_type.clone() {
+                PropertyType::Scalar(kind) => Column {
+                    list: None,
+                    kind,
+                    to: Use::new(name, false),
+                },
+                PropertyType::List(list, kind) => Column {
+                    list: Some(list),
+                    kind,
+                    to: Use::new(name, true),
+                },
+            })
+            .collect();
+        let colors = has(element, &["red", "diffuse_red", "r"]);
+        let mut none = Vertices::default();
+        let (mut strips, mut to) = (Faces::default(), None);
+        let own = match kind.as_str() {
             "vertex" => {
                 let splats = has(element, &["f_dc_0"]);
-                normals = has(element, &["nx"]) && !splats;
-                colors = splats || has(element, &["red", "diffuse_red", "r"]);
-                uvs = has(element, &["s", "u", "texture_u"]);
                 if splats {
                     out.skipped.push("splats");
                 }
-                vertices = Parser::new()
-                    .read_payload_for_element(&mut reader, element, &header)
-                    .map_err(failure)?;
+                let size = |on: bool| if on { count } else { 0 };
+                let normals = has(element, &["nx"]) && !splats;
+                let uvs = has(element, &["s", "u", "texture_u"]);
+                vertices = Vertices {
+                    positions: vec![[0.0; 3]; count],
+                    normals: vec![[0.0; 3]; size(normals)],
+                    colors: vec![[0.0, 0.0, 0.0, 1.0]; size(splats || colors)],
+                    uvs: vec![[0.0, 1.0]; size(uvs)],
+                };
+                &mut vertices
             }
             "face" | "tristrips" => {
-                if has(element, &["red", "diffuse_red", "r"]) {
+                if colors {
                     out.skipped.push("face-colors");
                 }
-                let read: Vec<Item> = Parser::new()
-                    .read_payload_for_element(&mut reader, element, &header)
-                    .map_err(failure)?;
-                if kind == "face" {
-                    faces.extend(read);
+                to = Some(if kind == "face" {
+                    &mut faces
                 } else {
-                    // Every number makes a face.
-                    let all = read.iter().map(|f| f.corners.len()).sum();
-                    room(all, 2 * size_of::<Item>() + 16)?;
-                    faces.extend(read.iter().flat_map(|f| strips(&f.corners)));
-                }
+                    &mut strips
+                });
+                &mut none
             }
             _ => {
-                if kind == "edge" && element.count > 0 {
+                if kind == "edge" && count > 0 {
                     out.skipped.push("lines");
                 }
-                Parser::<Item>::new()
-                    .read_payload_for_element(&mut reader, element, &header)
-                    .map_err(failure)?;
+                &mut none
+            }
+        };
+        let fixed = columns.iter().all(|c| c.list.is_none());
+        if fixed && to.is_none() && header.encoding != Encoding::Ascii {
+            body.table(&columns, count, Some(own))?;
+            continue;
+        }
+        for start in (0..count).step_by(STEP / 8) {
+            let some = start..(start + STEP / 8).min(count);
+            body.rows(&columns, some, own, to.as_deref_mut())?;
+        }
+        if kind == "tristrips" {
+            // Every number makes a face.
+            room(strips.corners.len(), ITEM + 16)?;
+            for (strip, _) in strips.iter() {
+                add_strips(strip, &mut faces);
             }
         }
     }
-    let points = faces.iter().all(|f| f.corners.len() < 3);
-    if points {
-        vertices.retain(|v| v.position.iter().all(|p| p.is_finite()));
+    let points = faces.iter().all(|(corners, _)| corners.len() < 3);
+    let finite = |p: &[f32; 3]| p.iter().all(|v| v.is_finite());
+    if points && !vertices.positions.iter().all(finite) {
+        let places = &vertices.positions;
+        vertices = vertices.picked((0..places.len()).filter(|i| finite(&places[*i])));
     }
-    if vertices.is_empty() {
+    if vertices.positions.is_empty() {
         return Err(Failure::empty("the PLY has no vertices"));
     }
 
-    let corners = |f: &Item| -> Option<Vec<u32>> {
-        let there = |i: &i32| usize::try_from(*i).is_ok_and(|i| i < vertices.len());
-        let all = f.corners.iter().all(there);
-        all.then(|| f.corners.iter().map(|i| *i as u32).collect())
-    };
-    let lost = || Failure::broken("a face of the PLY has a vertex that does not exist");
+    let count = vertices.positions.len() as u32;
+    let there = |some: &[u32]| some.iter().fold(0, |most, i| most.max(*i)) < count;
+    if !faces.corners.chunks(STEP).all(there) {
+        return Err(Failure::broken(
+            "a face of the PLY has a vertex that does not exist",
+        ));
+    }
+    room(faces.corners.len(), 40)?;
     let mut indices = vec![];
-    let all: usize = faces.iter().map(|f| f.corners.len()).sum();
-    room(all, 40)?;
-    if faces.iter().any(|f| !f.uvs.is_empty()) {
-        room(all, 2 * size_of::<Item>())?;
+    if !faces.uvs.is_empty() && !points {
+        room(faces.corners.len(), ITEM)?;
         // A vertex can have another place on the image in every face, so none is shared.
-        uvs = true;
-        let mut own = vec![];
-        for f in &mut faces {
-            let start = own.len() as u32;
-            for (k, i) in corners(f).ok_or_else(lost)?.into_iter().enumerate() {
-                let mut v = vertices[i as usize].clone();
-                if let Some(uv) = f.uvs.get(k * 2..k * 2 + 2) {
-                    v.uv = [uv[0], uv[1]];
-                }
-                own.push(v);
+        let mut own = vertices.picked(faces.corners.iter().map(|i| *i as usize));
+        own.uvs.resize(own.positions.len(), [0.0, 1.0]);
+        let mut start = 0;
+        for (corners, uvs) in faces.iter() {
+            let end = start + corners.len();
+            for (to, uv) in own.uvs[start..end].iter_mut().zip(uvs.as_chunks().0) {
+                let [u, v]: [f32; 2] = *uv;
+                *to = [u, 1.0 - v];
             }
-            f.corners = (start as i32..own.len() as i32).collect();
+            start = end;
         }
         vertices = own;
+        faces.corners = (0..faces.corners.len() as u32).collect();
     }
-    let positions: Vec<[f32; 3]> = vertices.iter().map(|v| v.position).collect();
-    for f in &faces {
-        let there = |i: &i32| usize::try_from(*i).is_ok_and(|i| i < positions.len());
-        if !f.corners.iter().all(there) {
-            return Err(lost());
+    if faces.mixed {
+        indices.reserve(faces.corners.len());
+        for (corners, _) in faces.iter() {
+            triangulate(&vertices.positions, corners, &mut indices);
         }
-        let corners: Vec<u32> = f.corners.iter().map(|i| *i as u32).collect();
-        triangulate(&positions, &corners, &mut indices);
+    } else {
+        indices = std::mem::take(&mut faces.corners);
     }
 
     let mut glb = Glb::default();
@@ -236,7 +545,7 @@ pub fn convert(name: &str, bytes: &[u8]) -> Result<Converted, Failure> {
         .filter_map(|c| c.trim().strip_prefix("TextureFile "))
         .collect();
     let material = match images[..] {
-        [image] if uvs && !points => {
+        [image] if !vertices.uvs.is_empty() && !points => {
             let image = glb.image_file(&beside(name, image));
             glb.material(&Material {
                 color: [1.0; 4],
@@ -249,38 +558,26 @@ pub fn convert(name: &str, bytes: &[u8]) -> Result<Converted, Failure> {
                 out.skipped.push("images");
             }
             // The colors of the vertices are the whole color, not a tint on gray.
-            if colors {
+            if vertices.colors.is_empty() {
+                glb.plain()
+            } else {
                 glb.material(&Material {
                     color: [1.0; 4],
                     ..Material::default()
                 })
-            } else {
-                glb.plain()
             }
         }
     };
-    let list = |on: bool, f: fn(&Item) -> Vec<f32>| -> Vec<f32> {
-        if !on {
-            return vec![];
-        }
-        vertices.iter().flat_map(f).collect()
-    };
-    let normals = list(normals, |v| v.normal.to_vec());
-    let colors = list(colors, |v| {
-        let [r, g, b] = v.color.map(to_linear);
-        vec![r, g, b, 1.0]
-    });
-    let uvs = list(uvs, |v| vec![v.uv[0], 1.0 - v.uv[1]]);
     let primitive = Primitive {
         shape: if points {
             Shape::Points
         } else {
             Shape::Triangles
         },
-        positions: positions.as_flattened(),
-        normals: &normals,
-        uvs: &[uvs],
-        colors: &colors,
+        positions: vertices.positions.as_flattened(),
+        normals: vertices.normals.as_flattened(),
+        uvs: &[vertices.uvs.into_flattened()],
+        colors: vertices.colors.as_flattened(),
         indices: &indices,
         material: Some(material),
         ..Primitive::default()
@@ -296,51 +593,15 @@ pub fn convert(name: &str, bytes: &[u8]) -> Result<Converted, Failure> {
 }
 
 /// The triangles of strips, which are divided by -1. Every other one is turned over.
-fn strips(all: &[i32]) -> Vec<Item> {
-    let mut out = vec![];
-    for strip in all.split(|i| *i == -1) {
+fn add_strips(all: &[u32], to: &mut Faces) {
+    for strip in all.split(|i| *i == u32::MAX) {
         for (i, t) in strip.windows(3).enumerate() {
-            let corners = if i % 2 == 0 {
-                vec![t[0], t[1], t[2]]
-            } else {
-                vec![t[1], t[0], t[2]]
-            };
-            out.push(Item {
-                corners,
-                ..Item::default()
-            });
+            let first = [[t[0], t[1]], [t[1], t[0]]][i % 2];
+            to.corners.extend(first);
+            to.corners.push(t[2]);
+            to.end();
         }
     }
-    out
-}
-
-/// The reader takes only ASCII in the header, and only digits in a body of text. A number that is
-/// none becomes one that is too large, which `convert` leaves out.
-fn tidy(bytes: &[u8]) -> Vec<u8> {
-    let end = b"end_header";
-    let body = bytes
-        .windows(end.len())
-        .position(|w| w == end)
-        .map_or(bytes.len(), |i| i + end.len());
-    let (header, body) = bytes.split_at(body);
-    let ascii = |b: &u8| if b.is_ascii() { *b } else { b'?' };
-    let mut out: Vec<u8> = header.iter().map(ascii).collect();
-    out.reserve(body.len());
-    let text = header
-        .split(|b| *b == b'\n')
-        .any(|l| l.starts_with(b"format ascii"));
-    let mut at = 0;
-    while let (true, Some(next)) = (text, body.get(at..at + 3)) {
-        if next.eq_ignore_ascii_case(b"nan") || next.eq_ignore_ascii_case(b"inf") {
-            out.extend(b"9e99");
-            at += 3;
-        } else {
-            out.push(next[0]);
-            at += 1;
-        }
-    }
-    out.extend(&body[at..]);
-    out
 }
 
 /// Whether the file can be told to be one by its bytes

@@ -174,6 +174,72 @@ test("lets the GPU build all shaders at once, and tells it nothing twice", async
   expect(calls.told).toBe(0);
 });
 
+test("draws many parts in few calls, and of two in the same place the later one", async ({
+  page,
+}) => {
+  const seen = await page.evaluate(async () => {
+    const { viewer, changed, colors, startEditor } = window.page;
+    let draws = 0;
+    const gl = WebGL2RenderingContext.prototype;
+    const { drawElements, drawElementsInstanced } = gl;
+    gl.drawElements = function (...args: Parameters<typeof drawElements>) {
+      draws++;
+      drawElements.apply(this, args);
+    };
+    gl.drawElementsInstanced = function (...args: Parameters<typeof drawElementsInstanced>) {
+      draws++;
+      drawElementsInstanced.apply(this, args);
+    };
+    /** Red and blue squares, each at its place, which share their shapes or have one each */
+    const open = async (squares: string, place: (i: number) => number[], shared: boolean) => {
+      const file = await changed("quad.glb", (json) => {
+        json.materials = [
+          [1, 0, 0, 1],
+          [0, 0, 1, 1],
+        ].map((baseColorFactor) => ({
+          pbrMetallicRoughness: { baseColorFactor },
+          extensions: { KHR_materials_unlit: {} },
+        }));
+        const [primitive] = json.meshes[0].primitives;
+        const mesh = (material: number) => ({ primitives: [{ ...primitive, material }] });
+        const kinds = [...squares].map((c) => "rb".indexOf(c));
+        json.meshes = shared ? [mesh(0), mesh(1)] : kinds.map(mesh);
+        json.nodes = kinds.map((kind, i) => ({
+          mesh: shared ? kind : i,
+          translation: place(i),
+        }));
+        json.scenes = [{ nodes: kinds.map((_, i) => i) }];
+      });
+      await viewer.load(file);
+      viewer.setCamera({ eye: [0, 0, 4], target: [0, 0, 0], fov: 45, near: 0.1, far: 100 });
+      draws = 0;
+      return colors([[0.5, 0.5]])[0];
+    };
+    const out = [];
+    for (const shared of [true, false]) {
+      await open("rb".repeat(100), (i) => [3 * (i % 20), 3 * Math.floor(i / 20), 0], shared);
+      const calls = draws;
+      const same = [];
+      for (const squares of ["rbr", "rb", "rrbbrrb", "brbbr"])
+        same.push(await open(squares, () => [0, 0, 0], shared));
+      // Without the last one, the one before it is seen.
+      const editor = await startEditor(viewer);
+      editor.select(4);
+      editor.remove();
+      same.push(colors([[0.5, 0.5]])[0]);
+      editor.undo();
+      same.push(colors([[0.5, 0.5]])[0]);
+      editor.dispose();
+      out.push({ calls, same });
+    }
+    return out;
+  });
+  for (const { calls, same } of seen) {
+    expect(calls).toBe(2);
+    expect(same).toEqual([RED, BLUE, BLUE, RED, BLUE, RED]);
+  }
+});
+
 test("loads the decoders only for the models that need them", async ({ page }) => {
   const asked: string[] = [];
   page.context().on("request", (r) => asked.push(r.url()));

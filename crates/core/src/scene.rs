@@ -1,7 +1,9 @@
 //! A model in memory: shapes, materials, nodes, skins and animations, and the pose they give at a time.
 
+use crate::array::{Array, STEP};
 use glam::{BVec3, Mat4, Quat, Vec3};
-use miru3d_splats::Splats;
+use miru3d_splats::{Splats, WIDTH};
+use std::cell::OnceCell;
 use std::ops::Range;
 
 /// How a surface lets the light through
@@ -176,27 +178,29 @@ pub struct Geometry {
     /// What the indices make
     pub mode: Mode,
     /// 3 numbers per vertex
-    pub positions: Vec<f32>,
+    pub positions: Array<f32>,
     /// 3 numbers per vertex
-    pub normals: Vec<f32>,
+    pub normals: Array<f32>,
     /// 2 numbers per vertex
-    pub uvs: Vec<f32>,
+    pub uvs: Array<f32>,
     /// A second set of UVs
-    pub uvs1: Vec<f32>,
+    pub uvs1: Array<f32>,
     /// RGBA (linear)
-    pub colors: Vec<f32>,
+    pub colors: Array<f32>,
     /// 4 per vertex
-    pub joints: Vec<f32>,
+    pub joints: Array<f32>,
     /// 4 per vertex, which add up to 1
-    pub weights: Vec<f32>,
-    /// Vertices: 3 for every triangle, 2 for every line, 1 for every point
-    pub indices: Vec<u32>,
+    pub weights: Array<f32>,
+    /// Vertices: 3 for every triangle, 2 for every line, 1 for every point. Without any, all the
+    /// vertices are used in their order.
+    pub indices: Array<u32>,
     /// The morph targets
     pub targets: Vec<Target>,
+    pub(crate) ends: OnceCell<(Vec3, Vec3)>,
 }
 
 impl Geometry {
-    fn arrays(&mut self) -> [(&mut Vec<f32>, usize); 7] {
+    fn arrays(&mut self) -> [(&mut Array<f32>, usize); 7] {
         [
             (&mut self.positions, 3),
             (&mut self.normals, 3),
@@ -215,13 +219,26 @@ impl Geometry {
         arrays + targets + self.indices.len() * 4
     }
 
+    /// How many vertices are drawn, as often as they are
+    pub fn corners(&self) -> usize {
+        match self.indices.len() {
+            0 => self.positions.len() / 3,
+            n => n,
+        }
+    }
+
+    /// The box around the positions, without those that are not finite
+    pub fn extent(&self) -> (Vec3, Vec3) {
+        *self.ends.get_or_init(|| extent(&self.positions))
+    }
+
     /// Some files give every part of a model the vertices of the whole model. This keeps the ones in use.
     pub fn drop_unused(&mut self) {
         let count = self.positions.len() / 3;
-        if self.indices.len() >= count {
+        if self.corners() >= count {
             return;
         }
-        let kept = renumber(&mut self.indices);
+        let kept = renumber(self.indices.to_mut());
         let mut new = vec![u32::MAX; count];
         for (to, i) in kept.iter().enumerate() {
             new[*i as usize] = to as u32;
@@ -232,7 +249,8 @@ impl Geometry {
                     .iter()
                     .flat_map(|i| &v[*i as usize * n..*i as usize * n + n])
                     .copied()
-                    .collect();
+                    .collect::<Vec<f32>>()
+                    .into();
             }
         }
         for t in &mut self.targets {
@@ -249,7 +267,7 @@ impl Geometry {
 
     /// Positions and normals with the morph targets added
     pub fn morphed(&self, weights: &[f32]) -> (Vec<f32>, Vec<f32>) {
-        let (mut p, mut n) = (self.positions.clone(), self.normals.clone());
+        let (mut p, mut n) = (self.positions.to_vec(), self.normals.to_vec());
         for (t, w) in self.targets.iter().zip(weights) {
             if *w == 0.0 {
                 continue;
@@ -267,6 +285,169 @@ impl Geometry {
         }
         (p, n)
     }
+}
+
+/// Morph targets by vertex: each one is read and written once, however many targets move it.
+#[derive(Default)]
+pub(crate) struct Moves {
+    /// For each vertex, where its own in `all` end
+    ends: Vec<u32>,
+    /// The target, and how far it moves the position and the normal
+    all: Vec<(u32, [f32; 6])>,
+}
+
+impl Moves {
+    pub(crate) fn new(g: &Geometry) -> Moves {
+        if g.targets.is_empty() {
+            return Moves::default();
+        }
+        let mut ends = vec![0u32; g.positions.len() / 3];
+        for t in &g.targets {
+            for some in t.at.chunks(STEP) {
+                count_some(&mut ends, some);
+            }
+        }
+        let mut sum = 0;
+        for e in &mut ends {
+            sum += *e;
+            *e = sum - *e;
+        }
+        let mut all = vec![(0, [0.0; 6]); sum as usize];
+        for (k, t) in g.targets.iter().enumerate() {
+            let by = t.positions.chunks(STEP).zip(t.normals.chunks(STEP));
+            for (at, (p, n)) in t.at.chunks(STEP).zip(by) {
+                sort_some(&mut ends, &mut all, k as u32, at, p, n);
+            }
+        }
+        Moves { ends, all }
+    }
+
+    pub(crate) fn none(&self) -> bool {
+        self.ends.is_empty()
+    }
+
+    /// Like [`Geometry::morphed`], in the place of what is in `out`
+    pub(crate) fn apply(&self, g: &Geometry, weights: &[f32], out: &mut (Vec<f32>, Vec<f32>)) {
+        for (to, from) in [(&mut out.0, &g.positions), (&mut out.1, &g.normals)] {
+            to.clear();
+            to.extend_from_slice(from);
+        }
+        let mut first = 0;
+        let (p, n) = (out.0.as_chunks_mut::<3>().0, out.1.as_chunks_mut::<3>().0);
+        for (k, ends) in self.ends.chunks(STEP).enumerate() {
+            let at = k * STEP;
+            let n = n.get_mut(at..).unwrap_or_default();
+            first = move_some(&self.all, first, ends, weights, &mut p[at..], n);
+        }
+    }
+}
+
+#[inline(never)]
+fn count_some(ends: &mut [u32], at: &[u32]) {
+    for i in at {
+        ends[*i as usize] += 1;
+    }
+}
+
+#[inline(never)]
+fn sort_some(
+    ends: &mut [u32],
+    all: &mut [(u32, [f32; 6])],
+    k: u32,
+    at: &[u32],
+    p: &[Vec3],
+    n: &[Vec3],
+) {
+    for ((i, p), n) in at.iter().zip(p).zip(n) {
+        let to = &mut ends[*i as usize];
+        all[*to as usize] = (k, [p.x, p.y, p.z, n.x, n.y, n.z]);
+        *to += 1;
+    }
+}
+
+#[inline(never)]
+fn move_some(
+    all: &[(u32, [f32; 6])],
+    mut first: usize,
+    ends: &[u32],
+    weights: &[f32],
+    p: &mut [[f32; 3]],
+    n: &mut [[f32; 3]],
+) -> usize {
+    for (i, (end, p)) in ends.iter().zip(p).enumerate() {
+        let own = &all[first..*end as usize];
+        first = *end as usize;
+        if own.is_empty() {
+            continue;
+        }
+        let [mut a, mut b, mut c] = *p;
+        let [mut d, mut e, mut f] = [0.0; 3];
+        for (k, by) in own {
+            let w = weights.get(*k as usize).copied().unwrap_or(0.0);
+            a += by[0] * w;
+            b += by[1] * w;
+            c += by[2] * w;
+            d += by[3] * w;
+            e += by[4] * w;
+            f += by[5] * w;
+        }
+        *p = [a, b, c];
+        if let Some([x, y, z]) = n.get_mut(i) {
+            *x += d;
+            *y += e;
+            *z += f;
+        }
+    }
+    first
+}
+
+/// The box around points, without those that are not finite: one of these would hide everything.
+pub(crate) fn around(points: impl Iterator<Item = Vec3>) -> (Vec3, Vec3) {
+    let none = (Vec3::INFINITY, Vec3::NEG_INFINITY);
+    let points = points.filter(|p| p.is_finite());
+    points.fold(none, |(low, high), p| (low.min(p), high.max(p)))
+}
+
+pub(crate) fn extent(positions: &[f32]) -> (Vec3, Vec3) {
+    let (mut low, mut high) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
+    for some in positions.as_chunks::<3>().0.chunks(STEP) {
+        let (a, b) = some_extent(some);
+        (low, high) = (low.min(a), high.max(b));
+    }
+    (low, high)
+}
+
+#[inline(never)]
+fn some_extent(points: &[[f32; 3]]) -> (Vec3, Vec3) {
+    // Times 0, a number that is not finite is NaN, and so is every sum with it. Mostly there is none,
+    // and nothing has to be asked point by point.
+    let (mut low, mut high) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
+    let mut none = Vec3::ZERO;
+    for p in points {
+        let p = Vec3::from(*p);
+        (low, high) = (low.min(p), high.max(p));
+        none += p * 0.0;
+    }
+    if none == Vec3::ZERO {
+        return (low, high);
+    }
+    around(points.iter().map(|p| Vec3::from(*p)))
+}
+
+/// The corners of a box in a place
+pub(crate) fn corners((low, high): (Vec3, Vec3), m: Mat4) -> impl Iterator<Item = Vec3> {
+    (0..8).map(move |k| {
+        let high_at = BVec3::new(k & 1 != 0, k & 2 != 0, k & 4 != 0);
+        m.transform_point3(Vec3::select(high_at, high, low))
+    })
+}
+
+/// Whether every axis still points along one: the box of a shape is then the box of its corners.
+pub(crate) fn is_straight(m: Mat4) -> bool {
+    [m.x_axis, m.y_axis, m.z_axis].iter().all(|a| {
+        let a = a.truncate().abs();
+        a.element_sum() - a.max_element() <= a.max_element() * 1e-6
+    })
 }
 
 fn ends(indices: &[u32]) -> (usize, usize) {
@@ -429,12 +610,22 @@ impl Track {
     }
 
     /// The time of the last key, in seconds
+    // A model can have thousands of tracks: see `STEP`. And `f32::max` is no instruction of WASM.
+    #[inline(never)]
     pub fn end(&self) -> f32 {
-        self.times.iter().copied().fold(0.0, f32::max)
+        let later = |end: f32, t: &f32| if *t > end { *t } else { end };
+        self.times.iter().fold(0.0, later)
     }
 
     /// The value at a time. Before the first key and after the last one it stays the same.
     pub fn at(&self, time: f32) -> Vec<f32> {
+        let mut out = vec![0.0; self.width];
+        self.write(time, &mut out);
+        out
+    }
+
+    /// Like `at`, to where there is room for all numbers of a key
+    fn write(&self, time: f32, out: &mut [f32]) {
         let next = self.times.partition_point(|t| *t <= time);
         let w = self.width;
         let cubic = self.curve == Curve::Cubic;
@@ -446,27 +637,29 @@ impl Track {
         let (a, b) = (next.saturating_sub(1), next.min(self.times.len() - 1));
         let span = self.times[b] - self.times[a];
         if a == b || self.curve == Curve::Step || span <= 0.0 {
-            return key(a, 1).to_vec();
+            return out[..w].copy_from_slice(key(a, 1));
         }
         let t = (time - self.times[a]) / span;
         let (from, to) = (key(a, 1), key(b, 1));
         if cubic {
-            let (out, into) = (key(a, 2), key(b, 0));
+            let (leave, into) = (key(a, 2), key(b, 0));
             let (t2, t3) = (t * t, t * t * t);
-            return (0..w)
-                .map(|i| {
-                    (2.0 * t3 - 3.0 * t2 + 1.0) * from[i]
-                        + (t3 - 2.0 * t2 + t) * span * out[i]
-                        + (3.0 * t2 - 2.0 * t3) * to[i]
-                        + (t3 - t2) * span * into[i]
-                })
-                .collect();
+            for (i, v) in out[..w].iter_mut().enumerate() {
+                *v = (2.0 * t3 - 3.0 * t2 + 1.0) * from[i]
+                    + (t3 - 2.0 * t2 + t) * span * leave[i]
+                    + (3.0 * t2 - 2.0 * t3) * to[i]
+                    + (t3 - t2) * span * into[i];
+            }
+            return;
         }
         if self.path == Path::Rotation {
             let q = |v: &[f32]| unit(Quat::from_slice(v));
-            return q(from).slerp(q(to), t).to_array().to_vec();
+            let turned = q(from).slerp(q(to), t);
+            return out[..w].copy_from_slice(&turned.to_array());
         }
-        from.iter().zip(to).map(|(a, b)| a + (b - a) * t).collect()
+        for (v, (a, b)) in out.iter_mut().zip(from.iter().zip(to)) {
+            *v = a + (b - a) * t;
+        }
     }
 }
 
@@ -545,7 +738,7 @@ pub struct Scene {
 
 /// Captures of real places have a few splats far away from the rest, for the sky or by mistake.
 /// This box leaves them out when they would make everything else tiny.
-fn crowd(all: impl Iterator<Item = Vec3>, count: usize) -> Option<(Vec3, Vec3)> {
+fn crowd(count: usize, at: impl Fn(usize) -> Vec3) -> Option<(Vec3, Vec3)> {
     /// So few are no capture.
     const FEW: usize = 1000;
     /// Enough to tell where most of them are
@@ -553,9 +746,13 @@ fn crowd(all: impl Iterator<Item = Vec3>, count: usize) -> Option<(Vec3, Vec3)> 
     let (mut min, mut max) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
     let every = count.div_ceil(LOOK_AT).max(1);
     let mut some: [Vec<f32>; 3] = Default::default();
-    for (i, p) in all.filter(|p| p.is_finite()).enumerate() {
-        (min, max) = (min.min(p), max.max(p));
-        if count >= FEW && i % every == 0 {
+    for start in (0..count).step_by(STEP) {
+        let (low, high) = box_of_some(start..(start + STEP).min(count), &at);
+        (min, max) = (min.min(low), max.max(high));
+    }
+    if count >= FEW {
+        let all = (0..count).step_by(every).map(&at);
+        for p in all.filter(|p| p.is_finite()) {
             some.iter_mut()
                 .zip(p.to_array())
                 .for_each(|(s, v)| s.push(v));
@@ -569,14 +766,25 @@ fn crowd(all: impl Iterator<Item = Vec3>, count: usize) -> Option<(Vec3, Vec3)> 
     }
     let edge = some[0].len() / 100;
     let ends = some.map(|mut s| {
-        s.sort_unstable_by(f32::total_cmp);
-        (s[edge], s[s.len() - 1 - edge])
+        let last = s.len() - 1 - edge;
+        let low = *s.select_nth_unstable_by(edge, f32::total_cmp).1;
+        (low, *s.select_nth_unstable_by(last, f32::total_cmp).1)
     });
     let (low, high) = (Vec3::from(ends.map(|e| e.0)), Vec3::from(ends.map(|e| e.1)));
     if (max - min).length() <= 3.0 * (high - low).length() {
         return Some((min, max));
     }
     Some((low, high))
+}
+
+/// The box of those places that are finite. It does at most `STEP` in a call.
+#[inline(never)]
+fn box_of_some(some: Range<usize>, at: impl Fn(usize) -> Vec3) -> (Vec3, Vec3) {
+    let (mut min, mut max) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
+    for p in some.map(at).filter(|p| p.is_finite()) {
+        (min, max) = (min.min(p), max.max(p));
+    }
+    (min, max)
 }
 
 impl Scene {
@@ -595,16 +803,17 @@ impl Scene {
         let playing = animation.and_then(|(i, time)| Some((self.animations.get(i)?, time)));
         if let Some((animation, time)) = playing {
             for t in &animation.tracks {
-                let v = t.at(time);
+                if t.path == Path::Weights {
+                    weights[t.node] = t.at(time);
+                    continue;
+                }
+                let mut v = [0.0; 4];
+                t.write(time, &mut v);
                 let node = &mut local[t.node];
                 match t.path {
                     Path::Translation => node.translation = Vec3::from_slice(&v),
-                    Path::Rotation => node.rotation = unit(Quat::from_slice(&v)),
-                    Path::Scale => node.scale = Vec3::from_slice(&v),
-                    Path::Weights => {
-                        weights[t.node] = v;
-                        continue;
-                    }
+                    Path::Rotation => node.rotation = unit(Quat::from_array(v)),
+                    _ => node.scale = Vec3::from_slice(&v),
                 }
                 matrix[t.node] = None;
             }
@@ -644,12 +853,6 @@ impl Scene {
     /// The box around the model, with the skins and the morph targets applied
     pub fn bounds(&self, pose: &Pose) -> (Vec3, Vec3) {
         let (mut min, mut max) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
-        let mut add = |p: Vec3| {
-            // A broken number would hide everything.
-            if p.is_finite() {
-                (min, max) = (min.min(p), max.max(p));
-            }
-        };
         // A large shape that many nodes show would take minutes point by point. Past this
         // many points, the corners of its own box stand for it: a little too large where
         // it is turned.
@@ -657,25 +860,21 @@ impl Scene {
         // What is still spent past it, on shapes that bend
         let mut bent = 4_000_000usize;
         let mut made: (Option<usize>, Vec<Mat4>) = (None, vec![]);
-        let mut boxes = vec![None; self.primitives.len()];
         for (node, primitive) in self.instances() {
             let g = &self.primitives[primitive].geometry;
             let all = g.positions.as_chunks::<3>().0;
             let bends = (self.nodes[node].skin.is_some() && !g.joints.is_empty())
                 || (!g.targets.is_empty() && pose.weights[node].iter().any(|w| *w != 0.0));
             let over = all.len() > left;
-            if over && (!bends || bent == 0) {
-                let (low, high) = *boxes[primitive].get_or_insert_with(|| {
-                    let points = all.iter().map(|p| Vec3::from(*p));
-                    let points = points.filter(|p| p.is_finite());
-                    points.fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(low, high), p| {
-                        (low.min(p), high.max(p))
-                    })
-                });
-                for k in 0..8 {
-                    let high_at = BVec3::new(k & 1 != 0, k & 2 != 0, k & 4 != 0);
-                    add(pose.world[node].transform_point3(Vec3::select(high_at, high, low)));
-                }
+            // Where it is not turned, its own box is exactly the one that its points make.
+            if !bends && (over || is_straight(pose.world[node])) || over && bent == 0 {
+                let (low, high) = around(corners(g.extent(), pose.world[node]));
+                (min, max) = (min.min(low), max.max(high));
+                continue;
+            }
+            // Its points are all between these. When those are inside already, none can matter.
+            let inside = |p: Vec3| p.cmpge(min).all() && p.cmple(max).all();
+            if !bends && corners(g.extent(), pose.world[node]).all(inside) {
                 continue;
             }
             left = left.saturating_sub(all.len());
@@ -686,16 +885,18 @@ impl Scene {
                 bent = bent.saturating_sub(all.len() / step + 1);
             }
             let morphed;
-            let mut positions = &g.positions;
+            let mut positions = &g.positions[..];
             if !over && pose.weights[node].iter().any(|w| *w != 0.0) && !g.targets.is_empty() {
                 morphed = g.morphed(&pose.weights[node]).0;
                 positions = &morphed;
             }
-            let points = positions.as_chunks::<3>().0.iter().map(|p| Vec3::from(*p));
-            match self.nodes[node].skin.filter(|_| !g.joints.is_empty()) {
-                None => points
-                    .step_by(step)
-                    .for_each(|p| add(pose.world[node].transform_point3(p))),
+            let points = positions.as_chunks::<3>().0;
+            let some = |count: usize| (0..count.div_ceil(step)).map(|i| i * step);
+            let (low, high) = match self.nodes[node].skin.filter(|_| !g.joints.is_empty()) {
+                None => {
+                    let world = pose.world[node];
+                    around(some(points.len()).map(|i| world.transform_point3(points[i].into())))
+                }
                 Some(skin) => {
                     if made.0 != Some(skin) {
                         made = (Some(skin), self.joints(skin, pose).collect());
@@ -703,21 +904,26 @@ impl Scene {
                         (left, bent) = (left.saturating_sub(cost), bent.saturating_sub(cost));
                     }
                     let m = &made.1;
-                    let rows = g.joints.as_chunks::<4>().0.iter();
-                    let rows = rows.zip(g.weights.as_chunks::<4>().0);
-                    for (p, (j, w)) in points.zip(rows).step_by(step) {
+                    let (joints, weights) =
+                        (g.joints.as_chunks::<4>().0, g.weights.as_chunks::<4>().0);
+                    let count = points.len().min(joints.len()).min(weights.len());
+                    around(some(count).map(|i| {
+                        let (p, j, w) = (points[i].into(), joints[i], weights[i]);
                         let part = |k: usize| m[j[k] as usize].transform_point3(p) * w[k];
-                        add(part(0) + part(1) + part(2) + part(3));
-                    }
+                        part(0) + part(1) + part(2) + part(3)
+                    }))
                 }
-            }
+            };
+            (min, max) = (min.min(low), max.max(high));
         }
-        let places = self.splats.places().zip(self.splats.parts());
-        let places = places.map(|(p, part)| {
-            let node = self.splat_nodes.get(part);
-            node.map_or(Vec3::NAN, |n| pose.world[*n].transform_point3(p.into()))
-        });
-        if let Some((low, high)) = crowd(places, self.splats.len()) {
+        let all = self.splats.data.as_chunks::<WIDTH>().0;
+        let at = |i: usize| {
+            let [x, y, z, part, ..] = all[i];
+            let node = self.splat_nodes.get(part as usize & 0xffff);
+            let p = Vec3::from_array([x, y, z].map(f32::from_bits));
+            node.map_or(Vec3::NAN, |n| pose.world[*n].transform_point3(p))
+        };
+        if let Some((low, high)) = crowd(all.len(), at) {
             (min, max) = (min.min(low), max.max(high));
         }
         if min.x > max.x {
@@ -732,7 +938,7 @@ impl Scene {
         for (_, p) in self.instances() {
             let g = &self.primitives[p].geometry;
             let per = g.mode as usize + 1;
-            out[per - 1] += g.indices.len() / per;
+            out[per - 1] += g.corners() / per;
         }
         out
     }
@@ -753,5 +959,44 @@ impl Scene {
         all.sort_unstable();
         all.dedup();
         all.len()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn morph_targets_by_vertex_move_it_as_far() {
+        let count = STEP + 9;
+        let numbers = |by: usize| -> Vec<f32> {
+            let all = 0..count * 3;
+            // Each target leaves some vertices where they are.
+            all.map(|i| (i / 3 % by % 2 * (i % 11)) as f32 * 0.25)
+                .collect()
+        };
+        for normals in [true, false] {
+            let some = |by| if normals { numbers(by) } else { vec![] };
+            let g = Geometry {
+                positions: numbers(2).into(),
+                normals: some(3).into(),
+                targets: [5, 4, 7]
+                    .map(|by| Target::new(&numbers(by), &some(by + 1), count))
+                    .into(),
+                ..Geometry::default()
+            };
+            let moves = Moves::new(&g);
+            let mut out = Default::default();
+            for weights in [
+                vec![0.5, -2.0, 0.25],
+                vec![0.0, 1.0, 0.0],
+                vec![1.0],
+                vec![],
+            ] {
+                moves.apply(&g, &weights, &mut out);
+                assert!(out == g.morphed(&weights), "{weights:?}");
+            }
+        }
+        assert!(Moves::new(&Geometry::default()).none());
     }
 }

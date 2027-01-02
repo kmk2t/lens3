@@ -29,6 +29,9 @@ panic = "abort"
 [profile.release.package.miru3d-meshopt]
 opt-level = 3
 
+[profile.release.package.miru3d-uri]
+opt-level = 3
+
 # For the modules that are only loaded for some models, and work on them for long
 [profile.fast]
 inherits = "release"

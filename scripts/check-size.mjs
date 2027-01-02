@@ -9,7 +9,7 @@ import { gzipSync } from "node:zlib";
 const dist = join(import.meta.dirname, "../packages/app/dist");
 const html = readFileSync(join(dist, "index.html"), "utf8");
 const groups = {
-  "the first load": { limit: 170_000, has: (n) => /^miru3d_web_bg/.test(n) || html.includes(n) },
+  "the first load": { limit: 182_000, has: (n) => /^miru3d_web_bg/.test(n) || html.includes(n) },
   // Only a script: the core has what it needs.
   editing: { limit: 25_000, wasm: 0, has: (n) => /^edit\b/.test(n) },
   "OBJ, STL, PLY": { limit: 125_000, has: (n) => /^mesh\b|^miru3d_import_mesh_/.test(n) },

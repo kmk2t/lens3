@@ -179,7 +179,7 @@ impl Viewer {
             }
             let place = self.pose.world[i.node];
             let ends = self.meshes[i.mesh].extent;
-            let bends = !self.scene.primitives[i.mesh].geometry.targets.is_empty();
+            let bends = !self.meshes[i.mesh].moves.none();
             let room = if bends { room } else { Vec3::ZERO };
             for k in 0..8 {
                 let end = |bit: usize| if k >> bit & 1 == 0 { ends.0 } else { ends.1 };
@@ -257,8 +257,8 @@ impl Viewer {
         }
         let to_clip = Mat4::from_translation(Vec3::NEG_ONE) * Mat4::from_scale(Vec3::splat(2.0));
         let mut done = Ok(());
-        for k in 0..self.instances.len() {
-            let i = self.instances[k];
+        for k in 0..self.drawn.len() {
+            let i = self.drawn[k];
             if done.is_ok() && self.casts(i) {
                 done = self.mark(i, edit::Mark::Shadow, self.shadow.place, to_clip);
             }

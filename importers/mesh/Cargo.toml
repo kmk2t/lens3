@@ -11,7 +11,6 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 miru3d-glb-writer = { path = "../../crates/glb-writer" }
 ply-rs-bw = "4.0.1"
-tobj = { version = "4.0.5", default-features = false }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen.workspace = true

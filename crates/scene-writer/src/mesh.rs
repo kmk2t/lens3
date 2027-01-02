@@ -1,13 +1,11 @@
 use crate::material::Materials;
 use baozi_core::{
-    AttributeDomain, ColorInterpretation, InfluenceRows, LogicalMesh, MeshInstance, MorphDelta,
-    MorphMode, Primitive, Scene, TexcoordValues, TopologyKind,
+    AttributeDomain, ColorChannel, ColorInterpretation, InfluenceRows, LogicalMesh, MeshInstance,
+    MorphDelta, MorphMode, Primitive, Scene, TexcoordValues, TopologyKind,
 };
-use miru3d_glb_writer::{Glb, Shape, Target, most, poly, to_linear};
+use miru3d_glb_writer::same::Vertices;
+use miru3d_glb_writer::{Glb, STEP, Shape, Target, most, poly, to_linear};
 use std::collections::HashMap;
-
-/// What makes a vertex: its number in the file, and the values that can differ at every corner
-type Key = (usize, [u32; 11]);
 
 /// A primitive in arrays, as it goes into the GLB
 #[derive(Default)]
@@ -118,71 +116,25 @@ impl<'a> Writer<'a> {
             && shape == Shape::Triangles
             && (self.cages.iter()).any(|c| c.contains(&format!(" {name}: ")));
         let round = round.then(|| smooth(p, &positions, &corners));
-        let influences = p.influences.as_ref().zip(joints);
-        let mut out = Part {
-            shape,
-            uvs: vec![vec![]; p.texcoords.len().min(2)],
-            ..Part::default()
+        let mut reader = Reader {
+            p,
+            positions: &positions,
+            round: round.as_deref(),
+            colors,
+            influences: p.influences.as_ref().zip(joints),
+            seen: Vertices::new(positions.len()),
+            vertices: vec![],
+            out: Part {
+                shape,
+                uvs: vec![vec![]; p.texcoords.len().min(2)],
+                ..Part::default()
+            },
         };
-        let mut seen: HashMap<Key, u32> = HashMap::new();
-        let mut vertices = vec![];
-        for (corner, face) in corners {
-            let Some(vertex) = p.try_vertex_index(corner).filter(|v| *v < positions.len()) else {
-                continue;
-            };
-            let at = |domain| match domain {
-                AttributeDomain::Vertex => vertex,
-                AttributeDomain::Corner => corner,
-                AttributeDomain::Face => face,
-                _ => usize::MAX,
-            };
-            let normal = match (&round, &p.normals) {
-                (Some(round), _) => round.get(vertex).copied(),
-                (_, Some(n)) => n.values.get(at(n.domain)).copied(),
-                _ => None,
-            };
-            let mut uvs = [0.0f32; 4];
-            for (set, channel) in p.texcoords.iter().take(2).enumerate() {
-                let i = at(channel.domain);
-                let uv = match &channel.values {
-                    TexcoordValues::Vec2(v) => v.get(i).copied(),
-                    TexcoordValues::Vec3(v) => v.get(i).map(|v| [v[0], v[1]]),
-                    _ => None,
-                };
-                let [u, v] = uv.unwrap_or_default();
-                uvs[set * 2..][..2].copy_from_slice(&[u, 1.0 - v]);
-            }
-            let color = colors.map(|c| {
-                let [r, g, b, a] = c.values.get(at(c.domain)).copied().unwrap_or([1.0; 4]);
-                match c.color_space {
-                    ColorInterpretation::SrgbColor => [to_linear(r), to_linear(g), to_linear(b), a],
-                    _ => [r, g, b, a],
-                }
-            });
-            let mut bits = [0; 11];
-            let normal_or = normal.unwrap_or_default();
-            let color_or = color.unwrap_or_default();
-            let values = normal_or.iter().chain(&uvs).chain(&color_or);
-            for (bit, v) in bits.iter_mut().zip(values) {
-                *bit = v.to_bits();
-            }
-            let i = *seen.entry((vertex, bits)).or_insert_with(|| {
-                out.positions.extend(positions[vertex]);
-                out.normals.extend(normal.iter().flatten());
-                for (set, to) in out.uvs.iter_mut().enumerate() {
-                    to.extend(&uvs[set * 2..][..2]);
-                }
-                out.colors.extend(color.iter().flatten());
-                if let Some((rows, still)) = influences {
-                    let (joints, weights) = strongest(rows, vertex, still);
-                    out.joints.extend(joints);
-                    out.weights.extend(weights);
-                }
-                vertices.push(vertex);
-                vertices.len() as u32 - 1
-            });
-            out.indices.push(i);
-        }
+        reader.out.indices.reserve_exact(corners.len());
+        corners.chunks(STEP).for_each(|some| reader.some(some));
+        let Reader {
+            mut out, vertices, ..
+        } = reader;
         out.targets = morphs(m, p, &positions, &vertices);
         out
     }
@@ -210,6 +162,86 @@ impl<'a> Writer<'a> {
             inverse.push(same);
         }
         Some(glb.skin(&joints, &inverse))
+    }
+}
+
+/// Brings the corners of a primitive into the arrays of a part.
+struct Reader<'a> {
+    p: &'a Primitive,
+    positions: &'a [[f32; 3]],
+    /// Normals for every vertex, instead of those of the file
+    round: Option<&'a [[f32; 3]]>,
+    colors: Option<&'a ColorChannel>,
+    influences: Option<(&'a InfluenceRows, usize)>,
+    seen: Vertices<11>,
+    /// The numbers in the file of those in `out`
+    vertices: Vec<usize>,
+    out: Part,
+}
+
+impl Reader<'_> {
+    /// For up to `STEP` corners
+    #[inline(never)]
+    fn some(&mut self, corners: &[(usize, usize)]) {
+        let (p, out) = (self.p, &mut self.out);
+        for (corner, face) in corners.iter().copied() {
+            let Some(vertex) = p.try_vertex_index(corner) else {
+                continue;
+            };
+            let at = |domain| match domain {
+                AttributeDomain::Vertex => vertex,
+                AttributeDomain::Corner => corner,
+                AttributeDomain::Face => face,
+                _ => usize::MAX,
+            };
+            let normal = match (self.round, &p.normals) {
+                (Some(round), _) => round.get(vertex).copied(),
+                (_, Some(n)) => n.values.get(at(n.domain)).copied(),
+                _ => None,
+            };
+            let mut uvs = [0.0f32; 4];
+            for (set, channel) in p.texcoords.iter().take(2).enumerate() {
+                let i = at(channel.domain);
+                let uv = match &channel.values {
+                    TexcoordValues::Vec2(v) => v.get(i).copied(),
+                    TexcoordValues::Vec3(v) => v.get(i).map(|v| [v[0], v[1]]),
+                    _ => None,
+                };
+                let [u, v] = uv.unwrap_or_default();
+                uvs[set * 2..][..2].copy_from_slice(&[u, 1.0 - v]);
+            }
+            let color =
+                (self.colors).map(|c| (c.values.get(at(c.domain)).copied()).unwrap_or([1.0; 4]));
+            let ([x, y, z], [a, b, c, d]) = (normal.unwrap_or_default(), uvs);
+            let [red, green, blue, alpha] = color.unwrap_or_default();
+            let values = [x, y, z, a, b, c, d, red, green, blue, alpha].map(f32::to_bits);
+            let (i, new) = self.seen.add(vertex, values);
+            out.indices.push(i);
+            if !new {
+                continue;
+            }
+            self.vertices.push(vertex);
+            out.positions.extend(self.positions[vertex]);
+            if let Some(normal) = normal {
+                out.normals.extend(normal);
+            }
+            for (to, uv) in out.uvs.iter_mut().zip(uvs.as_chunks::<2>().0) {
+                to.extend(uv);
+            }
+            if let Some(c) = self.colors {
+                let light = match c.color_space {
+                    ColorInterpretation::SrgbColor => [red, green, blue].map(to_linear),
+                    _ => [red, green, blue],
+                };
+                out.colors.extend(light);
+                out.colors.push(alpha);
+            }
+            if let Some((rows, still)) = self.influences {
+                let (joints, weights) = strongest(rows, vertex, still);
+                out.joints.extend(joints);
+                out.weights.extend(weights);
+            }
+        }
     }
 }
 

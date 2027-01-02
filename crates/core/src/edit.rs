@@ -104,14 +104,6 @@ impl Target {
     }
 }
 
-/// Whether every axis still points along one: the box of a shape is then the box of its corners.
-fn is_straight(m: Mat4) -> bool {
-    [m.x_axis, m.y_axis, m.z_axis].iter().all(|a| {
-        let a = a.truncate().abs();
-        a.element_sum() - a.max_element() <= a.max_element() * 1e-6
-    })
-}
-
 fn in_order(nodes: &[u32]) -> Vec<usize> {
     let mut all: Vec<usize> = nodes.iter().map(|n| *n as usize).collect();
     all.sort_unstable();
@@ -153,6 +145,7 @@ impl Viewer {
     /// Leaves out these nodes, and shows all others.
     pub fn hide(&mut self, nodes: &[u32]) {
         self.shadow.stale = true;
+        self.unsettled = true;
         let nodes = in_order(nodes);
         for i in &mut self.instances {
             i.hidden = nodes.binary_search(&i.node).is_ok();
@@ -163,6 +156,7 @@ impl Viewer {
     /// roughness, and 0 to leave out the image with the color. NaN stands for what the file has.
     pub fn paint(&mut self, nodes: &[u32], material: Option<usize>, values: [f32; 7]) {
         self.shadow.stale = true;
+        self.unsettled = true;
         let nodes = in_order(nodes);
         let [r, g, b, opacity, metalness, roughness, image] = values;
         let or = |v: f32, own: f32| if v.is_nan() { own } else { v };
@@ -230,15 +224,13 @@ impl Viewer {
         } else {
             0
         };
-        let s = self.shader(all & SKIN | cut | ID)?;
+        let s = self.shader(all & (SKIN | PART) | cut | ID)?;
         self.morph(i);
-        let place = view * self.place_of(i);
-        let mv = if i.first_joint.is_some() { view } else { place };
         let (gl, s, m) = (&self.gl, &self.shaders[s], &self.meshes[i.mesh]);
         unsafe {
             gl.use_program(Some(s.program));
             gl.uniform_matrix_4_f32_slice(s.proj.as_ref(), false, proj.as_ref());
-            gl.uniform_matrix_4_f32_slice(s.model_view.as_ref(), false, mv.as_ref());
+            let mirrored = self.put(s, i, view, &mut None);
             let id = match mark {
                 Mark::Pick(id) => id,
                 _ => 255,
@@ -262,12 +254,12 @@ impl Viewer {
                 gl.bind_texture(glow::TEXTURE_2D, map);
             }
             if let Mark::Pick(_) = mark {
-                self.set_sides(place, m.material.double_sided, None);
+                self.set_sides(mirrored, m.material.double_sided, None);
             } else {
                 gl.disable(glow::CULL_FACE);
             }
-            gl.bind_vertex_array(Some(m.vao));
-            gl.draw_elements(gl_mode(m.mode), m.count, glow::UNSIGNED_INT, 0);
+            gl.bind_vertex_array(m.vao);
+            m.draw(gl);
         }
         Ok(())
     }
@@ -276,6 +268,7 @@ impl Viewer {
     pub fn pick(&mut self, x: f32, y: f32) -> Res<Option<usize>> {
         let (w, h) = (self.size.0 as f32, self.size.1 as f32);
         let (view, proj) = self.matrices();
+        self.settle()?;
         // Only the few pixels around the point, as if they were the whole canvas
         let near = Mat4::from_scale(Vec3::new(w / SIDE as f32, h / SIDE as f32, 1.0))
             * Mat4::from_translation(Vec3::new(1.0 - 2.0 * x / w, 2.0 * y / h - 1.0, 0.0));
@@ -378,17 +371,19 @@ impl Viewer {
         let mut turned = vec![];
         let mut left = 20_000_000usize;
         let mut kept: Option<(usize, [Vec<f32>; 3])> = None;
+        let mut moved = (vec![], vec![]);
         for i in self.instances.iter().copied().filter(|i| !i.hidden) {
             let out = nodes.as_ref().map(|n| n.binary_search(&i.node).is_err());
             if out == Some(true) {
                 continue;
             }
             let m = &self.meshes[i.mesh];
-            let fits = self.points(m.buffers[0]) <= left;
+            let fits = m.points <= left;
             if let (Some(first), Some((joints, weights)), true) = (i.first_joint, m.skin, fits) {
                 if kept.as_ref().map(|k| k.0) != Some(i.mesh) {
                     drop(kept.take());
-                    let read = [m.buffers[0], joints, weights].map(|b| self.read(b));
+                    let read = [(m.buffers[0], 3), (joints, 4), (weights, 4)];
+                    let read = read.map(|(b, n)| self.read(b, 0, m.points * n));
                     kept = Some((i.mesh, read));
                 }
                 let Some((_, [points, joints, weights])) = &kept else {
@@ -410,8 +405,9 @@ impl Viewer {
             let place = self.place_of(i);
             let g = &self.scene.primitives[i.mesh].geometry;
             let weights = &self.pose.weights[i.node];
-            let ends = if weights.iter().any(|w| *w != 0.0) && !g.targets.is_empty() {
-                extent(&g.morphed(weights).0)
+            let ends = if weights.iter().any(|w| *w != 0.0) && !m.moves.none() {
+                m.moves.apply(g, weights, &mut moved);
+                extent(&moved.0)
             } else {
                 m.extent
             };
@@ -438,20 +434,24 @@ impl Viewer {
             if ends.0.cmpge(min).all() && ends.1.cmple(max).all() {
                 continue;
             }
-            if self.points(self.meshes[i.mesh].buffers[0]) > left {
+            let m = &self.meshes[i.mesh];
+            if m.points > left {
                 if ends.0.is_finite() && ends.1.is_finite() {
                     (min, max) = (min.min(ends.0), max.max(ends.1));
                 }
                 continue;
             }
-            let g = &self.scene.primitives[i.mesh].geometry;
-            let points = if g.targets.is_empty() {
-                self.read(self.meshes[i.mesh].buffers[0])
+            if m.moves.none() {
+                let all = m.part_of.or(m.buffers.first().copied());
+                let of = |b| self.read(b, m.first_point * 3, m.points * 3);
+                moved.0 = all.map_or_else(Vec::new, of);
             } else {
-                g.morphed(&self.pose.weights[i.node]).0
-            };
-            left = left.saturating_sub(points.len() / 3);
-            for p in points.as_chunks::<3>().0 {
+                let g = &self.scene.primitives[i.mesh].geometry;
+                let weights = &self.pose.weights[i.node];
+                m.moves.apply(g, weights, &mut moved);
+            }
+            left = left.saturating_sub(m.points);
+            for p in moved.0.as_chunks::<3>().0 {
                 let p = place.transform_point3(Vec3::from(*p));
                 if p.is_finite() {
                     (min, max) = (min.min(p), max.max(p));
@@ -461,23 +461,12 @@ impl Viewer {
         (min.x <= max.x).then_some((min, max))
     }
 
-    fn points(&self, b: Buffer) -> usize {
+    fn read(&self, b: Buffer, first: usize, count: usize) -> Vec<f32> {
         let gl = &self.gl;
         unsafe {
             gl.bind_buffer(glow::COPY_READ_BUFFER, Some(b));
-            let size = gl.get_buffer_parameter_i32(glow::COPY_READ_BUFFER, glow::BUFFER_SIZE);
-            gl.bind_buffer(glow::COPY_READ_BUFFER, None);
-            size.max(0) as usize / 12
-        }
-    }
-
-    fn read(&self, b: Buffer) -> Vec<f32> {
-        let gl = &self.gl;
-        unsafe {
-            gl.bind_buffer(glow::COPY_READ_BUFFER, Some(b));
-            let size = gl.get_buffer_parameter_i32(glow::COPY_READ_BUFFER, glow::BUFFER_SIZE);
-            let mut bytes = vec![0u8; size.max(0) as usize];
-            gl.get_buffer_sub_data(glow::COPY_READ_BUFFER, 0, &mut bytes);
+            let mut bytes = vec![0u8; count * 4];
+            gl.get_buffer_sub_data(glow::COPY_READ_BUFFER, first as i32 * 4, &mut bytes);
             gl.bind_buffer(glow::COPY_READ_BUFFER, None);
             let all = bytes.as_chunks::<4>().0.iter();
             all.map(|b| f32::from_le_bytes(*b)).collect()

@@ -325,19 +325,17 @@ fn the_box_of_a_large_shape_on_many_nodes_does_not_read_every_point() {
         bin[at * 4..at * 4 + 4].copy_from_slice(&v.to_le_bytes());
     }
     let many = |one: &str, last: &str| [vec![one; 150].join(","), last.to_string()].join(",");
-    // The last one is turned by 45 degrees. No point of it is as far to the left, or as high, as the
-    // corners of its box.
+    // Turned by 45 degrees. No point of it is as far to the left, or as high, as the corners of its box.
     let turned = r#"{"mesh":0,"rotation":[0,0,0.38268343,0.9238795]}"#;
-    let nodes = many(r#"{"mesh":0}"#, turned);
-    let scene = open(glb(&bin, points, r#""POSITION":0"#, &nodes, "")).unwrap();
     let corner = std::f32::consts::SQRT_2;
-    let high = 7.0 / corner;
-    box_is(
-        &scene,
-        &scene.pose(None),
-        [-corner, 0.0, 0.0],
-        [5.0, high, 3.0],
-    );
+    let opened = |nodes: &str| open(glb(&bin, points, r#""POSITION":0"#, nodes, "")).unwrap();
+    // The others are not turned and need no points, so there is time for those of this one.
+    let scene = opened(&many(r#"{"mesh":0}"#, turned));
+    let (low, high) = ([-1.0 / corner, 0.0, 0.0], [5.0, 5.0 / corner, 3.0]);
+    box_is(&scene, &scene.pose(None), low, high);
+    let scene = opened(&many(turned, turned));
+    let (low, high) = ([-corner, 0.0, 0.0], [5.0 / corner, 7.0 / corner, 3.0]);
+    box_is(&scene, &scene.pose(None), low, high);
 
     // One that bends has no box of its own to stand for it. Of the last one, the first point is
     // still read, and the second one, which is further to the right, is not.
@@ -404,7 +402,7 @@ fn a_part_of_the_vertices_is_the_same_as_in_the_whole() {
     let scene = open(file.into_bytes()).unwrap();
     let [some, all] = [0, 1].map(|i| &scene.primitives[i].geometry);
     assert_eq!(
-        (some.indices.as_slice(), all.positions.len()),
+        (&some.indices[..], all.positions.len()),
         (&[0, 1, 2][..], 24)
     );
     for (new, old) in [6, 2, 3].into_iter().enumerate() {
