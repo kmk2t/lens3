@@ -56,11 +56,21 @@ export interface Lists {
   reference: readonly Entry[];
 }
 
+/** A picture of the site, for the card of a link that someone shares */
+export interface Picture {
+  path: string;
+  width: number;
+  height: number;
+}
+export const SHARE: Picture = { path: "share.png", width: 1200, height: 630 };
+
 export interface PageOptions {
   up: string;
   path: string;
   title: Text;
   description: Text;
+  /** Left out, it is that of the site. */
+  picture?: Picture;
   lists: Lists;
   language?: Language;
   other?: string;
@@ -86,10 +96,15 @@ export function pageLink(
 }
 
 export function siteHead(
-  { up, path, title, description, language }: PageOptions,
+  { up, path, title, description, picture = SHARE, language }: PageOptions,
   script: string,
 ): string {
   const write = writer(language);
+  // Who makes a card of a link runs no script, so the language of the page as it is sent counts.
+  const property = (name: string, content: Text | string | number) =>
+    `<meta property="og:${name}" content="${escapeHtml(
+      typeof content === "object" ? content[language ?? "en"] : String(content),
+    )}" />`;
   return [
     '<meta charset="utf-8" />',
     '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />',
@@ -97,6 +112,15 @@ export function siteHead(
     write.element("title", title),
     `<meta name="description" ${write.content(description)} />`,
     `<link rel="canonical" href="${SITE}${path}" />`,
+    property("type", "website"),
+    property("site_name", "miru3d"),
+    property("url", SITE + path),
+    property("title", title),
+    property("description", description),
+    property("image", SITE + picture.path),
+    property("image:width", picture.width),
+    property("image:height", picture.height),
+    '<meta name="twitter:card" content="summary_large_image" />',
     '<link rel="expect" href="#site-bar" blocking="render" />',
     `<link rel="icon" href="${up}src/icon.svg" type="image/svg+xml" />`,
     `<script vite-ignore src="${script}"></script>`,

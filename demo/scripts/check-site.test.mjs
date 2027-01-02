@@ -1,5 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { brokenLinks, exportedNames, headingIds, unpaired, untranslated } from "./check-site.mjs";
+import {
+  badCard,
+  brokenLinks,
+  exportedNames,
+  headingIds,
+  unpaired,
+  untranslated,
+} from "./check-site.mjs";
 
 const reader = (files) => (path) => files[path];
 
@@ -43,6 +50,18 @@ describe("the links of the site", () => {
     expect(broken(link("README.md#no-heading"), repo)).toHaveLength(1);
     expect(broken(link("GONE.md"), repo)).toHaveLength(1);
   });
+});
+
+test("the card of a link needs its words and a picture that is on the site", () => {
+  const card = (image) =>
+    Object.entries({ title: "x", description: "x", url: "x", image })
+      .map(([name, content]) => `<meta property="og:${name}" content="${content}" />`)
+      .join("\n");
+  const read = reader({ "share.png": "" });
+  expect(badCard(card("https://a.b/share.png"), "https://a.b/", read)).toEqual([]);
+  expect(badCard(card("https://a.b/gone.png"), "https://a.b/", read)).toHaveLength(1);
+  expect(badCard(card("./share.png"), "https://a.b/", read)).toHaveLength(1);
+  expect(badCard("", "https://a.b/", read)).toHaveLength(4);
 });
 
 test("headings have the ids that GitHub gives them", () => {

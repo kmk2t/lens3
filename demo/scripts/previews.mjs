@@ -17,12 +17,27 @@ const ORRERY = { model: "demo/src/orrery.glb", time: 2, camera: { yaw: 0.5, pitc
 const CHAIR = { model: "fixtures/chair.glb", camera: { yaw: 0.6, pitch: 0.3 } };
 
 // `zoom` is the share of the distance at which all of it is in view.
-const sample = { width: 352, height: 208, folder: "src" };
+const sample = { width: 352, height: 208 };
 const PICTURES = {
-  dinos: { ...sample, ...DINOS, zoom: 0.62 },
-  orrery: { ...sample, ...ORRERY, zoom: 0.66 },
-  house: { ...sample, model: "fixtures/house.vox", camera: { yaw: 0.5, pitch: 0.3 }, zoom: 0.62 },
-  knot: { ...sample, model: "demo/src/knot.spz", camera: { yaw: 0.5, pitch: 0.3 }, zoom: 0.55 },
+  dinos: { ...sample, file: "src/dinos.webp", ...DINOS, zoom: 0.62 },
+  orrery: { ...sample, file: "src/orrery.webp", ...ORRERY, zoom: 0.66 },
+  house: {
+    ...sample,
+    file: "src/house.webp",
+    model: "fixtures/house.vox",
+    camera: { yaw: 0.5, pitch: 0.3 },
+    zoom: 0.62,
+  },
+  knot: {
+    ...sample,
+    file: "src/knot.webp",
+    model: "demo/src/knot.spz",
+    camera: { yaw: 0.5, pitch: 0.3 },
+    zoom: 0.55,
+  },
+
+  // The card of a link to the site. Not every place that shows one reads WebP.
+  share: { ...DINOS, width: 1200, height: 630, file: "share.png", zoom: 0.68, color: "#dfe9ea" },
 
   hello: { ...DINOS, zoom: 0.68, color: "#dfe9ea" },
   "light-and-shadows": {
@@ -75,7 +90,7 @@ const README = {
 };
 
 /** Runs in the page */
-async function draw({ base, model, name, width, height, look, ...picture }) {
+async function draw({ base, model, name, width, height, look, type, ...picture }) {
   const { camera, target, zoom, time = 0, color, paint, seconds, rate } = picture;
   const from = (path) => import(`${base}/${path}`);
   const { createViewer } = await from("demo/node_modules/miru3d/dist/js/index.js");
@@ -138,7 +153,7 @@ async function draw({ base, model, name, width, height, look, ...picture }) {
     context.fillStyle = light;
     context.fillRect(0, 0, width, height);
     context.drawImage(await createImageBitmap(await viewer.toBlob()), 0, 0, width, height);
-    blob = await flat.convertToBlob({ type: "image/webp", quality: 0.85 });
+    blob = await flat.convertToBlob({ type, quality: 0.85 });
   }
   viewer.dispose();
   return [...new Uint8Array(await blob.arrayBuffer())];
@@ -206,19 +221,16 @@ try {
       look: studio,
       width: 960,
       height: 660,
-      folder: `examples/${name}`,
+      file: `examples/${name}/preview.webp`,
       ...PICTURES[name],
     };
     const bytes = await page.evaluate(draw, {
       ...picture,
       base,
       name: picture.model.split("/").at(-1),
+      type: picture.file.endsWith(".png") ? "image/png" : "image/webp",
     });
-    const file = join(
-      demo,
-      picture.folder,
-      picture.folder === "src" ? `${name}.webp` : "preview.webp",
-    );
+    const file = join(demo, picture.file);
     writeFileSync(file, Uint8Array.from(bytes));
     console.log(`${relative(repo, file)} ${(bytes.length / 1024).toFixed(1)} KB`);
   }

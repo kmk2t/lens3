@@ -83,6 +83,25 @@ export function unpaired(en, ja) {
 }
 
 /**
+ * What is wrong with the card of a link to a page. The addresses in it are full, so they are not among
+ * the links that are checked.
+ * @param {string} html
+ * @param {string} site
+ * @param {(path: string) => string | undefined} read a file of the site
+ */
+export function badCard(html, site, read) {
+  const of = (/** @type {string} */ name) =>
+    new RegExp(`<meta property="og:${name}" content="([^"]*)"`).exec(html)?.[1];
+  const problems = ["title", "description", "url", "image"]
+    .filter((name) => !of(name))
+    .map((name) => `has no ${name} for the card of a link`);
+  const image = of("image");
+  if (image && (!image.startsWith(site) || read(image.slice(site.length)) === undefined))
+    problems.push(`${image}, the picture of its card, is not on the site`);
+  return problems;
+}
+
+/**
  * @param {string} html
  */
 export function untranslated(html) {
@@ -131,6 +150,14 @@ if (import.meta.main) {
   const [read, readDemo] = [reader(dist), reader(demo)];
   const pages = globSync("**/*.html", { cwd: dist }).sort();
   const problems = brokenLinks(pages, read, reader(join(demo, "..")));
+
+  const { SITE } = await import("../site/bar.ts");
+  const map = read("sitemap.xml") ?? "";
+  for (const page of pages) {
+    problems.push(...badCard(read(page) ?? "", SITE, read).map((what) => `${page}: ${what}`));
+    if (!map.includes(`<loc>${SITE}${page.replace(/index\.html$/, "")}</loc>`))
+      problems.push(`${page} is not in sitemap.xml`);
+  }
 
   const guides = new Set(globSync("docs/{,ja/}*.md", { cwd: demo }).map((path) => basename(path)));
   for (const name of guides) {
