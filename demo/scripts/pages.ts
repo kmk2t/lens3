@@ -12,6 +12,8 @@ import {
   type Lists,
   type PageOptions,
   pageLink,
+  SHARE,
+  SITE,
   siteBar,
   siteHead,
   type Text,
@@ -93,11 +95,30 @@ const below = ({ name }: Example, options: PageOptions) => {
       <nav class="steps" ${write.label({ en: "Previous and next example", ja: "前後の例" })}>${step(-1, "prev")}${step(1, "next")}</nav>`;
 };
 
+/** Where the picture of an example is, on the site and in this folder */
+const previewOf = ({ name }: Example) => `examples/${name}/preview.webp`;
+const sitemap = (pages: readonly string[]) =>
+  `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${pages.map((page) => `  <url><loc>${SITE}${page.replace(/index\.html$/, "")}</loc></url>\n`).join("")}</urlset>
+`;
+
 const named = ({ en, ja }: Text): Text => ({ en: `${en} – miru3d`, ja: `${ja} – miru3d` });
+const firstPages = [
+  "index.html",
+  "examples/index.html",
+  ...EXAMPLES.map(({ name }) => `examples/${name}/index.html`),
+];
+
 function page(path: string, html: string, script: string): string {
   const example = EXAMPLES.find(({ name }) => path === `examples/${name}/index.html`);
   const of = example
-    ? { title: named(example.title), description: example.about, main: "example" }
+    ? {
+        title: named(example.title),
+        description: example.about,
+        picture: { path: previewOf(example), width: 960, height: 660 },
+        main: "example",
+      }
     : path === "index.html"
       ? { title: textOf("title"), description: textOf("description"), main: "viewer" }
       : {
@@ -141,11 +162,7 @@ export function pages(): Plugin {
       docs = new Map(
         [...renderDocs(lists(), scriptOf)].map(([path, html]) => [join(demo, path), html]),
       );
-      const input = [
-        "index.html",
-        "examples/index.html",
-        ...EXAMPLES.map(({ name }) => `examples/${name}/index.html`),
-      ].map((path) => join(demo, path));
+      const input = firstPages.map((path) => join(demo, path));
       return { build: { rolldownOptions: { input: [...input, ...docs.keys()] } } };
     },
     resolveId: (id) => (docs.has(id) ? id : undefined),
@@ -160,6 +177,15 @@ export function pages(): Plugin {
     },
     generateBundle() {
       this.emitFile({ type: "asset", fileName: scriptFile, source: script });
+      // Under the same names as here, since the cards of links name them in full
+      for (const fileName of [SHARE.path, ...EXAMPLES.map(previewOf)])
+        this.emitFile({ type: "asset", fileName, source: readFileSync(join(demo, fileName)) });
+      const all = [...firstPages, ...[...docs.keys()].map((path) => relative(demo, path))];
+      this.emitFile({
+        type: "asset",
+        fileName: "sitemap.xml",
+        source: sitemap(all.map((path) => path.replaceAll("\\", "/"))),
+      });
     },
     configureServer(server) {
       server.watcher.on("change", (file) => {

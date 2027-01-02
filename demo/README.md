@@ -23,6 +23,7 @@ mise exec -- bun run demo:test   # builds it, and tries it in Chromium and WebKi
 | `scripts/reference.ts`   | Makes the reference from the types of the package                        |
 | `scripts/previews.mjs`   | Draws the pictures of the samples and of the examples with miru3d        |
 | `readme`                 | The turning picture of the README, which `previews.mjs` draws too        |
+| `share.png`              | The picture on the card of a link, which `previews.mjs` draws too        |
 | `scripts/check-site.mjs` | Finds broken links, and guides, examples and names that are missing      |
 | `tests`                  | The tests in the browsers                                                |
 
