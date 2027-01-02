@@ -5,6 +5,8 @@ canvas. While it is 0.x, any version may change how it is called; such a change 
 
 ## Unreleased
 
+## [0.0.3]
+
 - **Faster again.** A frame of a model with thousands of parts takes about an eighth of the time, because
   parts with the same material or shape are drawn in one call. OBJ and files with base64 open in about a
   sixth of the time, and PLY, STL, FBX, meshopt and Gaussian splats in about half or less.

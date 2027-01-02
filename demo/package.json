@@ -12,7 +12,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "miru3d": "0.0.2"
+    "miru3d": "0.0.3"
   },
   "devDependencies": {
     "highlight.js": "11.13.0",
