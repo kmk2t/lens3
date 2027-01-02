@@ -5,11 +5,6 @@ canvas. While it is 0.x, any version may change how it is called; such a change 
 
 ## Unreleased
 
-- **Faster.** A model with many kinds of material is there in less than half the time, because the GPU
-  builds all shaders at once. Parts that share their vertices, models with many Draco parts, meshopt and
-  FBX open in about half the time or less, and OBJ, STL, PLY, USD, DAE and 3MF in 15 to 40% less.
-  Frames in which morph targets move take about half the time.
-- The Draco and KTX2 decoders run in up to four workers instead of one.
 - **Faster again.** A frame of a model with thousands of parts takes about an eighth of the time, because
   parts with the same material or shape are drawn in one call. OBJ and files with base64 open in about a
   sixth of the time, and PLY, STL, FBX, meshopt and Gaussian splats in about half or less.
@@ -17,6 +12,14 @@ canvas. While it is 0.x, any version may change how it is called; such a change 
   such models take some milliseconds longer to open. Of two surfaces in exactly the same place, the later
   one is still the one that is seen.
 - The first load is 14 KB larger (gzip), and the importers are a little smaller.
+
+## [0.0.2]
+
+- **Faster.** A model with many kinds of material is there in less than half the time, because the GPU
+  builds all shaders at once. Parts that share their vertices, models with many Draco parts, meshopt and
+  FBX open in about half the time or less, and OBJ, STL, PLY, USD, DAE and 3MF in 15 to 40% less.
+  Frames in which morph targets move take about half the time.
+- The Draco and KTX2 decoders run in up to four workers instead of one.
 
 ## [0.0.1]
 
