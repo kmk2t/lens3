@@ -7,6 +7,13 @@ and check its size, triangles, bones, animations and textures before you put it 
 
 [![npm](https://img.shields.io/npm/v/miru3d)](https://www.npmjs.com/package/miru3d) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
+<p align="center">
+  <a href="https://kmk2t.github.io/miru3d/"><picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="demo/readme/still.webp">
+    <img src="demo/readme/turn.webp" width="560" alt="A 3D model in miru3d, seen from all sides: three rubber dinosaurs hop while the view goes once around them">
+  </picture></a>
+</p>
+
 **[Try it in your browser](https://kmk2t.github.io/miru3d/)** · **[Examples](https://kmk2t.github.io/miru3d/examples/)** · **[Docs](https://kmk2t.github.io/miru3d/docs/)**
 
 - **Fast to open.** It draws with WebAssembly and WebGL2.

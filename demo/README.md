@@ -22,6 +22,7 @@ mise exec -- bun run demo:test   # builds it, and tries it in Chromium and WebKi
 | `scripts/docs.ts`        | Turns the guides into pages                                              |
 | `scripts/reference.ts`   | Makes the reference from the types of the package                        |
 | `scripts/previews.mjs`   | Draws the pictures of the samples and of the examples with miru3d        |
+| `readme`                 | The turning picture of the README, which `previews.mjs` draws too        |
 | `scripts/check-site.mjs` | Finds broken links, and guides, examples and names that are missing      |
 | `tests`                  | The tests in the browsers                                                |
 
@@ -52,6 +53,7 @@ They are made in this repository, and have its license:
 | `fixtures/tube.*`                                     | `scripts/make-tube.py` in Blender, and `scripts/make-more-tubes.py` |
 | `chair`, `coat`, `glass`, `moves` and `outside` there | `node scripts/make-fixtures.mjs`                                    |
 
-After a model or the light changed, run `mise exec -- node demo/scripts/previews.mjs`.
+After a model or the light changed, run `mise exec -- node demo/scripts/previews.mjs`. The picture of the
+README needs `img2webp` (`brew install webp`); the name `readme` draws only that one.
 
 The workflow "Pages" puts the site on GitHub Pages. It only runs by hand.
